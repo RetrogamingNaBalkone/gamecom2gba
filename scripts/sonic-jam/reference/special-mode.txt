@@ -1,0 +1,39 @@
+1200 input
+8 input @2,2
+931 title
+8 input A
+90 game-select
+8 input A
+120 character-select
+8 input A
+286 stage-entry
+60 run RIGHT
+18 jump RIGHT A
+100 rings RIGHT
+8 input PAUSE
+55 paused
+12 input A
+12 input
+12 input B
+12 input
+12 input B
+12 input
+12 input A
+12 input
+12 input C
+12 input
+12 input A
+12 input
+12 input D
+12 input
+12 input A
+12 input
+12 input B
+12 input
+12 input A
+12 input
+1 code
+8 input PAUSE
+30 special-idle
+18 special-jump A
+40 special-after

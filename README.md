@@ -20,7 +20,7 @@ No game data is included. You supply the ROM, and the converter checks that it i
 | Indy 500 | In development: boots in mGBA through the shared SM8500 runtime, not playable yet. → [Port status](docs/indy-500/indy-500.md) |
 | Jurassic Park | Planned |
 | Mortal Kombat Trilogy | Planned |
-| Sonic Jam | Planned |
+| Sonic Jam | [Cartridge research](docs/sonic-jam/cartridge.md) |
 
 ## Quick start
 

@@ -1,0 +1,186 @@
+# Sonic Jam cartridge research
+
+The supported US dump is 2,097,152 bytes. Its SHA-256 is
+`72ec035f7225ad962639dbc07a9ad712d1e94a07c30ea7714fc5d772b3f06abe`.
+The SHA-1 `393a98138c8825ed61990e1b15e1967f87068ac6` and CRC32
+`8b4a63f9` match MAME's `sonicjam` entry for cartridge 71-734.
+[MAME software list](https://github.com/mamedev/mame/blob/master/hash/gamecom.xml)
+
+## Reproduce the analysis
+
+The local Ghidra 12.1.2 project is
+`build/sonic-jam/ghidra/SonicJam.gpr`. The companion `SonicJam/` directory
+contains `listing.txt` and `pseudocode.c`. The importer uses the repository's
+`SM8500:BE:16:cart` language and reads [the symbol map](../../analysis/sonic-jam/symbols.txt).
+See [the Indy 500 notes](../indy-500/cartridge.md#tools) for the shared language installation.
+The reference runner uses the shared Tigerbyte source and Zig installation,
+the supported cartridge dump, and both US BIOS ZIPs under `originals/`.
+
+```powershell
+$routes = 'sonic3', 'sonic2', 'sonic-knuckles', 'characters', 'sonic-knuckles-defeat', 'special-mode'
+foreach ($route in $routes) {
+    $capture = "build/sonic-jam/replay-$route"
+    py scripts/sonic-jam/reference/capture.py "scripts/sonic-jam/reference/$route.txt" $capture
+    if ($LASTEXITCODE) { throw "Capture failed for $route" }
+}
+$captures = $routes | ForEach-Object { "build/sonic-jam/replay-$_" }
+py analysis/sonic-jam/import-cartridge.py @captures --project SonicJamReplay
+py analysis/sonic-jam/inspect-assets.py @captures
+```
+
+`coverage.bin` records executed instruction starts in four planes, one per CPU window.
+`functions.csv` records the first observed call into each function entry.
+`reads.bin` covers CPU reads, including instruction fetches. `dma.csv` records
+blits at execution, with the ROM page, rectangle, palette and destination.
+`events.csv` records BIOS requests, level initialization and sound indices.
+`state.csv` records the frame-end state and cumulative entries into the level
+update at `23:6053`. The screenshots and raw traces stay under `build/`.
+The Ghidra listing disassembles the captured instruction starts. Use it and
+the recorded bank values to check pseudo-C around indirect jumps, BIOS calls
+and branches outside the captured routes. The saved project decoded all
+8204 traced instruction starts and identified 340 function entries.
+Ghidra produced pseudo-C for 322 functions and recorded diagnostics for
+the other 18.
+
+## Startup and bank map
+
+Addresses use hexadecimal `bank:CPU address`. The file offset for a CPU
+reference is `(bank << 13) | (address & 0x1fff)`. CPU banks below `20` select
+external BIOS. `MMU1–4` at `25–28` select four consecutive 8 KiB windows
+starting at CPU address `2000`. The hardware palette and 200×160 LCD match
+the Tigerbyte captures. [MAME MMU and DMA](https://github.com/mamedev/mame/blob/master/src/mame/tiger/gamecom_m.cpp) · [MAME display and palette](https://github.com/mamedev/mame/blob/master/src/mame/tiger/gamecom.cpp)
+
+| Window | Observed use |
+|---|---|
+| `2000–3FFF` | External BIOS bank `02` during the game. Cartridge BIOS wrappers dispatch via `02:20F1`. |
+| `4000–5FFF` | Bank `20`. Header at file offset `040000`, entry at `20:4020`, common rendering, collision helpers, pause and audio. |
+| `6000–7FFF` | Code overlays `23`, `24`, `25`, `26` and `29`. Bank `23` contains the level loop, `24` terrain and HUD, and `29` game/character menus and level initialization. This window also maps PCM data while the cartridge audio interrupt runs. |
+| `8000–9FFF` | Scene table in `21`, level directory and related tables in `27`, terrain in `28`, `2A`, `2D`. Other observed banks provide additional data. |
+
+On the test tapes the console first probes the cartridge with request 3
+at display period 62. Request 0 begins the game at period 1519.
+At `20:402D` the cartridge reads a three-byte scene record in bank `21`
+and caches its bank in `00C6` and CPU address in `0208–0209`. Request 1
+maps the cached bank into `6000–7FFF` and jumps through the cached address.
+The table starts at file offset `042000`.
+
+| Record | Target | Role |
+|---|---|---|
+| `21:8000` | `24:697F` | Boot/title initialization |
+| `21:8003` | `24:69B1` | Title input |
+| `21:8006` | `29:6000` | Game Select initialization |
+| `21:8009` | `29:6052` | Game Select |
+| `21:800C` | `29:60AB` | Character Select |
+| `21:800F` | `29:6709` | New game |
+| `21:8012` | `23:6053` | Level update |
+
+## Level data and rendering
+
+The directory at `27:8630` (file offset `04E630`) contains 12 records,
+13 bytes each. Code at `29:69FE` indexes it with `00DE × 13`. A one-byte
+MMU bank and a big-endian address lead to the terrain header. Six further
+big-endian pointers in bank `27` lead to related data. The routine at
+`29:6A85` follows the pointer at record offset `+5` and walks a counted
+list of six-byte records. The precise roles of all six pointers remain open.
+The progression at `23:60B1` increments the level index and wraps it at 12.
+
+| Level IDs | Mode | Terrain bank | First header | First dimensions in pixels | Terrain DMA pair |
+|---|---|---|---|---:|---|
+| `00–03` | Sonic 3 | `28` | `28:803A` | 8352 × 1264 | `48/49` |
+| `04–07` | Sonic 2 | `2D` | `2D:8044` | 8576 × 1680 | `4A/4B` |
+| `08–0B` | Sonic & Knuckles | `2A` | `2A:8050` | 10064 × 3104 | `4C/4D`, with `4E/4F` on the second terrain path |
+
+The terrain header starts with two big-endian dimension words and a section
+count. At `24:603A` the renderer loops over six-byte records containing a
+section pointer and X/Y origins. A section starts with dimensions and a
+placement count. The placement loop reads a metatile ID and two big-endian
+offsets. `24:608E` follows the metatile pointer in the terrain bank's
+table at `8000`. Two bytes give the metatile width and height in cells.
+Each subsequent byte selects a 16×16 tile. At `24:60DB` its low nibble
+gives source X / 16, its high nibble source Y / 16. The level tilemap
+pointer list and bank/page pairs are at `24:6000` and `24:6018`.
+The extra Sonic & Knuckles terrain path selects `4E` at `24:61E7`.
+
+The DMA source formula in the controller's coordinates is
+`(DMBR << 14) + 64 * sy + (sx >> 2)`. Pixels use 2 bpp, most-significant
+pair first. The hardware remaps colors through DMPL and skips source zero
+when overwrite is disabled. At `20:4C13` the first blit goes through kernel
+service `1D`. The second increments DMBR, sets DMPL to zero and clears the
+overwrite bit, so the odd page acts as a mask. Other layers use different
+descriptors. `20:41C2` uses adjacent pages to draw sprite pairs.
+[MAME DMA implementation](https://github.com/mamedev/mame/blob/master/src/mame/tiger/gamecom_m.cpp#L441-L548)
+
+## Timing, input and gameplay state
+
+`23:6000` builds held and newly pressed input masks at `00EA` and `00EB`.
+`23:6053` dispatches the level update. The player position is in
+`00FC–00FF` (big-endian X then Y), camera X/Y at `00F8–00FB`,
+ring count at `025A–025B`, and lives at `0210`. `24:68B0` increments
+and displays seconds/minutes at `020E–020F`. The update and LCD rates are
+distinct. Between the stage-entry and landing/ring checkpoints, 178 display
+periods contained 26 level updates in Sonic 3 and Sonic 2, and 28 in Sonic &
+Knuckles. This is about 8.7–9.4 updates/s at Tigerbyte's 59.73 Hz LCD rate.
+The same intervals contained 5301, 4682 and 5574 ROM-to-VRAM DMA transfers
+respectively. These windows describe early gameplay with scrolling and a jump.
+
+On the original, Left/Right cycle through Game Select and Character Select.
+A confirms both and jumps in play. The tape's touch is on the BIOS cartridge
+icon. No touch was needed after the BIOS handoff on the recorded routes.
+PAUSE opens and dismisses the gameplay pause box. B, C and D were tested
+as code keys in the paused game. Their complete in-play behavior and other
+character abilities remain open.
+
+## Audio
+
+`20:488A` uses selector bit 7 to choose between three-byte pointer
+tables at `20:527C` and `20:529A`. These tables have 10 and 28 entries.
+The low-selector path uses BIOS service `33`. The high-selector path reads
+the sample header and calls `20:5C59`. At `20:562A` the interrupt writes
+to DAC register `4E`, alternates nibbles and applies a signed magnitude
+through the delta table at `02:36D4`. Ring collection called selector
+`80` (`85:6000`), a jump called `89` (`89:60BC`), and the third
+pause code called `8A` (`89:6E40`). Selectors `80` and `8C`
+point to the same sample.
+
+The music selector at `00C7` indexes two channel sequence tables at
+`20:5F5D` and `20:5F6D`. Both point into bank `21`. The opening/menu
+replay requests music IDs `01`, `05` and `08`. The initial level
+requests IDs `01`, `02` and `03` in Sonic 3, Sonic 2 and Sonic &
+Knuckles respectively. `24:63CE` maps all 12 level IDs to music IDs
+`01–04`. The captures show wavetable and DAC writes. They do not yet
+identify every command in the channel sequences or every sound's trigger.
+
+## Hidden content and reachability
+
+| Category | Search and result |
+|---|---|
+| Menus | The dispatcher at `20:402D` references seven scene entries. The pause handler at `20:5321` matches the table at `20:5471` and calls through the three pointers at `20:546B`. The literal `PASSWORD` at file offset `052576` was unread in the six replays. No call or menu path to it was established. Use unconfirmed. |
+| Levels | `27:8630` and `24:6000` provide matching sets of 12 indexed entries. IDs `00`, `04`, `08` ran through the normal menu. The other nine have code-backed references and distinct terrain pointers. Their normal progression and any additional level data remain to be checked by a full playthrough. |
+| Graphics | Compared the terrain table references, mask-page code and recorded ROM-to-VRAM source pages. The six replays used 56 pages after game launch. In particular, `4E/4F` at `138000/13C000` appeared later in Sonic & Knuckles after being absent from the short replay. Individual images on unobserved pages have unconfirmed use. The DMA inventory counts source pages and does not establish reachability of every tile on those pages. |
+| Sounds | The sample and music tables provide addresses for unobserved entries. For example, effect `81` at `20:529D` points to `85:7364` and has unconfirmed use. Music `04` has a level-table reference despite being absent on the recorded routes. Music IDs `06` and `07` have pointer entries and unconfirmed use. |
+
+The [earlier pause-code audit](../gamecom-unlock-codes.md#other-cartridges)
+records the extra-life and alternate-damage handlers. This analysis replayed
+the third sequence on Sonic 3. `20:5395` set bit 0 of `020A`, wrote
+`01/C8` to `02C0/02C1` and selected effect `8A`. `29:6EC7` also
+seeds the counter when this flag is set, and `23:6111` uses the flag
+to allow action ID `21` on an otherwise gated path. The complete
+gameplay effect remains unconfirmed.
+
+## Verified routes
+
+All six replays started in Tigerbyte with clean state and the unmodified
+US cartridge. No physical game.com or GBA hardware was used.
+
+| Replay | Checkpoint |
+|---|---|
+| [Sonic 3](../../scripts/sonic-jam/reference/sonic3.txt) | Right and A moved X from 100 to 200 and raised the player 48 pixels above the ground. Rings reached 2 at period 2837. Paused state held at period 2900, then resumed. |
+| [Sonic 2](../../scripts/sonic-jam/reference/sonic2.txt) | Menu selected level `04`. Rings reached 2 at period 2915. After pause, X advanced from 320 to 598. |
+| [Sonic & Knuckles](../../scripts/sonic-jam/reference/sonic-knuckles.txt) | Menu selected level `08`. Ran, jumped, landed, paused and resumed on different terrain. |
+| [Character Select](../../scripts/sonic-jam/reference/characters.txt) | Saw Sonic, Knuckles and Tails in the normal carousel. Selected Tails and verified movement and jump in level `00`. |
+| [Defeat](../../scripts/sonic-jam/reference/sonic-knuckles-defeat.txt) | Holding Right led to retries in level `08` and then GAME OVER with zero lives at period 7597. |
+| [Third pause code](../../scripts/sonic-jam/reference/special-mode.txt) | Observed handler `20:5395` and confirmed the RAM changes and sound selector above. |
+
+The Sonic 3 ring-and-pause route gives a short reference with checks on
+menu input, player motion, collision, audio, HUD and a frozen clock during
+pause. A full stage clear, later stages and the ending remain unverified.
