@@ -13,9 +13,10 @@ const uint8_t *section(unsigned id);
 
 /* Cartridge banks 20-2F as copied by the converter. Addresses use the CPU
  * window of the original, so 27:8630 reads bank 27 at offset 0630. */
+extern const uint8_t *cart_banks;   /* section(SECTION_TABLES), set by play() */
 static inline const uint8_t *cart(unsigned bank, unsigned pc)
 {
-    return section(SECTION_TABLES) + ((bank - 0x20) << 13) + (pc & 0x1fff);
+    return cart_banks + ((bank - 0x20) << 13) + (pc & 0x1fff);
 }
 static inline unsigned rb(unsigned bank, unsigned pc) { return *cart(bank, pc); }
 static inline unsigned rw(unsigned bank, unsigned pc)

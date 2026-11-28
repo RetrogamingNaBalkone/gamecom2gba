@@ -24,38 +24,50 @@ The cartridge's menus also accept touches. Every route that was checked can be c
 
 - The boot picture, the animated title, Game Select and Character Select. Each is composed with the cartridge's own draw lists. Game Select starts level `00`, `04` or `08`.
 - All twelve levels as three GBA backgrounds: far scenery, terrain and the foreground. They are drawn with the same placement records as the original. Tiles stream into VRAM as the camera moves.
-- Sonic, Knuckles and Tails run on their action tables from bank 27. The port implements input transitions, animation, frame velocities, walking and running speeds, slope acceleration, steering and gravity in the air, landing, walking off ledges, ceilings and the cartridge's camera rules. Walls and walking along slopes (`23:6D4A`, `23:7092`) are reimplemented but not yet compared with the original.
+- Sonic, Knuckles and Tails run on their action tables from bank 27. The port implements input transitions, animation, frame velocities, walking and running speeds, slope acceleration, steering and gravity in the air, landing, walking off ledges, ceilings, slope sides in the air (`23:6C7E`), looking up and down (`23:7DBB`) and the cartridge's camera rules.
+- Enemies from bank 26 (`26:602E`): the per-level lists of bank 2B, their scripts, movement, attached sprites and the projectiles and other second sprites (`26:7774`). An attack (jump or roll) destroys them for 100 points. Four armoured kinds take two hits (`26:7256`).
+- Damage (`20:4FE6`, `20:506C`): enemy contact and fixed hazards. The player loses the rings, which scatter and can be picked up again (`24:6307`). Without rings the life is lost. The hurt action and the time without damage come from `23:7FA4`, including the blinking (`25:603D`).
+- Losing a life (`23:7EBD`): the player rises and falls off the LCD, then restarts at the last checkpoint. Checkpoints are passed as on the cartridge (`29:6F94`). With no lives left, GAME OVER is shown for F0h updates, then the title returns.
+- Placed objects (banks 29 and 25): vertical, sideways and diagonal springs, poles to swing around, hanging bars, rope lifts, handles, turning platforms, bumpers and corkscrews (`29:71F5`), the animation counters (`29:7267`), the resets of distant objects (`29:6DEA`) and the path switches (`29:6D69`). Their sprites use the four layers of `25:638E`: under the terrain, under the player and over the foreground.
 - Placed rings with their four-frame animation and pickup. The hundredth ring gives an extra life.
 - The HUD: score, clock, rings and the character icon.
 
 ## Not yet implemented
 
-- Enemies, monitors, springs and every other object from the bank 25/26 lists (`20:4FE6`, `29:7267`, `29:70CD`). In the Sonic 3 route the first Rhinobot does not hit the player, so the ring count is never lost.
-- Surface tracks such as loops and ramps (`23:67E3`, bank 2E list at descriptor `+7`), and slope sides in the air (`23:6C7E`).
+- Solid objects and the other collision lists of `23:64EA`: surface tracks such as loops and ramps (`23:67C9`, `23:67E3`, record +7), standing on and pushing against objects (`23:74E5`, `23:7655`, record +5), and the lists at `23:7562`, `23:757D`, `23:7A92` and `23:78BA`. Springs therefore work by contact only.
+- Bosses (`26:602E` with `029E` bit 5, `26:6792`). The ordinary enemies continue past the boss position.
+- Object type 14h, which `25:665F` draws from terrain tiles of page 48. It is animated but not drawn.
+- The pause codes' gameplay effects beyond the timers of `29:6E93`.
+- Stage clear, the level progression and the ending.
 - Sound and music.
 - The pause dialog and the lives number. Both use the BIOS font, which the converter does not read. Pause freezes the game without a box.
-- Checkpoints, the stage-clear sequence, death, game over, level progression and the hidden pause codes.
-- Animated scenery: the waterfalls in levels `02`/`03` (`20:4D9D`) and the list that 02B2 moves (`20:4E35`). They are drawn at rest. Scenery groups gated by a RAM flag are left out; the converter lists them with `GAMECOM2GBA_NOTES=1`.
-- The parallax clouds behind level `00`.
+- The player frames for slopes (`25:61FA`, `25:6251`). The port draws the action's own frames.
+- The screen flashes after a lost life (`23:7F72`, `23:7F39`).
+- Animated scenery: the waterfalls in levels `02`/`03` (`20:4D9D`), the list that 02B2 moves (`20:4E35`) and the clouds behind level `00` (`25:6751`, `25:674C`). Scenery groups gated by a RAM flag are left out; the converter lists them with `GAMECOM2GBA_NOTES=1`.
 
 ## Timing
 
-The picture refreshes at 59.73 Hz. Game logic runs separately from it. The original level update takes five or six display periods on flat ground. Tigerbyte shows 7 to 11 in some jumps, depending on the DMA load. The port alternates 5 and 6 periods, an average of 5.5. Between updates it interpolates the camera and the player's position, so scrolling is smooth while positions per update stay those of the original. The clock adds a second every 48 display periods (16 BIOS ticks of three periods), as in the capture.
+The picture refreshes at 59.73 Hz. Game logic runs separately from it. The original level update takes five or six display periods on flat ground. Tigerbyte shows 7 to 11 in some jumps, depending on the DMA load. The port alternates 5 and 6 periods, an average of 5.5. Between updates it interpolates the camera and the player's position, so scrolling is smooth while positions per update stay those of the original. The clock adds a second every 48 display periods (16 BIOS ticks of three periods), as in the capture. The death sequence advances one step per update; on the cartridge each step is one drawing pass.
 
 ## Verification
 
 Environment: mGBA libretro core for the port, Tigerbyte for the original. No physical GBA has been used yet.
 
-Scenario: [the Sonic 3 reference route](../../scripts/sonic-jam/reference/sonic3.txt) and [the GBA tape](../../scripts/sonic-jam/sonic3.txt) with the same timing after the title. Both start with a clean state. They choose Sonic 3 and Sonic, wait 286 periods, hold Right for 60 periods, jump and keep running.
-
-Result: [`trace.py`](../../scripts/sonic-jam/trace.py) compares the player state at every level update. From the first step to the landing, the port matches the cartridge update by update: actions `00 → 01 → 1A → 07 → 08 → 20 → 01`, X from 100 to 281, the jump arc 834 → 762 → 834, the velocity bytes and the first ring at X 281. The second ring comes one update later than on the original, at X 312 instead of 311, because update boundaries drift relative to the tape. The HUD shows RINGS 002 at the snapshot taken in both runs. After that the original player is hit by a Rhinobot and loses the rings. Objects are not implemented in the port, so it keeps running.
+[`trace.py`](../../scripts/sonic-jam/trace.py) compares the player state at every level update. With `--feed`, the harness gives the port the input that the original read in the same update (`00EA`), so the comparison does not depend on the update pace. Captures made with the current [capture tool](../../scripts/sonic-jam/reference/capture.py) record the RAM at each entry into `23:6053` (`updates.csv`).
 
 ```powershell
-py scripts/sonic-jam/trace.py --from -10 --to 200
+py scripts/sonic-jam/reference/capture.py scripts/sonic-jam/reference/sonic3.txt build/sonic-jam/reference-sonic3-full
+py scripts/sonic-jam/trace.py --feed --from 1 --to 100 --capture build/sonic-jam/reference-sonic3-full
 ```
 
-Still to check: Sonic 2 and Sonic & Knuckles routes, Knuckles and Tails, slopes against the original, and physical hardware.
+**Sonic 3 route** ([reference](../../scripts/sonic-jam/reference/sonic3.txt), [GBA menus](../../scripts/sonic-jam/sonic3.txt)), clean state, Sonic: updates 1 to 93 match in every compared field. The route runs, jumps, lands, collects two rings, and the first Rhinobot hits the player at update 79. The rings scatter, the hurt action and its arc match, and a lost ring is collected again at update 92. The enemy state `027C–02B1` matches byte for byte. The remaining differences are in BIOS, sound, LCD and scenery-animation bytes that the port does not model.
 
-## ROM size
+**Long jump route** (a Tigerbyte tape of 60 cycles of 40 periods Right and 25 periods Right+A after the Sonic 3 stage entry), clean state, Sonic: updates 1 to 224 match, including the slope sides in the air at update 217. At update 225 the cartridge enters its surface code (`23:67C9`), which the port lacks, and the routes separate. Run on the tape alone, the port kills three enemies and reaches X 3146 without errors.
 
-The converted image is 7.5 MB. Level tile dictionaries take the most space. Level `00` has 5813 unique tiles, mostly because the foreground grass is placed at arbitrary X positions.
+Still to check: a route with an object contact on the cartridge, Sonic 2 and Sonic & Knuckles routes, Knuckles and Tails, deaths and game over against the original, and physical hardware.
+
+## Performance and ROM size
+
+Measured with the Sonic 3 route in mGBA (CPU cycles from timers 0/1, `shared.cycles`; a display period has 280,896). Before the enemies, the update spent up to 75,000 cycles in the player part. With enemies and objects, the heaviest update of the long route takes 132,000 cycles for the player and objects, 58,000 for the drawing pass and 31,000 for the sprites of a frame. The update pace stays at five or six periods. Two changes made this possible: ROM wait states 3/1 with prefetch (`start.S`) and a cached pointer to the cartridge banks (`sonic.h`), which lowered the drawing pass from 138,000 to 47,000 cycles.
+
+The converted image is 7,585,268 bytes (7.5 MB), against 7,574,860 bytes before the enemies and objects. Level tile dictionaries take the most space. Level `00` has 5813 unique tiles, mostly because the foreground grass is placed at arbitrary X positions.

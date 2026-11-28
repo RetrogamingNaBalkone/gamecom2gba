@@ -41,6 +41,36 @@ public class SonicJam extends GhidraScript {
         return overlay.getStart().add(pc & 0x1fff);
     }
 
+    // "JMP @table(r)" reads a big-endian word table that follows the jump. Entries end
+    // where the table reaches its lowest later target, decoded code, or a word that
+    // leaves the jump's window or points into the table.
+    private void followJumpTables() throws Exception {
+        var pattern = java.util.regex.Pattern.compile("JMP @0x([0-9a-f]+)\\(r[0-9]+\\)");
+        Set<Address> done = new java.util.HashSet<>();
+        for (boolean changed = true; changed; ) {
+            changed = false;
+            for (var instruction : currentProgram.getListing().getInstructions(true)) {
+                var match = pattern.matcher(instruction.toString());
+                if (!match.matches() || !done.add(instruction.getAddress())) continue;
+                Address table = instruction.getAddress().getNewAddress(Long.parseLong(match.group(1), 16));
+                long window = instruction.getAddress().getOffset() & 0xe000, end = window + 0x2000;
+                for (int i = 0; i < 64; ++i) {
+                    Address entry = table.add(2 * i);
+                    if (entry.getOffset() + 1 >= end || getInstructionContaining(entry) != null) break;
+                    int target = (getByte(entry) & 0xff) << 8 | (getByte(entry.add(1)) & 0xff);
+                    if ((target & 0xe000) != window || (target >= table.getOffset() && target <= entry.getOffset() + 1))
+                        break;
+                    if (target > entry.getOffset()) end = Math.min(end, target);
+                    Address dest = entry.getNewAddress(target);
+                    if (getInstructionAt(dest) == null) {
+                        new DisassembleCommand(dest, null, true).applyTo(currentProgram, monitor);
+                        changed = true;
+                    }
+                }
+            }
+        }
+    }
+
     @Override
     public void run() throws Exception {
         String[] args = getScriptArgs();
@@ -67,6 +97,7 @@ public class SonicJam extends GhidraScript {
             if (getInstructionAt(address) != null) continue;
             new DisassembleCommand(address, null, flow).applyTo(currentProgram, monitor);
         }
+        if (flow) followJumpTables();
         long decoded = starts.stream().filter(a -> getInstructionAt(a) != null).count();
         if (decoded != starts.size())
             throw new IllegalStateException("Decoded " + decoded + " / " + starts.size() + " traced starts");

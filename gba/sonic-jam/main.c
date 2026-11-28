@@ -4,6 +4,7 @@
 
 extern const uint32_t assets[];
 const uint8_t *section(unsigned id) { return (const uint8_t *)assets + assets[id]; }
+const uint8_t *cart_banks;
 
 static unsigned held, pressed;
 
@@ -59,6 +60,7 @@ static unsigned choose(unsigned first, unsigned *choice)
 
 void play(void)
 {
+    cart_banks = section(SECTION_TABLES);
     video_init();
     video_screen(SCREEN_BOOT);
     /* 24:699F shows the boot picture for 66 ticks. */

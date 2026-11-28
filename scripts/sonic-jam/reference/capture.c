@@ -14,7 +14,8 @@ static unsigned frame;
 static unsigned phase;
 static unsigned last_pc, last_bank, last_sp, dma_pc, dma_bank;
 static unsigned game_updates;
-static FILE *functions, *dma, *sound, *events;
+static FILE *functions, *dma, *sound, *events, *updates, *trace;
+static unsigned trace_update;
 static uint8_t coverage[4][GC_CART_SIZE];
 static uint8_t called[4][GC_CART_SIZE];
 static uint8_t reads[GC_CART_SIZE];
@@ -37,7 +38,13 @@ void capture_pc(uint16_t pc, int interrupt_cycles) {
     unsigned bank = mapped_bank(pc);
     const uint8_t *r = machine.bus.ram;
     const uint8_t *regs = machine.cpu.reg + (machine.cpu.ps0 & 0xf8);
-    if (bank == 0x23 && pc == 0x6053) ++game_updates;
+    if (bank == 0x23 && pc == 0x6053) {
+        /* The state after the previous level update, before the next one. */
+        fprintf(updates, "%u,%u,", frame, game_updates);
+        for (int j = 0; j < 0x400; ++j) fprintf(updates, "%02x", r[j]);
+        fputc('\n', updates);
+        ++game_updates;
+    }
     if (bank == 0x20 && pc == 0x488a)
         fprintf(events, "%u,effect,%02x\n", frame, regs[5]);
     if (bank == 0x20 && pc == 0x5f02)
@@ -46,6 +53,10 @@ void capture_pc(uint16_t pc, int interrupt_cycles) {
         fprintf(events, "%u,entry,%02x\n", frame, regs[2]);
     if (bank == 0x29 && pc == 0x69fe)
         fprintf(events, "%u,stage-init,%02x\n", frame, r[0xde]);
+    /* CAPTURE_TRACE_UPDATE=n and CAPTURE_TRACE=path list the cartridge
+       instruction addresses of level update n. */
+    if (trace && game_updates == trace_update && bank >= 0x20 && bank < 0x100)
+        fprintf(trace, "%02x:%04x\n", bank, pc);
     if (bank >= 0x20 && bank < 0x100) {
         unsigned win = (pc - 0x2000) >> 13;
         unsigned off = offset(bank, pc);
@@ -109,7 +120,7 @@ static int write_binary(const char *path, const void *data, size_t size) {
 }
 
 int main(int argc, char **argv) {
-    if (argc != 11) return 2;
+    if (argc != 12) return 2;
 #ifdef _WIN32
     _setmode(_fileno(stdout), _O_BINARY);
 #endif
@@ -125,9 +136,15 @@ int main(int argc, char **argv) {
     dma = fopen(argv[8], "w");
     sound = fopen(argv[9], "w");
     events = fopen(argv[10], "w");
-    if (!functions || !state || !dma || !sound || !events) return 1;
+    updates = fopen(argv[11], "w");
+    if (getenv("CAPTURE_TRACE") && getenv("CAPTURE_TRACE_UPDATE")) {
+        trace = fopen(getenv("CAPTURE_TRACE"), "w");
+        trace_update = (unsigned)atoi(getenv("CAPTURE_TRACE_UPDATE"));
+    }
+    if (!functions || !state || !dma || !sound || !events || !updates) return 1;
+    fprintf(updates, "frame,updates,ram_0000_03ff\n");
     fprintf(functions, "frame,from_bank,from_pc,bank,pc\n");
-    fprintf(state, "frame,bank,pc,mmu1,mmu2,mmu3,mmu4,dac,wave,updates,ram_00c0_00ff,ram_0200_02ff\n");
+    fprintf(state, "frame,bank,pc,mmu1,mmu2,mmu3,mmu4,dac,wave,updates,ram_00c0_00ff,ram_0200_02ff,ram_0300_03ff\n");
     fprintf(dma, "frame,cycle,bank,pc,dmc,sx,sy,w_minus_1,h_minus_1,dx,dy,pal,dmbr,dmvp\n");
     fprintf(sound, "frame,cycle,bank,pc,register,value\n");
     fprintf(events, "frame,event,id\n");
@@ -155,6 +172,8 @@ int main(int argc, char **argv) {
             for (int j = 0xc0; j < 0x100; ++j) fprintf(state, "%02x", r[j]);
             fputc(',', state);
             for (int j = 0x200; j < 0x300; ++j) fprintf(state, "%02x", r[j]);
+            fputc(',', state);
+            for (int j = 0x300; j < 0x400; ++j) fprintf(state, "%02x", r[j]);
             fputc('\n', state);
         }
         if (observe) {
@@ -164,7 +183,7 @@ int main(int argc, char **argv) {
         }
     }
     int status = fclose(functions) | fclose(state) | fclose(dma) | fclose(sound) |
-        fclose(events) | fflush(stdout);
+        fclose(events) | fclose(updates) | (trace ? fclose(trace) : 0) | fflush(stdout);
     return fields == EOF && status == 0 &&
         write_binary(argv[4], coverage, sizeof coverage) &&
         write_binary(argv[5], reads, sizeof reads) ? 0 : 1;

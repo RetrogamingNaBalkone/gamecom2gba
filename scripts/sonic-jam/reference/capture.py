@@ -72,7 +72,7 @@ def main():
         cart.write_bytes(image)
         files = [stage / name for name in
                  ("coverage.bin", "reads.bin", "functions.csv", "state.csv", "dma.csv",
-                  "sound.csv", "events.csv")]
+                  "sound.csv", "events.csv", "updates.csv")]
         result = subprocess.run([exe, *bios, cart, *files], input=tape, stdout=subprocess.PIPE, check=True)
         if len(result.stdout) != 32000 * len(snapshots):
             raise RuntimeError("Incomplete LCD capture")

@@ -13,12 +13,14 @@
 #include "player.h"
 #include "sonic.h"
 #include "video.h"
+#include "enemies.h"
+#include "objects.h"
 
 enum {
     LEVEL = 0xde, ACTION = 0xdf, CHARACTER = 0xe0, VX = 0xe1, VY = 0xe2, DX = 0xe3, DY = 0xe4,
     SLOPE = 0xe5, TICK = 0xe6, FRAME = 0xe7, SX = 0xe8, SY = 0xe9, HELD = 0xea, PRESSED = 0xeb,
     STATE = 0xec, ACTION_FLAGS = 0xed, GROUND = 0xee, AIR = 0xef,
-    F0 = 0xf0, F2 = 0xf2, F3 = 0xf3, F4 = 0xf4, F5 = 0xf5, F6 = 0xf6, F7 = 0xf7,
+    F0 = 0xf0, F1 = 0xf1, F2 = 0xf2, F3 = 0xf3, F4 = 0xf4, F5 = 0xf5, F6 = 0xf6, F7 = 0xf7,
     CAM_X = 0xf8, CAM_Y = 0xfa, PX = 0xfc, PY = 0xfe
 };
 
@@ -48,6 +50,7 @@ static void set_action(int reset)
 }
 
 static void set(unsigned action) { ram[ACTION] = action; set_action(1); }
+static void pose_offset(int *x, int *y);
 
 /* 20:488A. Sound is not played yet. */
 static void sound(unsigned id) { (void)id; }
@@ -62,6 +65,7 @@ void player_start(void)
     SW(0x233, 0); SW(0x25a, 0); SW(0x241, 0); SW(0x239, 0);
     ram[0x20a] = 0;
     ram[SX] = 0x64; ram[SY] = 0x56;
+    enemies_start();
     ram[ACTION] = 0;
     set_action(1);
     ram[STATE] = 0;
@@ -70,6 +74,11 @@ void player_start(void)
     ram[HELD] = ram[PRESSED] = ram[0xdd] = 0;
     ram[0x2c1] = 0x28;
     for (unsigned a = 0x2c8; a < 0x380; ++a) ram[a] = 0;
+    /* 29:6A85: one state byte per placed object, from 29:6BB6. */
+    unsigned objects = rw(0x27, d + 5), groups = rb(0x27, objects), placed = 0;
+    for (unsigned g = 0; g < groups; ++g) placed += rb(0x27, rw(0x27, objects + 1 + 6 * g) + 4);
+    unsigned initial = rw(0x29, 0x6bb6 + 2 * ram[LEVEL]);
+    for (unsigned i = 0; i < (placed & 0xff); ++i) ram[0x2c8 + i] = rb(0x29, initial + i);
     /* 29:6AC5: the first checkpoint whose 02C4 bit is set, else the start. */
     unsigned list = rw(0x29, 0x6b0e + 2 * ram[LEVEL]);
     unsigned count = rb(0x29, list), entry = list + 1, bit = 1, chosen = entry;
@@ -78,6 +87,10 @@ void player_start(void)
     int x = rw(0x29, chosen), y = rw(0x29, chosen + 2);
     SW(CAM_X, x - 0x78); SW(PX, x - 0x78 + 0x64);
     SW(CAM_Y, y - 0x32); SW(PY, y - 0x32 + 0x64);
+    /* 24:6399: clock, placed rings and the lost-ring timer. */
+    ram[0x244] = ram[0x20e] = ram[0x20f] = 0;
+    for (unsigned a = 0x25e; a < 0x272; ++a) ram[a] = 0xff;
+    ram[0x27a] = 0;
 }
 
 /* 23:6000. Game.com bits: 0 up, 1 down, 2 left, 3 right, 7 A. */
@@ -537,7 +550,31 @@ static int side_shapes(unsigned list, int *step)
     for (unsigned p = list + 1; count; --count, p += 7) {
         shape(p, bx, by);
         if ((ram[F6] & 0x10) || !ram[F5]) continue;
-        if (ram[F4]) continue; /* 23:6C7E slope sides: not yet reimplemented */
+        if (ram[F4]) {
+            /* 23:6C7E: the X of the slope at the player's height. */
+            int rise = S8(F5), top = W(F2), py = W(PY);
+            if (rise >= 0 ? top > py || s16(top + (uint8_t)rise) < py
+                          : top < py || s16(top + rise) > py) continue;
+            unsigned d = (uint8_t)(py - top);
+            if (d & 0x80) d = (uint8_t)-d;
+            unsigned product = d * ram[F4], divisor = (uint8_t)(rise < 0 ? -rise : rise);
+            unsigned q = product / divisor;
+            if (product % divisor) q = (q & 0xff00) | ((q + 1) & 0xff);
+            int x = s16(q + W(F0)), px = W(PX), f7 = S8(F7);
+            if (x == px) { *step = 0; ram[F7] = 0; SW(F0, bx); SW(F2, by); return 0; }
+            if (x > px ? f7 < 0 || x > s16(px + f7) : f7 >= 0 || x < s16(px + f7)) continue;
+            if ((ram[F6] & 3) == 2 && !(ram[F6] & 8)) {
+                ram[ACTION] = 1;
+                ram[GROUND] = ram[F6] & 7;
+                set_action(1);
+            }
+            int r7 = (uint8_t)(x - px);
+            r7 = r7 & 0x80 ? r7 + 1 : r7 - 1;
+            ram[F7] = (uint8_t)r7;
+            *step = S8(F7);
+            SW(F0, bx); SW(F2, by);
+            return 0;
+        }
         if (!wall_crossed()) continue;
         *step = wall_stop();
         SW(F0, bx); SW(F2, by);
@@ -582,9 +619,11 @@ static int landing(unsigned list, int *step)
         if (ram[F7]) {
             ram[F7] = (uint8_t)(top - py);
             if (ram[ACTION] != 0x24) {
+                /* The attack bit of the jump survives the landing frame. */
+                unsigned attack = ram[ACTION_FLAGS] & 0x20;
                 ram[ACTION] = 0x20;
                 set_action(1);
-                if (ram[ACTION_FLAGS] & 0x20) ram[ACTION_FLAGS] |= 0x20;
+                ram[ACTION_FLAGS] |= attack;
             }
         }
         ram[GROUND] = (ram[GROUND] & 0xf8) | (type & 7) | 0x80;
@@ -785,6 +824,43 @@ static void pace(void)
     if (speed < 8 && a != 0x1a) set(0x1a);
 }
 
+/* 29:7225: does the 15h-pixel box at F2/F4 overlap w x h at (x, y)? */
+static int box_overlap(int x, int y, unsigned w, unsigned h)
+{
+    int bx = W(F2), by = W(F4);
+    if (x >= bx ? s16(bx + 0x15) < x : s16(x + w) < bx) return 0;
+    if (y >= by ? s16(by + 0x15) < y : s16(y + h) < by) return 0;
+    return 1;
+}
+
+/* 29:6F94: pass a checkpoint of 29:6B0E; 02C4 keeps one bit per checkpoint. */
+static void checkpoints(void)
+{
+    unsigned list = rw(0x29, 0x6b0e + 2 * ram[LEVEL]), n = rb(0x29, list), bit = 1;
+    int px = s16(W(PX) - 20), py = W(PY);
+    int dx = S8(0x237) >> 1, dy = S8(0x238) >> 1;
+    for (unsigned p = list + 5; n; --n, p += 4, bit = (bit << 1) & 0xff) {
+        int x = s16(rw(0x29, p)), y = s16(rw(0x29, p + 2)), hit = 0;
+        SW(F2, px); SW(F4, py);
+        for (unsigned k = 0; k < 3 && !hit; ++k) {
+            hit = box_overlap(x, y, 0x10, 0x30);
+            if (!hit) { SW(F2, W(F2) + dx); SW(F4, W(F4) + dy); }
+        }
+        if (!hit || (ram[0x2c4] & bit)) continue;
+        ram[0x2c4] |= bit;
+        sound(0x84);
+        return;
+    }
+}
+
+/* 29:6E93: the timers of the pause codes. */
+static void special_timers(void)
+{
+    if ((ram[0x2b6] & 0x40) && !--ram[0x2c2]) ram[0x2b6] &= ~0x40;
+    if ((ram[0x2c3] & 0x40) && !ram[0x2c0]) { ram[0x2c3] &= ~0x40; ram[0x2c1] = 0x28; }
+    if (ram[0x20a] & 1) ram[0x2c0] = 1;
+}
+
 /* 29:7018: water zones from 29:703C. */
 static void water(void)
 {
@@ -804,23 +880,27 @@ static void idle_count(void)
     if (W(PX) > 0x1820) ram[0x2b6] |= 1;
 }
 
-/* 24:6245: collect rings within 16h pixels of three points along the last step (24:62B8). */
-static void rings(void)
+/* 24:6245: collect rings within 16h pixels of three points along the last
+ * step (24:62B8). Bits of 025E mark the rings still in place. F2/F4 keep
+ * the last point tested; 24:6307 uses it for the lost rings. */
+void player_rings(void)
 {
     int dx = S8(0x237) >> 2, dy = S8(0x238) >> 2;
+    ram[F0] = (uint8_t)dx; ram[F1] = (uint8_t)dy;
     unsigned list = rw(0x24, 0x647c + 2 * ram[LEVEL]);
     unsigned count = rb(0x2c, list);
     for (unsigned i = 0; i < count; ++i) {
-        unsigned byte = 0x25e + (i >> 3), bit = 0x80 >> (i & 7);
-        if (ram[byte] & bit) continue;
-        int rx = s16(rw(0x2c, list + 1 + 4 * i)), ry = s16(rw(0x2c, list + 3 + 4 * i));
-        int x = W(PX), y = W(PY), hit = 0;
-        for (unsigned k = 0; k < 3 && !hit; ++k, x += dx, y += dy) {
-            int ex = x - rx, ey = y - ry;
+        unsigned byte = 0x25e + (i >> 3), bit = 1 << (i & 7);
+        if (!(ram[byte] & bit)) continue;
+        int rx = s16(rw(0x2c, list + 1 + 4 * i)), ry = s16(rw(0x2c, list + 3 + 4 * i)), hit = 0;
+        SW(F2, W(PX)); SW(F4, W(PY));
+        for (unsigned k = 0; k < 3 && !hit; ++k) {
+            int ex = s16(W(F2) - rx), ey = s16(W(F4) - ry);
             hit = ex >= -0x16 && ex <= 0x16 && ey >= -0x16 && ey <= 0x16;
+            if (!hit) { SW(F2, W(F2) + dx); SW(F4, W(F4) + dy); }
         }
         if (!hit) continue;
-        ram[byte] |= bit;
+        ram[byte] &= ~bit;
         int total = W(0x25a) + 1;
         SW(0x25a, total);
         if (total == 100 && ram[0x210] < 9) ram[0x210]++;
@@ -844,6 +924,26 @@ static void timers(void)
     SW(0x2b4, b);
 }
 
+/* 23:7DF4: move the LCD row a quarter of the way to `row`. */
+static void recenter(unsigned row)
+{
+    int d = s8(row - ram[SY]);
+    if (!d) return;
+    ram[0x2c6] |= 0x10;
+    d >>= 2;
+    ram[SY] += d;
+    SW(CAM_Y, W(CAM_Y) - d);
+    if (ram[SY] == 0x56) ram[0x2c6] &= ~0x10;
+}
+
+/* 23:7DBB: looking up or down moves the view, then it returns. */
+static void look(void)
+{
+    if (ram[ACTION] == 0x19) recenter(0x8c);
+    else if (ram[ACTION] == 0x11) recenter(0x19);
+    else if (ram[0x2c6] & 0x10) recenter(0x56);
+}
+
 void player_update(unsigned keys)
 {
     decode_input(keys);
@@ -852,13 +952,55 @@ void player_update(unsigned keys)
     velocities();
     move();
     timers();
-    pace();
-    water();
-    idle_count();
+    /* 29:70AB; 29:7623 restarts it when a handle lets go. */
+    do {
+        pace();
+        checkpoints();
+        water();
+        objects_count();
+        objects_switch();
+        idle_count();
+        objects_reset();
+        special_timers();
+    } while (objects_contact());
     camera_x();
     camera_y();
-    rings();
+    look();
 }
+
+void player_pose(void)
+{
+    int x = ram[SX], y = ram[SY];
+    pose_offset(&x, &y);
+    ram[SX] = (uint8_t)x; ram[SY] = (uint8_t)y;
+    SW(PX, W(CAM_X) + ram[SX]);
+    SW(PY, W(CAM_Y) + ram[SY]);
+}
+
+int player_hurt(void)
+{
+    if (ram[0x2c6] & 8) return 1;
+    if (ram[ACTION_FLAGS] & 0x10) {
+        if (!(ram[0x2b6] & 4)) return 0;
+        ram[0x2b6] &= ~4;
+        if (ram[0x2b6] & 0x20) return 1;
+        ram[0x2c0] = 0;
+    }
+    unsigned n = ram[0x2c0];
+    if (!n) {
+        set(0x0c);
+        ram[STATE] = (ram[STATE] | 8) & ~2;
+        ram[VX] = ram[STATE] & 4 ? 0x2a : 0xaa;
+        ram[VY] = 0xbc;
+        ram[AIR] = ram[DY] = 0;
+    }
+    ram[ACTION_FLAGS] &= ~0x10;
+    ram[0x2c0] = (uint8_t)++n;
+    if (n > ram[0x2c1]) { ram[0x2c0] = 0; ram[ACTION_FLAGS] |= 0x10; }
+    return 0;
+}
+
+void player_set_action(unsigned action) { set(action); }
 
 /* 23:6220 moves the drawing position by the ground class. */
 static void pose_offset(int *x, int *y)
@@ -875,9 +1017,21 @@ static void pose_offset(int *x, int *y)
     if (g == 4) *y += 6;
 }
 
+static int hidden;
+
+void player_blink(void)
+{
+    /* 25:603D: without damage protection the sprite shows every other pass. */
+    hidden = 0;
+    if ((ram[ACTION_FLAGS] & 0x10) || ram[ACTION] == 0x0d) return;
+    ram[0x2b6] ^= 0x10;
+    hidden = !(ram[0x2b6] & 0x10);
+}
+
 /* 25:603A: the action frame relative to the LCD position. */
 void player_draw(int dx, int dy)
 {
+    if (hidden) return;
     unsigned frame = (uint16_t)W(0x22b) + 5 * ram[FRAME];
     unsigned desc = rw(0x27, frame), hx = rb(0x27, frame + 2), hy = rb(0x27, frame + 3);
     unsigned flips = ram[STATE] & 0x3f & 0;
@@ -890,5 +1044,6 @@ void player_draw(int dx, int dy)
     int w = video_sprite_width(id), h = video_sprite_height(id);
     int x = flips & 0x40 ? sx - (w - (int)(hx & 0x7f)) : sx - (int)(hx & 0x7f);
     int y = flips & 0x80 ? sy - (h - (int)(hy & 0x7f)) : sy - (int)(hy & 0x7f);
-    video_sprite(id, x + dx, y + dy, (flips & 0x40 ? SPRITE_HFLIP : 0) | (flips & 0x80 ? SPRITE_VFLIP : 0), 2);
+    video_sprite(id, x + dx, y + dy, (flips & 0x40 ? SPRITE_HFLIP : 0) | (flips & 0x80 ? SPRITE_VFLIP : 0),
+                 ram[ACTION] == 0x0d ? 1 : 2);
 }

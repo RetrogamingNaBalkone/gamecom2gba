@@ -2,7 +2,9 @@
 #include "sonic.h"
 
 /* BG0 holds the bezel (and later the HUD), BG1 the front terrain, BG2 the
- * back terrain and BG3 menu pictures or the far scenery. WIN0 limits BG1-3 and OBJ to the LCD. */
+ * back terrain and BG3 menu pictures or the far scenery. WIN0 limits BG1-3 and OBJ to the LCD.
+ * Sprite priorities follow the drawing order of 25:6000: 3 under the far
+ * scenery and terrain, 2 between the terrain layers, 1 over the foreground. */
 enum { VRAM = 0x06000000, OBJ_VRAM = 0x06010000, OAM = 0x07000000 };
 enum { SB_BEZEL = 24, SB_FRONT = 25, SB_BACK = 26, SB_SCREEN = 27 };
 enum { OBJ_TILES = 1024, SPRITES = 967 };
@@ -82,7 +84,9 @@ void video_init(void)
     REG16(0x04000008) = (SB_BEZEL << 8) | (2 << 2) | 0;
     REG16(0x0400000a) = (SB_FRONT << 8) | 1;
     REG16(0x0400000c) = (SB_BACK << 8) | 2;
-    REG16(0x0400000e) = (SB_SCREEN << 8) | 3;
+    /* The far scenery shares priority 2 with the back terrain and stays
+     * under it; objects of 25:638A (OBJ priority 3) go under both. */
+    REG16(0x0400000e) = (SB_SCREEN << 8) | 2;
     REG16(0x04000010) = REG16(0x04000012) = 0;
     REG16(0x04000040) = (20 << 8) | 220;
     REG16(0x04000044) = 160;

@@ -14,7 +14,7 @@ internal static class SonicScreens
     static Draw R(int desc, int x, int y) { return new Draw(desc, x, y, false); }
     static Draw P(int desc, int x, int y) { return new Draw(desc, x, y, true); }
 
-    // Screen IDs used by gba/sonic-jam/menu.c.
+    // Screen IDs used by gba/sonic-jam/main.c and level.c.
     static readonly Draw[][] Screens = {
         // 24:6996 boot picture.
         new[] { R(0x8ea1, 0, 0) },
@@ -31,6 +31,8 @@ internal static class SonicScreens
         new[] { R(0x8ed3, 0, 0), R(0x91f3, 0x18, 0x16), R(0x92d4, 0x1c, 0x52), R(0x9194, 0x99, 0x52), P(0x8eb0, 0x50, 0x34) },
         new[] { R(0x8ed3, 0, 0), R(0x91f3, 0x18, 0x16), R(0x92d4, 0x1c, 0x52), R(0x9194, 0x99, 0x52), P(0x8ee2, 0x47, 0x34) },
         new[] { R(0x8ed3, 0, 0), R(0x91f3, 0x18, 0x16), R(0x92d4, 0x1c, 0x52), R(0x9194, 0x99, 0x52), P(0x8eab, 0x44, 0x35) },
+        // 25:6E7A GAME OVER.
+        new[] { P(0x8ed3, 0, 0), P(0x926b, 0x32, 0x48) },
     };
 
     internal static void WriteTiles(BinaryWriter output, byte[,] scene)

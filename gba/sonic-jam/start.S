@@ -11,6 +11,9 @@ boot:
     mov r0, #0x04000000
     mov r1, #0x80
     strh r1, [r0]
+    ldr r0, =0x04000204         @ WAITCNT: ROM 3/1 wait states with prefetch
+    ldr r1, =0x4317
+    strh r1, [r0]
     ldr r0, =__bss_start
     ldr r1, =__bss_end
     mov r2, #0
