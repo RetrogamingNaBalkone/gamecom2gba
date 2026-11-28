@@ -21,6 +21,8 @@ def main():
     parser.add_argument("--cart", type=Path, default=DEFAULT_CART)
     parser.add_argument("--ghidra", type=Path, default=os.environ.get("GHIDRA_HOME"))
     parser.add_argument("--project", default="SonicJam", help="new project name under build/sonic-jam/ghidra")
+    parser.add_argument("--follow-flow", action="store_true",
+                        help="also disassemble untraced branch targets reachable from traced code")
     args = parser.parse_args()
     if not args.project or not args.project.replace("-", "").replace("_", "").isalnum():
         parser.error("invalid project name")
@@ -75,7 +77,8 @@ def main():
             [headless, out, args.project, "-import", main_bank, "-processor", "SM8500:BE:16:cart",
              "-loader", "BinaryLoader", "-loader-baseAddr", "4000", "-noanalysis",
              "-scriptPath", HERE / "ghidra", "-postScript", "SonicJam.java",
-             rom, seeds, calls, HERE / "symbols.txt", out / args.project],
+             rom, seeds, calls, HERE / "symbols.txt", out / args.project]
+            + (["flow"] if args.follow_flow else []),
             env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         )
     finally:

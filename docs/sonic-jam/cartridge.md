@@ -26,6 +26,8 @@ foreach ($route in $routes) {
 $captures = $routes | ForEach-Object { "build/sonic-jam/replay-$_" }
 py analysis/sonic-jam/import-cartridge.py @captures --project SonicJamReplay
 py analysis/sonic-jam/inspect-assets.py @captures
+# Same import, also following untraced branches from the traced code:
+py analysis/sonic-jam/import-cartridge.py @captures --project SonicJamFlow --follow-flow
 ```
 
 `coverage.bin` records executed instruction starts in four planes, one per CPU window.
@@ -149,6 +151,25 @@ requests IDs `01`, `02` and `03` in Sonic 3, Sonic 2 and Sonic &
 Knuckles respectively. `24:63CE` maps all 12 level IDs to music IDs
 `01â€“04`. The captures show wavetable and DAC writes. They do not yet
 identify every command in the channel sequences or every sound's trigger.
+
+## Engine data used by the port
+
+The [GBA port](sonic-jam.md) reads these structures. Addresses are relative to their bank.
+
+| Structure | Format |
+|---|---|
+| Action tables `27:8000` (Sonic), `27:8A0C` (Knuckles, `00E0` bit 0), `27:86F0` (Tails, bit 1) | Word per action ID. A record holds the last frame index, flags (`00ED`), then words for frames, velocities and transitions (`23:65AC`). |
+| Frames | Five bytes: bank 22 descriptor, hot-spot X/Y (bit 7 flips), duration in updates (`23:6028`, `25:6069`). |
+| Velocities | One X/Y byte pair per frame: sign-magnitude, bit 6 for "first tick only", bit 5 forces the value. `FE` takes the jump pair from `29:68B2` by the ground segment class, and `FF` keeps the current velocity (`29:676A`). |
+| Transitions | Count, then mask/action pairs. Bit 6 tests new presses, bit 5 inverts, mask `00` means no input, bit 4 of the pressed byte is the end of the animation (`23:60D7`). Input bits: 0 up, 1 down, 2 left, 3 right, 7 A (`23:6000`). |
+| Metatile collision | Descriptor `+0B` points to a bank 2E word per metatile. Each list has a count and seven-byte segments: class, X, Y, width and signed rise. Class bits 0–2 give the ground class (`00EE`), bit 3 marks a wall, bit 4 a ceiling (`23:6C38`, `23:71EE`, `23:7390`). |
+| Start positions | `29:6B0E` per level: count, then X/Y words. The camera starts 120/50 pixels before them (`29:6AC5`). |
+| Rings | `24:647C` per level, bank 2C: count, then X/Y words. Bits from `025E` mark collected rings. A hit lies within 16h pixels of one of three points on the last step (`24:6245`). |
+| HUD | Labels `22:9054`, `905E`, `9059` and the colon `8F7D`. Digits from `20:4982`, icons from `24:68AA`. The score is BCD in `020B–020D`, most significant byte at `020D` (`20:4941`). |
+| Scenery | `20:4466` lists in bank 24: groups with byte or word coordinates and bank 21 records. A record either points to a bank 22 descriptor or fills a rectangle. Bit 15 of a group word makes it depend on a RAM flag. |
+| Descriptors | `22:801E–9301`: 967 five-byte rectangles (width, height, source X/Y, page). Sprites and menus use the page pair, with the odd page as a white mask. |
+
+The level update is CPU and DMA bound. It takes five or six display periods on flat ground and up to 11 in some jumps. BIOS menu timers count ticks of three display periods. The level clock adds a second every 16 ticks (`20:4C4B`).
 
 ## Hidden content and reachability
 

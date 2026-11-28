@@ -46,10 +46,21 @@ try {
     Run $zig @('objcopy','-O','binary',"$stage/indy.elf","$stage/indy.bin")
     Copy-Item "$stage/indy.elf" ([IO.Directory]::CreateDirectory("$build/indy-500").FullName + "/runtime.elf")
     Run $fix @("$stage/indy.bin",'-tINDY-GAMECOM','-cGIND','-m00')
-    $sources = @(Get-ChildItem "$root/converter/*.cs","$root/converter/duke3d/*.cs","$root/converter/resident-evil-2/*.cs","$root/converter/indy-500/*.cs" | ForEach-Object FullName)
+    Run $zig @('cc','-target','arm-freestanding-eabi','-mcpu=arm7tdmi','-c',"$root/gba/sonic-jam/start.S",'-o',"$stage/sonic-start.o")
+    $objects = @("$stage/sonic-start.o")
+    foreach ($source in (Get-ChildItem "$root/gba/sonic-jam/*.c")) {
+        $object = "$stage/sonic-$($source.BaseName).o"
+        Run $zig @('cc','-target','thumb-freestanding-eabi','-mcpu=arm7tdmi','-O2','-ffreestanding','-fno-unwind-tables','-fno-exceptions','-Wall','-Werror','-c',$source.FullName,'-o',$object)
+        $objects += $object
+    }
+    Run $zig (@('ld.lld','-T',"$root/gba/sonic-jam/rom.ld") + $objects + @('-o',"$stage/sonic.elf"))
+    Run $zig @('objcopy','-O','binary',"$stage/sonic.elf","$stage/sonic.bin")
+    Copy-Item "$stage/sonic.elf" ([IO.Directory]::CreateDirectory("$build/sonic-jam").FullName + "/runtime.elf")
+    Run $fix @("$stage/sonic.bin",'-tSONIC-JAM-GC','-cGSNJ','-m00')
+    $sources = @(Get-ChildItem "$root/converter/*.cs","$root/converter/duke3d/*.cs","$root/converter/resident-evil-2/*.cs","$root/converter/indy-500/*.cs","$root/converter/sonic-jam/*.cs" | ForEach-Object FullName)
     $executable = 'gamecom2gba.exe'
     $stagedExe = Join-Path $stage $executable
-    Run $csc (@('/nologo','/optimize+','/reference:System.IO.Compression.dll',"/resource:$stage/runtime.bin,runtime","/resource:$stage/re2.bin,resident-evil-2","/resource:$stage/indy.bin,indy-500","/out:$stagedExe") + $sources)
+    Run $csc (@('/nologo','/optimize+','/reference:System.IO.Compression.dll',"/resource:$stage/runtime.bin,runtime","/resource:$stage/re2.bin,resident-evil-2","/resource:$stage/indy.bin,indy-500","/resource:$stage/sonic.bin,sonic-jam","/out:$stagedExe") + $sources)
     $target = Join-Path $dist $executable
     if ([IO.File]::Exists($target)) {
         $backup = "$stage/previous.exe"

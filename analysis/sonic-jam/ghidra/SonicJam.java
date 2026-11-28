@@ -44,6 +44,8 @@ public class SonicJam extends GhidraScript {
     @Override
     public void run() throws Exception {
         String[] args = getScriptArgs();
+        // "flow" also follows untraced branches and fall-throughs from each traced start.
+        boolean flow = args.length > 5 && args[5].equals("flow");
         byte[] rom = Files.readAllBytes(Path.of(args[0]));
         var memory = currentProgram.getMemory();
         var main = memory.getBlock(toAddr(0x4000));
@@ -63,7 +65,7 @@ public class SonicJam extends GhidraScript {
 
         for (Address address : starts) {
             if (getInstructionAt(address) != null) continue;
-            new DisassembleCommand(address, null, false).applyTo(currentProgram, monitor);
+            new DisassembleCommand(address, null, flow).applyTo(currentProgram, monitor);
         }
         long decoded = starts.stream().filter(a -> getInstructionAt(a) != null).count();
         if (decoded != starts.size())
