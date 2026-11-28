@@ -106,6 +106,8 @@ static void drawing_pass(void)
     objects_draw_back();
     player_rings();
     lost_rings();
+    objects_debris();
+    objects_blocks();
     objects_draw_middle();
     player_blink();
     ram[0xdd] &= ~2;

@@ -48,6 +48,10 @@ void world_clear(void)
 /* 20:4ADA: bit 0 flips horizontally, bit 1 vertically. */
 void world_sprite(unsigned layer, unsigned desc, int x, int y, unsigned flips)
 {
+    /* 20:4AED draws nothing off the LCD; keep a margin for the camera
+     * interpolation until the next update. */
+    int dx = x - S16(U(0xf8)), dy = y - S16(U(0xfa));
+    if (dx < -0x80 || dx > 200 + 0x40 || dy < -0x80 || dy > 160 + 0x40) return;
     if (sprite_count[layer] == COUNT(sprites[0])) return;
     struct Sprite *s = &sprites[layer][sprite_count[layer]++];
     s->desc = desc; s->x = x; s->y = y; s->flips = flips;

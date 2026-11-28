@@ -16,4 +16,8 @@ int objects_contact(void);
 void objects_draw_back(void);
 void objects_draw_middle(void);
 void objects_draw_front(void);
+/* 24:66C6 / 24:6717: debris of a broken rock. 20:4E8A: the blocks of
+ * record +9 (spikes, rocks, monitors). */
+void objects_debris(void);
+void objects_blocks(void);
 #endif

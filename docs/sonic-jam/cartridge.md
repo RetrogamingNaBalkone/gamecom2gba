@@ -177,7 +177,10 @@ The [GBA port](sonic-jam.md) reads these structures. Addresses are relative to t
 | Enemy parts | Attached sprites by `00D2`/`00D3` in `2E:861D` and `2E:8238`, further parts in `2E:84C3` and `2E:801D`. Second sprites (projectiles) start by sprite and distance from `2E:8000`, with programs at `2E:87DB` (`26:7774`, `26:7823`). |
 | Damage | `20:5055` marks enemy contact (`00DD` bit 1) unless `00ED` bit 5 (attack) is set. `20:4FE6` checks it with the level's hazard list (record +9, via `20:4E72`) or the fixed box of level 00. `20:506C` scatters up to 24 rings (`0277–0279`, paths at `24:63DA`). |
 | Objects | Record +5 groups: box pointer and origin, then type/X/Y per object. One state byte per object at `02C8`, initial values at `29:6BB6`. Contact sizes at `27:9538`, handlers at `29:71F5`, animation limits at `29:72EC`. Sprites: a word per type in the four tables `25:6F5B`, `25:6FBB`, `25:6FEB` and `25:6F8B`, each leading to a count and seven-byte records (flags, X, Y, descriptor); `25:6FEB` selects the frame by the state. |
+| Blocks | Record +9: count, then flags and X/Y words. `((flags - 1) × 8) & FF` selects an eight-byte shape at `27:9243` (`27:92BB` when bit 4 of flags−1 is set): descriptor, drawing offset, collision offset, width, height. Bit 7 of the width or height marks a breakable block, flag bit 7 a spike (`20:4FE6`), bit 5 a rock with debris (`24:6764`), bit 6 a monitor whose low bits choose the reward (`29:79AB`). `02B8–02BF` keep one bit per block present, counted from the end of the list. |
 | Checkpoints | `29:6B0E` after the start position: X/Y words. `02C4` keeps one bit per checkpoint passed (`29:6F94`). |
+
+`BTST r,#m` tests a mask: `23:7095` and `23:7327` test the ground class (`00EE & 7`), not bit 7.
 
 The level update is CPU and DMA bound. It takes five or six display periods on flat ground and up to 11 in some jumps. BIOS menu timers count ticks of three display periods. The level clock adds a second every 16 ticks (`20:4C4B`).
 

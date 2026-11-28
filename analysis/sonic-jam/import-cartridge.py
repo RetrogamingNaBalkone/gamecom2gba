@@ -23,6 +23,8 @@ def main():
     parser.add_argument("--project", default="SonicJam", help="new project name under build/sonic-jam/ghidra")
     parser.add_argument("--follow-flow", action="store_true",
                         help="also disassemble untraced branch targets reachable from traced code")
+    parser.add_argument("--entry", action="append", default=[], metavar="BANK:ADDRESS",
+                        help="also disassemble from this untraced address, e.g. 29:7997")
     args = parser.parse_args()
     if not args.project or not args.project.replace("-", "").replace("_", "").isalnum():
         parser.error("invalid project name")
@@ -70,6 +72,9 @@ def main():
                     for rel, flag in enumerate(code[start:start+BANK_SIZE]):
                         if flag:
                             target.write(f"{bank:02x} {(win+1)*BANK_SIZE+rel:04x}\n")
+            for entry in args.entry:
+                bank, address = (int(part, 16) for part in entry.split(":"))
+                target.write(f"{bank:02x} {address:04x}\n")
         calls = stage / "calls.txt"
         calls.write_text("".join(" ".join(f"{v:x}" for v in edge) + "\n" for edge in sorted(entries)),
                          encoding="ascii")

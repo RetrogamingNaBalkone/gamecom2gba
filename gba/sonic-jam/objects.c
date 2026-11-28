@@ -106,11 +106,14 @@ void objects_reset(void)
     }
 }
 
-/* 29:7225: does the 15h box at F2/F4 overlap w x h at (x, y)? */
+/* 29:7225: does the 15h box at F2/F4 overlap w x h at (x, y)? It leaves
+ * the larger of the two Y values in rr6 (overlap_rr6). */
+static unsigned overlap_rr6;
 static int overlap(int x, int y, unsigned w, unsigned h)
 {
     int bx = S16(U(0xf2)), by = S16(U(0xf4));
     if (x >= bx ? S16(bx + 0x15) < x : S16(x + w) < bx) return 0;
+    overlap_rr6 = (uint16_t)(y >= by ? y : by);
     if (y >= by ? S16(by + 0x15) < y : S16(y + h) < by) return 0;
     return 1;
 }
@@ -304,9 +307,12 @@ static void turntable(void)
         ram[TICK]++;
         ram[STATE] |= 2;
         ram[DX] = ram[DY] = 0;
-    }
+        /* On the grab, 29:7763 reads its state through rr6 as 29:7225 left
+         * it: the internal RAM at that Y value. */
+        v = overlap_rr6 < 0x400 ? ram[overlap_rr6] : 0;
+    } else v = OBJECT_STATE;
     if (ram[ACTION] == 0x15) {
-        unsigned r = OBJECT_STATE;
+        unsigned r = v;
         if (r > 7) r = 0xf - r;
         unsigned d = rw(0x29, 0x77bc + 2 * r);
         SU(PX, object_x() + (d >> 8)); SU(PY, object_y() + (d & 0xff));
@@ -535,6 +541,51 @@ static void draw_layer(unsigned layer, unsigned table)
 }
 
 void objects_draw_back(void) { draw_layer(LAYER_BACK, 0x6f5b); }
+
+void objects_debris(void)
+{
+    /* 24:66C6: debris of a rock broken by 23:761C, six frames of three
+     * updates each. */
+    if (ram[0x2b6] & 8) {
+        ram[0x2b6] &= ~8;
+        ram[0x257] = 0;
+        ram[0x256] = 1;
+        sound(0x87);
+    } else if (ram[0x256]) {
+        unsigned t = ram[0x257] + 1;
+        if (t <= 2) ram[0x257] = t;
+        else {
+            ram[0x257] = 0;
+            unsigned f = ram[0x256] + 1;
+            ram[0x256] = f >= 7 ? 0 : f;
+        }
+    }
+    /* 24:6717. The cartridge passes the frame left in r0 as the flips. */
+    unsigned f = ram[0x256];
+    if (!f) return;
+    unsigned list = rw(0x24, 0x6764 + 2 * (f - 1));
+    for (unsigned n = rb(0x24, list++); n; --n, list += 4) {
+        unsigned d = rw(0x24, list + 2);
+        world_sprite(LAYER_RINGS, rw(0x24, list), U(0x252) + sbyte(d >> 8), U(0x254) + sbyte(d), f & 3);
+    }
+}
+
+void objects_blocks(void)
+{
+    /* 20:4E8A: the blocks of record +9 still present, and broken monitors. */
+    unsigned p = rw(0x27, 0x8630 + 13 * ram[LEVEL] + 9), n = rb(0x27, p++);
+    for (; n; --n, p += 5) {
+        unsigned flags = rb(0x27, p), i = n - 1;
+        int x = S16(rw(0x27, p + 1)), y = S16(rw(0x27, p + 3));
+        if (ram[0x2b8 + (i >> 3)] & (1 << (i & 7))) {
+            if (flags & 0x10) continue;
+            unsigned r = 0x9243 + (((flags - 1) << 3) & 0xff);
+            world_sprite(LAYER_RINGS, rw(0x27, r), x - rb(0x27, r + 2), y - rb(0x27, r + 3),
+                         flags == 0x85 ? 2 : 0);
+        } else if (flags & 0x40)
+            world_sprite(LAYER_RINGS, 0x825d, x - 0xe, y - 0x10, 0);
+    }
+}
 
 void objects_draw_middle(void)
 {

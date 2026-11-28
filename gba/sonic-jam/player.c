@@ -372,7 +372,8 @@ static void shape(unsigned p, int x, int y)
 /* 23:731D: a step at the side of a vertical segment. */
 static int side_step(void)
 {
-    int margin = (ram[STATE] & 8) || !(ram[GROUND] & 0x80) ? 0xa : 0;
+    /* BTST 00EE,#7: no margin on a sloped ground class. */
+    int margin = (ram[STATE] & 8) || !(ram[GROUND] & 7) ? 0xa : 0;
     SW(PY, W(PY) - 1);
     int top = W(F2), rise = S8(F5);
     if (rise < 0) { top += rise; rise = -rise; }
@@ -389,7 +390,7 @@ static int side_step(void)
 /* 23:7092: does this step cross the vertical segment at F0? */
 static int wall_crossed(void)
 {
-    int margin = (ram[GROUND] & 0x80) && !(ram[STATE] & 8) ? 0 : 0xa;
+    int margin = (ram[GROUND] & 7) && !(ram[STATE] & 8) ? 0 : 0xa;
     int step = S8(F7), x = W(PX), wall = W(F0), y = W(PY), top = W(F2), rise = S8(F5);
     if (!step) return 0;
     if (step < 0) { if (x < wall || x + step >= wall + margin) return 0; }
@@ -410,7 +411,8 @@ static int wall_stop(void)
     ram[DX] = 0;
     int left = W(F0) - W(PX);
     int step = (uint8_t)left;
-    if (left) { step = (uint8_t)(step - 1); if (S8(F7) < 0) step = (uint8_t)(step + 2); }
+    /* 23:7139: one pixel short of the wall going left, one past it going right. */
+    if (left) { step = (uint8_t)(step - 1); if (S8(F7) >= 0) step = (uint8_t)(step + 2); }
     ram[F7] = (uint8_t)step;
     return s8(step);
 }
@@ -745,6 +747,275 @@ static void camera_y(void)
     }
 }
 
+/* 23:74E5: the sides of springs 3, 7 and 8 are walls 16h pixels high. */
+static void spring_sides(int *step)
+{
+    ram[F7] = (uint8_t)*step;
+    unsigned list = rw(0x27, descriptor() + 5), n = rb(0x27, list);
+    for (unsigned g = 0; g < n; ++g) {
+        unsigned entry = list + 1 + 6 * g;
+        if (!section_near(0x27, entry)) continue;
+        unsigned box = rw(0x27, entry), count = rb(0x27, box + 4);
+        for (unsigned p = box + 5; count; --count, p += 5) {
+            unsigned type = rb(0x27, p);
+            if (type != 3 && type != 7 && type != 8) continue;
+            int x = s16(rw(0x27, p + 1) - 3), y = s16(rw(0x27, p + 3) + 9);
+            if (ram[F7] & 0x80) x = s16(x + 0x1d);
+            SW(F0, x); SW(F2, y); ram[F5] = 0x16;
+            if (!wall_crossed()) continue;
+            *step = wall_stop();
+            return;
+        }
+    }
+}
+
+/* Record +9 lists blocks: spikes, rocks and monitors (flags, X, Y). The
+ * flags select an eight-byte shape at 27:9243 (27:92BB for bit 4 of
+ * flags-1): descriptor, drawing offset, collision offset, width and
+ * height; bit 7 of the width or height makes the block breakable. Bits of
+ * 02B8-02BF, counted from the end of the list, mark the blocks present. */
+static unsigned blocks(void) { return rw(0x27, descriptor() + 9); }
+static unsigned block_mask(unsigned n, unsigned *byte)
+{
+    unsigned i = n - 1;
+    *byte = 0x2b8 + (i >> 3);
+    return 1u << (i & 7);
+}
+
+/* 23:757D: the collision box of a block in F0/F2/F4/F5, its flags in F6. */
+static void block_box(unsigned p)
+{
+    unsigned flags = rb(0x27, p), k = (flags - 1) & 0xff, table = 0x9243;
+    if (k & 0x10) { table = 0x92bb; k &= ~0x10; }
+    unsigned r = table + ((k * 8) & 0xff) + 4;
+    ram[F6] = flags;
+    SW(F0, rw(0x27, p + 1) - rb(0x27, r));
+    SW(F2, rw(0x27, p + 3) - rb(0x27, r + 1));
+    ram[F4] = rb(0x27, r + 2);
+    ram[F5] = rb(0x27, r + 3);
+}
+
+/* Shapes reach at most FFh pixels left/up and 7Fh right/down of a block,
+ * so a block farther than 200h from the player cannot be touched. */
+static int far_block(unsigned p)
+{
+    int dx = s16(rw(0x27, p + 1) - W(PX)), dy = s16(rw(0x27, p + 3) - W(PY));
+    return dx < -0x200 || dx > 0x200 || dy < -0x200 || dy > 0x200;
+}
+
+/* 29:7997: the monitor's reward by the low flag bits. */
+static void reward(unsigned flags)
+{
+    switch (((flags & 0x0f) - 9) & 0xff) {
+    case 0: if (ram[0x210] < 9) ram[0x210]++; break;
+    case 1: SW(0x25a, W(0x25a) + 10); break;
+    case 2:
+        ram[0x2c3] |= 0xc0;
+        ram[ACTION_FLAGS] &= ~0x10;
+        ram[0x2c0] = 1;
+        ram[0x2c1] = 0xc8;
+        break;
+    case 3: ram[0x2b6] |= 0x40; ram[0x2c2] = 0xc8; break;
+    case 4: ram[0x2c3] |= 0x90; break;
+    case 5: ram[0x2c3] |= 0xa0; break;
+    default: break;
+    }
+}
+
+/* 23:761C: remove the block; rocks (flag bit 5) leave debris (24:66C6),
+ * monitors (bit 6) give their reward. */
+static void break_block(unsigned n, unsigned p)
+{
+    unsigned byte, mask = block_mask(n, &byte);
+    ram[byte] &= ~mask;
+    if (ram[F6] & 0x20) {
+        SW(0x252, rw(0x27, p + 1));
+        SW(0x254, rw(0x27, p + 3));
+        ram[0x2b6] |= 8;
+        return;
+    }
+    if (ram[F6] & 0x40) reward(ram[F6]);
+}
+
+/* 23:7562 and 23:757D: blocks are walls; a fast roll breaks the
+ * breakable ones. */
+static void block_walls(int *step)
+{
+    ram[F7] = (uint8_t)*step;
+    unsigned p = blocks(), n = rb(0x27, p++);
+    for (; n; --n, p += 5) {
+        unsigned byte, mask = block_mask(n, &byte);
+        if (!(ram[byte] & mask) || far_block(p)) continue;
+        block_box(p);
+        unsigned w = ram[F4], h = ram[F5];
+        ram[F4] &= 0x7f; ram[F5] &= 0x7f;
+        if (ram[F7] & 0x80) SW(F0, W(F0) + ram[F4]);
+        int hit = wall_crossed();
+        ram[F4] = w; ram[F5] = h;
+        if (!hit) continue;
+        if (((h | w) & 0x80) && (ram[ACTION_FLAGS] & 4) && (ram[VX] & 0x1f) >= 0x13) {
+            break_block(n, p);
+            return;
+        }
+        *step = wall_stop();
+        return;
+    }
+}
+
+/* 23:7A92: stand on blocks or stop under them; an attack from above
+ * breaks the breakable ones and bounces. */
+static void block_floors(int *step)
+{
+    ram[F7] = (uint8_t)*step;
+    SW(PX, W(CAM_X) + ram[SX]);
+    SW(PY, W(CAM_Y) + ram[SY] + 0xe);
+    unsigned p = blocks(), n = rb(0x27, p++);
+    for (; n; --n, p += 5) {
+        unsigned byte, mask = block_mask(n, &byte);
+        if (!(ram[byte] & mask) || far_block(p)) continue;
+        block_box(p);
+        unsigned w = ram[F4], h = ram[F5];
+        ram[F4] &= 0x7f; ram[F5] &= 0x7f;
+        if ((uint16_t)W(F0) > (uint16_t)W(PX) || s16(W(F0) + ram[F4]) < W(PX)) continue;
+        if (ram[F7] & 0x80) {
+            int bottom = s16(W(F2) + ram[F5] + 0x14);
+            if (W(PY) < bottom || s16(W(PY) + S8(F7)) > bottom) continue;
+            *step = s8((uint8_t)(bottom - W(PY)) + 1);
+            ram[DY] = ram[VY] & 0x1f;
+            return;
+        }
+        if (W(PY) > W(F2) || s16(W(PY) + ram[F7]) < W(F2)) continue;
+        ram[F4] = w; ram[F5] = h;
+        unsigned r1;
+        if (S8(F7) > 0 && (h & 0x80) && (ram[ACTION_FLAGS] & 0x20)) {
+            break_block(n, p);
+            r1 = (uint8_t)(W(F2) - W(PY));
+            if (ram[ACTION] == 0x23) ram[DY] = 0xf7;
+            else { ram[VY] = 0xaf; ram[DY] = 0xf0; }
+        } else {
+            unsigned d = (uint8_t)(W(F2) - W(PY));
+            if (ram[F7]) { ram[ACTION] = 1; set_action(1); ram[DX] = 0; ram[F7] = d; }
+            r1 = ram[F7];
+            ram[GROUND] &= 0xf8;
+            ram[STATE] &= ~0x28;
+        }
+        ram[AIR] = 0;
+        SW(PY, W(PY) + s8(r1) - 0xe);
+        camera_x();
+        camera_y();
+        *step = 0;
+        return;
+    }
+}
+
+/* 23:785A: are the feet over F4 pixels from F0 at F2, within the step F7? */
+static int on_top(void)
+{
+    int px = W(PX), py = W(PY), x = W(F0), y = W(F2);
+    if (px < x || px > s16(x + ram[F4])) return 0;
+    if (py > y || s16(py + (ram[F7] & 0x7f)) < y) return 0;
+    return 1;
+}
+
+/* 23:776C and 23:772F: stand on the platform at F2. */
+static void land_on(int *step, int force, int extra)
+{
+    if (force || ram[F7]) {
+        ram[ACTION] = 0x20;
+        *step = s8(W(F2) - W(PY) + extra);
+        set_action(1);
+    }
+    ram[STATE] &= ~8;
+    ram[GROUND] &= 0xf8;
+    ram[VY] &= 0xe0;
+}
+
+static unsigned nibble_swap(unsigned v) { return (v << 4 | v >> 4) & 0xff; }
+
+/* 23:7655: platform objects (types 0Dh, 10h-14h) carry the player. A
+ * platform at rest starts its sequence (02C8 state) when stepped on. */
+static void platforms(int *step)
+{
+    if (ram[0x29f] & 0x80) return;
+    ram[F5] = 0;
+    ram[F7] = (uint8_t)*step;
+    unsigned list = rw(0x27, descriptor() + 5), n = rb(0x27, list);
+    for (unsigned g = 0; g < n; ++g) {
+        unsigned entry = list + 1 + 6 * g, box = rw(0x27, entry), count = rb(0x27, box + 4);
+        if (!section_near(0x27, entry)) { ram[F5] += count; continue; }
+        for (unsigned p = box + 5; count; --count, p += 5, ram[F5]++) {
+            unsigned type = rb(0x27, p);
+            ram[F6] = type;
+            SW(F0, rw(0x27, p + 1)); SW(F2, rw(0x27, p + 3));
+            uint8_t *state = &ram[(0x2c8 + ram[F5]) & 0x3ff];
+            int v = s8(*state);
+            switch (type) {
+            case 0x14:
+                ram[F4] = 0x80;
+                if (v > 5) {
+                    if (v < 0x0d) ram[F4] -= nibble_swap((v - 5) & 0xff);
+                    else if (v != 0x47) continue;
+                }
+                SW(F2, W(F2) + 0x10);
+                if (!on_top()) continue;
+                if (*state == 0x47) *state = 0;
+                land_on(step, 0, 0);
+                return;
+            case 0x10: case 0x11:
+                if (v == 0x1f) continue;
+                if (v <= 0x1f && v > 0x14) {
+                    unsigned k = (v - 0x14) & 0xff;
+                    SW(F2, W(F2) + (((k + 1) << 2) & 0xff) * k);
+                }
+                ram[F4] = 0x40;
+                if (!on_top()) continue;
+                if (*state == 0x20) *state = 0;
+                land_on(step, 0, 0);
+                return;
+            case 0x12: case 0x13:
+                ram[F4] = 0x80;
+                if (v >= 0x0b) { if (v <= 0x18) continue; }
+                else if (v > 3) {
+                    unsigned k = nibble_swap((v - 3) & 0xff);
+                    ram[F4] -= k;
+                    if (type != 0x13) SW(F0, W(F0) + k);
+                }
+                SW(F2, W(F2) + 0x18);
+                if (!on_top()) continue;
+                if (*state == 0x19) *state = 0;
+                land_on(step, 0, 0);
+                return;
+            case 0x0d:
+                /* A seesaw: state 0/1 is its side, state+1 a timer. */
+                ram[F4] = 0x30;
+                if (!v) {
+                    SW(F0, W(F0) + 8); SW(F2, W(F2) + 0x1c);
+                    if (on_top()) { land_on(step, 0, 0); return; }
+                    SW(F0, W(F0) + 0x38); SW(F2, W(F2) - 0x18);
+                    if (!on_top()) continue;
+                    state[0] = 1; state[1] = 0;
+                    land_on(step, 1, 0x18);
+                    return;
+                }
+                SW(F0, W(F0) + 8); SW(F2, W(F2) + 4);
+                if (on_top()) { state[0] = 0; land_on(step, 1, 0x18); return; }
+                SW(F0, W(F0) + 0x38); SW(F2, W(F2) + 0x18);
+                if (!on_top()) continue;
+                if (state[1] != 7) { land_on(step, 0, 0); return; }
+                ram[STATE] |= 8;
+                ram[VY] = 0x9f;
+                ram[DY] = 0xe2;
+                state[1] = 9; state[0] = 0;
+                ram[ACTION] = 0x12;
+                set_action(1);
+                *step = s8(*step - 0x18);
+                return;
+            default: break;
+            }
+        }
+    }
+}
+
 /* 23:64EA: move by the velocities and resolve terrain. */
 static void move(void)
 {
@@ -755,7 +1026,12 @@ static void move(void)
         step = s8(velocity(ram[VX]) + S8(DX));
         SW(PX, W(CAM_X) + ram[SX]);
         SW(PY, W(CAM_Y) + ram[SY] + 0xe);
+        block_walls(&step);
+        SW(PX, W(CAM_X) + ram[SX]);
+        SW(PY, W(CAM_Y) + ram[SY] + 0xe);
         while (each_metatile(sideways, &step, 0)) {}
+        spring_sides(&step);
+        block_walls(&step);
     }
     SW(PX, W(CAM_X) + ram[SX] + step);
     camera_x();
@@ -766,6 +1042,9 @@ static void move(void)
         SW(PX, W(CAM_X) + ram[SX]);
         SW(PY, W(CAM_Y) + ram[SY] + 0xe);
         if (step < 0) {
+            block_floors(&step);
+            SW(PX, W(CAM_X) + ram[SX]);
+            SW(PY, W(CAM_Y) + ram[SY] + 0xe);
             ram[GROUND] &= ~0x80;
             if (each_metatile(ceiling, &step, 1)) ram[GROUND] &= ~0xc0;
         } else {
@@ -775,6 +1054,8 @@ static void move(void)
                 else if (!(ram[GROUND] & 0x40)) leave_ground();
             }
             ram[GROUND] &= ~0x40;
+            block_floors(&step);
+            platforms(&step);
         }
     }
     SW(PY, W(CAM_Y) + ram[SY] + step);
