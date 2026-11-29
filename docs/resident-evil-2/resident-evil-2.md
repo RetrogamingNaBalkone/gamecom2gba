@@ -43,6 +43,8 @@ The port centers the original 200 × 160 picture between the shared game.com and
 
 ## Verification
 
+The port launches on physical GBA. Manual testing on the console was partial.
+
 Tigerbyte and mGBA both reached the first police-station typewriter from a new game. Leon picked up handgun ammunition on the street, collected four ink ribbons in the station and spent one to save. After a cold restart, Load Game restored the room, the remaining ribbons and the ammunition from each run. The two runs used different tactics. A separate matched street fight checked six shots and the magazine and reserve counts after switching to the knife and back.
 
 The mGBA campaign replay continues from that save, solves the police-station puzzles, uses the two stones, visits all seven areas and defeats both bosses. Leon lures the alligator to the gas cylinder, fires a single shot, then reaches the final arena and wins with the handgun. The ending displays 00:23:03 followed by THE END and restarts the opening. The replay uses controller input and observes progress in memory. To reproduce it on the build with the BIOS font, run `python scripts/resident-evil-2/reference/test_gameplay.py --campaign --bios-font`.
@@ -55,6 +57,6 @@ The scene tests replayed both complete opening sequences against the cartridge, 
 
 All 24 sounds matched the cartridge DAC output sample for sample. The scene tests compared PCM requests in slot order, including requests rejected by the cartridge's priority rule. The GBA FIFO playback position was within 1.33 ms of the corresponding Tigerbyte sample timestamp at VBlank. The full original route used 20 PCM IDs. The knife and defeat route added two more. The use of IDs `11` and `17` (hexadecimal) remains unconfirmed. Through the ending and return to the title, the cartridge made zero pitch-register writes and never enabled its two-voice score player.
 
-In mGBA, the two street benchmarks produced about 48 visible updates per second while running. The first camera traversal took 119 display periods compared with 118 in Tigerbyte. The second took 119 compared with 123. The port has yet to be tested on a physical GBA. The [performance measurements](performance.md) give the original and port timings, ROM sizes and VBlank results.
+In mGBA, the two street benchmarks produced about 48 visible updates per second while running. The first camera traversal took 119 display periods compared with 118 in Tigerbyte. The second took 119 compared with 123. The [performance measurements](performance.md) give the original and port timings, ROM sizes and VBlank results.
 
 The headless original capture is documented in [reference notes](reference.md). See the [cartridge analysis](cartridge.md) for Ghidra imports, resource tables and reachability. Working captures and Ghidra projects belong in `build/resident-evil-2/`.

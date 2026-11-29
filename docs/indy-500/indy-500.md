@@ -1,6 +1,8 @@
 # Indy 500
 
-**The native preview runs from the menu through qualifying, the ranked race and the standings at real-time speed in mGBA. It includes chase and cockpit views, engine audio, race cues and Sound Test.**
+**Port status: Complete.** The native port launches on physical GBA, and hardware testing is complete.
+
+In mGBA, the port runs from the menu through qualifying, the ranked race and the standings at real-time speed. It includes chase and cockpit views, engine audio, race cues and Sound Test.
 
 ## Native rewrite
 
@@ -22,13 +24,13 @@ Start opens the pause menu. Up/Down move the outline between Continue, Restart a
 
 The car drawn ahead in qualifying follows your lane and changes size with your speed. Your elapsed time determines your starting position. Qualification checks the rails. Ranked play also checks cars and track hazards using the last stored screen rectangles. From lap two, smoke-covered wrecks and puddles can appear on straighter sections. [Cartridge comparison](cartridge.md#track-hazards)
 
-When PIT appears in a ranked race, move into the right half of the track, release A and press Right while the car is moving. The sign appears in two sections each lap from 31 damage. The pit crew clears the damage, the race clock keeps running and other drivers can pass. After about 18.5 seconds, driving resumes at 160 mph. Manual transmission resumes in third gear. The pit lane, car and crew animation was checked in Tigerbyte and mGBA from a moving car A with 31 damage. Physical GBA verification is pending. [Cartridge pit-stop comparison](cartridge.md#pit-stop)
+When PIT appears in a ranked race, move into the right half of the track, release A and press Right while the car is moving. The sign appears in two sections each lap from 31 damage. The pit crew clears the damage, the race clock keeps running and other drivers can pass. After about 18.5 seconds, driving resumes at 160 mph. Manual transmission resumes in third gear. The pit lane, car and crew animation was checked in Tigerbyte and mGBA from a moving car A with 31 damage. [Cartridge pit-stop comparison](cartridge.md#pit-stop)
 
 The qualifying finish now shows the intact car pulling away in both cameras. The PIT sign draws above the right rail. The pause menu follows the cartridge's three-choice navigation and restarts qualification from either race mode. These paths were checked in mGBA. The ROM grows from 936,936 to 939,560 bytes.
 
 The pit art brings the ROM from 846,964 to 936,936 bytes. The matched wet cockpit stress test presented all 16 updates, with a peak of 38,876 cycles versus 39,151 and audio published by line 168 versus 167. The 180-period qualifying replay still displayed 180 updates and covered 13,176 lap units, reaching 226 mph.
 
-The ROM grew from 784,968 to 796,620 bytes. In mGBA the first 180 qualifying acceleration periods still covered 13,176 lap units with a visible update every period. The 16-period wet cockpit fixture peaked at 38,435 GBA cycles with audio published by line 167. The full wet manual route displayed 16,332 changes in 16,349 moving intervals. Physical GBA verification is pending.
+The ROM grew from 784,968 to 796,620 bytes. In mGBA the first 180 qualifying acceleration periods still covered 13,176 lap units with a visible update every period. The 16-period wet cockpit fixture peaked at 38,435 GBA cycles with audio published by line 167. The full wet manual route displayed 16,332 changes in 16,349 moving intervals.
 
 The finish presentation now includes the departing car in both cameras, the trophy and confetti for first place, and the retirement car and smoke sequence at timeout. A winning run automatically proceeds to the standings. Confirming completed standings opens the higher-level retry prompt, while confirming a retired result returns to the title. A disqualified time trial displays its result and returns to the title on confirmation. The port was exercised in mGBA through the full qualifying and ranked routes, with controlled finish checkpoints for first, second and third place. [Finish and standings comparison](cartridge.md#standings-and-retry)
 
@@ -36,19 +38,19 @@ The finish assets bring the ROM from 796,620 to 846,964 bytes. The qualifying ac
 
 A GBA hardware clock drives the native simulation at a fixed rate. The converter verifies both input hashes before extracting artwork, curvature, speed limits, engine pitch and sound cues. The car selector slides the car across a fixed flag backdrop. The transmission menu rotates the car through the cartridge poses and highlights Automatic or 6 Speed Manual. The narrated introduction uses the cartridge's 34-phase lettering sequence over the flag and reveals the rolling start at the right edge. The transverse track stripe advances from the horizon toward the foreground. The chase car changes pose with steering. Opponents use distinct cartridge drawings at different distances and angles. The ranked renderer uses the stored positions from the impact scan and retains the striking sprite on the contact frame.
 
-On the held-throttle Medium route from 60 mph, the previous 304,592-byte build finished in 26,857 periods. The revised build finished in 26,503 periods and the cartridge in 26,603. The first cockpit contact occurred at period 919 in the revised port and 878 in the cartridge replay. Physical GBA testing is pending. [Cartridge comparison](cartridge.md#ranked-opponent-impacts)
+On the held-throttle Medium route from 60 mph, the previous 304,592-byte build finished in 26,857 periods. The revised build finished in 26,503 periods and the cartridge in 26,603. The first cockpit contact occurred at period 919 in the revised port and 878 in the cartridge replay. [Cartridge comparison](cartridge.md#ranked-opponent-impacts)
 
 The scrolling introduction and rail artwork bring the ROM from 371,608 to 451,208 bytes. In the matched mGBA cockpit stress replay, the peak went from 25,342 to 32,408 cycles, including the new rail upload. Sound was published by line 167 in both builds. The seven-step manual catch-up with a PCM transition went from 48,549 to 55,517 cycles and published sound by line 190 in both builds, ahead of the line-192 latch. The qualifying replay still covered 13,176 lap units in 180 periods from 60 mph and displayed an update in every period. [Presentation comparison](cartridge.md#menu-and-road-presentation)
 
 The current build restores the cartridge's HUD positions, pause overlay, qualifying results layout, three road-streak phases and full-stop crash art. In mGBA, pausing during the crash froze the pixels outside the overlay and restored the same pose on resume. [Cartridge comparison](cartridge.md#menu-and-road-presentation)
 
-The ROM grew from 759,984 to 768,308 bytes. The matched 16-period wet cockpit fixture at 226 mph presented all 16 wheel updates in both builds, with peak update time falling from 40,322 to 38,325 GBA cycles. In the full wet manual race, visible updates during motion rose from 16,737 to 16,768 over the same 16,808 intervals. The 180-period qualification replay displayed 180 changes in both builds and covered the same 13,176 lap units, with speed checkpoints of 60, 147, 200 and 226 mph. Physical GBA verification of these changes is pending.
+The ROM grew from 759,984 to 768,308 bytes. The matched 16-period wet cockpit fixture at 226 mph presented all 16 wheel updates in both builds, with peak update time falling from 40,322 to 38,325 GBA cycles. In the full wet manual race, visible updates during motion rose from 16,737 to 16,768 over the same 16,808 intervals. The 180-period qualification replay displayed 180 changes in both builds and covered the same 13,176 lap units, with speed checkpoints of 60, 147, 200 and 226 mph.
 
 The 784,968-byte build includes the straightaway marks, timed wheel spray and six-period strip sampling. The matched wet cockpit fixture peaked at 38,575 GBA cycles. The camera-switch run kept all 59 visible updates. Its steady peak was 18,913 cycles, and the peak on a frame with an art transfer was 27,381. In the full wet manual race, mGBA displayed 16,771 changes in the same 16,808 motion intervals and recorded 44 contacts and a finish at period 18,902. [Reference comparison](cartridge.md#menu-and-road-presentation)
 
 The adaptive wet manual replay finished in 18,902 periods with 44 contacts and car E in 33rd on both presentation builds. Picture changes during motion went from 16,689 to 16,737 across 16,808 moving intervals. Peak update time went from 25,948 to 34,780 cycles.
 
-The boot, setup, HUD and race sprite update brings the ROM from 451,208 to 759,984 bytes. The 180-period qualifying replay still produces 180 visible updates and covers 13,176 lap units. The matched cockpit stress test peaks at 40,322 cycles with three rival sprites, compared with 32,408 before the change. Sound is published by line 168. The seven-step manual catch-up peaks at 61,435 cycles with publication by line 191. The wet manual race still finishes in 18,902 periods with 44 contacts and reaches a 36,571-cycle peak. The mGBA suite completed all three dry difficulties and the retirement path. Physical GBA testing is pending.
+The boot, setup, HUD and race sprite update brings the ROM from 451,208 to 759,984 bytes. The 180-period qualifying replay still produces 180 visible updates and covers 13,176 lap units. The matched cockpit stress test peaks at 40,322 cycles with three rival sprites, compared with 32,408 before the change. Sound is published by line 168. The seven-step manual catch-up peaks at 61,435 cycles with publication by line 191. The wet manual race still finishes in 18,902 periods with 44 contacts and reaches a 36,571-cycle peak. The mGBA suite completed all three dry difficulties and the retirement path.
 
 ### Architecture review
 
@@ -94,7 +96,7 @@ The 297,240-byte mixer experiment keeps separate delays before rearm and before 
 
 An mGBA timeout replay with the new traffic timing exposed a late wake. The IRQ ran on line 160 but `VBlankIntrWait` returned on line 186, leaving one rear admission cue to publish on line 192. This build waits for the VBlank sequence with BIOS Halt and checks the sequence without sleeping around the scanline boundary. The timeout route reached the standings after 29,056 periods and published audio by line 167. The seven-step catch-up with a PCM transition took 37,872 cycles and published audio by line 184. The wet replay won without contact with 11,150 picture changes in 11,150 measured intervals. The wall upload finished after 17,401 cycles through graphics and 19,275 including the qualifier mixer. [GBA BIOS Halt functions](https://mgba-emu.github.io/gbatek/#bios-halt-functions)
 
-The full mGBA suite passed for this mixer build, including the ranked races on all three difficulties, retirement and the wet manual win. The updated wait has yet to be tested on physical GBA hardware.
+The full mGBA suite passed for this mixer build, including the ranked races on all three difficulties, retirement and the wet manual win.
 
 The 297,436-byte mixer build models ranked rail recovery. The directed 60 mph case clears damage, holds position while speed drops to zero and then returns to 160 mph, spends race time throughout, and resumes driving after 1,111 periods. In recovery, two eligible rear checks advance the ordinary admission counter. An occupied ordinary slot blocks that divider, and a new impact can replace the recovery state. The renderer presents the stationary race scene throughout the mode. The timing profile uses one directed cartridge replay. On the matched mGBA fixtures the cockpit stress peaked at 21,615 cycles and the seven-step catch-up with a PCM transition took 38,153 cycles, with audio published by line 184. [Cartridge recovery and rear admission](cartridge.md#ranked-race)
 
@@ -411,7 +413,7 @@ The wall sequence uses sparse 8×8 and 16×16 sprites. The title and introductio
 
 The new format stores each pose as a sprite count, tile count, position records and word-aligned LZ77 blocks, each expanding to at most 512 bytes. The menu prepares one block per display period in the existing IWRAM buffer and copies it to the pose cache. The race only uploads prepared tiles. The full cache matched the previous build byte for byte and finished by mGBA frame 171 on the normal qualification route, before the rolling start. The menu peak through cache preparation rose from 13,757 to 16,916 cycles. The wet race peak moved from 21,158 to 21,169 cycles. Video, sampled race state and effect boundaries matched in the wet, wall-crash and pause replays. Captured PCM differed. In the first affected audio window, shifting by 17 output samples aligned 98.8% of the compared samples. The ROM shrank from 337,800 to 301,900 bytes. [GBATEK, BIOS decompression formats](https://mgba-emu.github.io/gbatek/#bios-decompression-functions)
 
-The startup art is an original GBA title card. Wall crashes play the cartridge's masked car and smoke sequence from the outside view. Ranked opponent movement and collision detection and operation on physical GBA hardware remain open for verification. The resource audit records confirmed and unconfirmed uses. [Resource audit](cartridge.md#hidden-and-unused-content)
+The startup art is an original GBA title card. Wall crashes play the cartridge's masked car and smoke sequence from the outside view. Ranked opponent movement and collision detection remain open for verification in this compatibility build. The resource audit records confirmed and unconfirmed uses. [Resource audit](cartridge.md#hidden-and-unused-content)
 
 ## Compatibility build
 
@@ -502,6 +504,5 @@ The race starts in third gear. Shifts during the rolling start had no effect whi
 | Tigerbyte (original) | Boot, START, car A, automatic transmission, rolling start, then A held through the first completed lap. The lap counter reached 2 at frame 5012. |
 | Windows build of the runtime | Internal RAM matched Tigerbyte for 28,442 periods of the AT replay, 3,100 periods with steering and a crash, 2,950 periods with manual shifts and braking, and 2,750 periods with the cockpit switch. |
 | mGBA (compatibility) | The current `test_race.py` replay reached lap 2 at game period 3503 with car A and automatic transmission. Motor audio was audible in all 2,827 GBA batches during the acceleration measurement. Earlier separate replays confirmed D and E selection on clean boots and PCM playback from the Options screen. |
-| Physical GBA | Testing pending. |
 
 Run `py scripts/indy-500/test_race.py --screenshots build/indy-500/race-smoke` to replay the lap, measure visible updates and check the motor audio. The original capture and frame trace are in `build/indy-500/lap-original/`.

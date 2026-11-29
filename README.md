@@ -13,11 +13,11 @@ No game data is included. You supply the ROM, and the converter checks that it i
 | Game | Status |
 |---|---|
 | **Duke Nukem 3D** | Playable, in development. Tested in mGBA and on real GBA hardware. → [How to play](docs/duke3d/duke-nukem-3d.md) |
-| **Resident Evil 2** | Full campaign completed in mGBA. Physical GBA testing is pending. → [Port status and controls](docs/resident-evil-2/resident-evil-2.md) |
+| **Resident Evil 2** | Launch confirmed on physical GBA during partial manual testing. The full campaign was completed in mGBA. → [Port status and controls](docs/resident-evil-2/resident-evil-2.md) |
 | Batman & Robin | Planned |
 | Castlevania | Planned |
 | Fighters Megamix | Planned |
-| **Indy 500** | The standard converter builds the native port with scheduled ranked racing. Qualifying, the race and standings pass on all three difficulties in mGBA. Physical GBA testing is pending. → [Port status and controls](docs/indy-500/indy-500.md) |
+| **Indy 500** | Complete. Launch confirmed and testing completed on physical GBA. Qualifying, the race and standings pass on all three difficulties in mGBA. → [Port status and controls](docs/indy-500/indy-500.md) |
 | Jurassic Park | Planned |
 | Mortal Kombat Trilogy | Planned |
 | Sonic Jam | [Cartridge research](docs/sonic-jam/cartridge.md) |
