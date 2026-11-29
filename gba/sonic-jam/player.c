@@ -55,8 +55,12 @@ static void pose_offset(int *x, int *y);
 /* 20:488A. Sound is not played yet. */
 static void sound(unsigned id) { (void)id; }
 
+static const int8_t *loop_offset(unsigned pos);
+static void platforms_start(void);
+
 void player_start(void)
 {
+    loop_offset(0);
     /* 29:69FE */
     for (unsigned i = 0; i < 8; ++i) ram[0x2b8 + i] = 0xff;
     unsigned d = descriptor(), bank = rb(0x27, d), terrain = rw(0x27, d + 1);
@@ -66,6 +70,8 @@ void player_start(void)
     ram[0x20a] = 0;
     ram[SX] = 0x64; ram[SY] = 0x56;
     enemies_start();
+    objects_start();
+    platforms_start();
     ram[ACTION] = 0;
     set_action(1);
     ram[STATE] = 0;
@@ -143,9 +149,10 @@ static void transitions(void)
         }
         if (--n == 0) { ram[GROUND] &= ~0x80; return; }
     }
-    static const uint8_t quiet[8] = {0x13, 0x0b, 0x02, 0x13, 0x0a, 0x15, 0x24, 0x1f};
-    for (unsigned i = 0; i < 8; ++i)
-        if (ram[ACTION] == quiet[i]) { ram[GROUND] &= ~0x80; return; }
+    /* 23:613B compares the action eight times with @rr4 without advancing
+     * rr4, so of the list at 23:6218 (13 0B 02 13 0A 15 24 1F) only action
+     * 13 skips the rest. */
+    if (ram[ACTION] == rb(0x23, 0x6218)) { ram[GROUND] &= ~0x80; return; }
     if (ram[ACTION] == 6) {
         if (!(ram[GROUND] & 0x80)) sound(0x83);
         ram[GROUND] &= ~0x80;
@@ -203,8 +210,15 @@ static void frame_velocity(void)
         unsigned q = (uint16_t)W(0x229) + 2 * ram[FRAME];
         unsigned vx = rb(0x27, q), vy = rb(0x27, q + 1);
         int apply = 1;
-        if (!(ram[STATE] & 2) && !(ram[STATE] & 1) && ram[ACTION] < 0x28) {
-            if (ram[STATE] & 8) {
+        if (!(ram[STATE] & 2) && (ram[STATE] & 1) && ram[0x23c] == 1) {
+            /* 29:6737: on the corkscrew, holding left or right slows down. */
+            if (ram[HELD] & 0x0c) { decay(); decay(); settle(); }
+            apply = 0;
+            goto vertical;
+        }
+        /* On other tracks (00EC bit 0) the ground rules apply from 29:67A6. */
+        if (!(ram[STATE] & 2) && ((ram[STATE] & 1) || ram[ACTION] < 0x28)) {
+            if ((ram[STATE] & 8) && !(ram[STATE] & 1)) {
                 if (!(ram[0x2b6] & 0x40)) decay();
                 if (ram[ACTION] != 7 && ram[ACTION] != 8) {
                     ram[VX] &= ~0x40;
@@ -417,128 +431,226 @@ static int wall_stop(void)
     return s8(step);
 }
 
-/* 23:6D4A: horizontal movement along ground segments. */
+/* SM8500 register pairs for routines transcribed instruction by instruction:
+ * rrN is rN:rN+1, MULT uses the low byte, DIV divides by the low byte of the
+ * source pair and leaves the remainder in its high byte. */
+static unsigned rr(const uint8_t *r, unsigned n) { return (unsigned)(r[n] << 8 | r[n + 1]); }
+static void set_rr(uint8_t *r, unsigned n, unsigned v) { r[n] = (uint8_t)(v >> 8); r[n + 1] = (uint8_t)v; }
+static void mult(uint8_t *r, unsigned d, unsigned s) { set_rr(r, d, r[d + 1] * (s & 0xff)); }
+static void divide(uint8_t *r, unsigned d, unsigned s)
+{
+    unsigned divisor = r[s + 1], v = rr(r, d);
+    if (!divisor) return;
+    set_rr(r, d, v / divisor);
+    r[s] = (uint8_t)(v % divisor);
+}
+static uint8_t magnitude(uint8_t v) { return v & 0x80 ? (uint8_t)-v : v; }
+static uint8_t sign_byte(uint8_t v) { return v & 0x80 ? 0xff : 0; }
+
+/* 23:6D4A: horizontal movement along the ground shapes of one metatile.
+ * r1 (*step) is the step returned to 23:64EA, F7 the part still to move.
+ * Within a sloped shape the routine finds how the step meets it (F3:
+ * 1 enters from the left, 2 crosses it to the right, 3 enters from the right,
+ * 4 crosses it to the left, 5/6 leaves it, 7 stays inside), moves Y along
+ * the slope and either ends the step or sets 00EE bit 7 so that 23:6BA3
+ * scans the terrain again with the remaining F7. X travel along a shape is
+ * scaled by F4 / (F4 + |F5|), so slopes slow the player down. The byte
+ * truncations of the cartridge are kept. */
 static int ground_shapes(unsigned list, int *step)
 {
+    uint8_t r[16] = {0};
     unsigned count = rb(0x2e, list);
     if (!ram[F7] || !count) return 0;
-    int bx = W(F0), by = W(F2);
+    r[1] = (uint8_t)*step;
+    int bx = W(F0), by = W(F2), restart = 0;
     for (unsigned p = list + 1; count; --count, p += 7) {
         shape(p, bx, by);
-        unsigned type = ram[F6];
-        int f0 = W(F0), f2 = W(F2), w = ram[F4], rise = S8(F5), f7 = S8(F7);
-        int px = W(PX), py = W(PY);
-        if ((type & 0x10) || !rise) continue;
-        if (type & 8) {
+        if ((ram[F6] & 0x10) || !ram[F5]) continue;
+        if (ram[F6] & 8) {
             if (!wall_crossed()) continue;
-            *step = wall_stop();
-            SW(F0, bx); SW(F2, by);
-            return 0;
+            r[1] = (uint8_t)wall_stop();
+            goto done;
         }
-        if (rise < 0) { if (f2 < py || f2 + rise - 1 > py) continue; }
-        else if (f2 - 1 > py || f2 + rise < py) continue;
-        int from;
-        if (f0 >= px) { if (px + f7 <= f0) continue; from = f0; }
-        else if (f0 + w > px) from = px;
-        else { if (px + f7 >= f0 + w) continue; from = f0 + w; }
-        int run = (uint8_t)(from - f0), mag = rise < 0 ? -rise : rise;
-        int at = (uint8_t)run * mag;
-        if (w) at /= w;
-        if (rise < 0) at = -(int)(int8_t)at;
-        if (f2 + at != py) continue;
-        int target = px + f7, length = (uint8_t)(mag + w);
-        int f3, r13, r7;
-        if ((unsigned)px >= (unsigned)f0) {
-            int back = w ? (uint8_t)(px - f0) * length / w : 0;
-            if (target < px - back) {
-                /* 23:6F3A */
-                if (f0 + w > px) { f3 = 5; r7 = 0; r13 = (uint8_t)(px - f0); }
-                else { f3 = 4; r13 = w; r7 = 0; }
+        /* 23:6D88: the feet within the shape's height. */
+        int16_t top = (int16_t)W(F2), feet = (int16_t)W(PY);
+        if (ram[F5] & 0x80) {
+            if (top < feet || (int16_t)(top + S8(F5) - 1) > feet) continue;
+        } else if ((int16_t)(top - 1) > feet || (int16_t)(top + ram[F5]) < feet) continue;
+        /* 23:6DBC: the first X of the step that lies on the shape. */
+        int16_t f0 = (int16_t)W(F0), px = (int16_t)W(PX), end = (int16_t)(f0 + ram[F4]);
+        unsigned from;
+        if (f0 >= px) {
+            if ((int16_t)(px + S8(F7)) <= f0) continue;
+            from = (uint16_t)f0;
+        } else if (end > px) from = (uint16_t)px;
+        else {
+            if ((int16_t)(px + S8(F7)) >= end) continue;
+            from = (uint16_t)end;
+        }
+        /* 23:6E03: the shape's Y at that X must be the feet. */
+        set_rr(r, 12, from - (uint16_t)f0);
+        r[5] = magnitude(ram[F5]);
+        mult(r, 12, r[5]);
+        r[5] = ram[F4];
+        if (r[5]) {
+            divide(r, 12, 4);
+            if (ram[F5] & 0x80) { r[13] = (uint8_t)-r[13]; r[12] = sign_byte(r[13]); }
+            if ((uint16_t)(W(F2) + rr(r, 12)) != (uint16_t)feet) continue;
+        }
+        /* 23:6E30: rr6 is the target X; F2 now holds |F5|. */
+        set_rr(r, 6, (uint16_t)(px + S8(F7)));
+        r[13] = magnitude(ram[F5]);
+        ram[F2] = r[13];
+        r[13] = (uint8_t)(r[13] + ram[F4]);
+        if ((uint16_t)px >= (uint16_t)f0) {
+            set_rr(r, 4, (uint16_t)(px - f0));
+            mult(r, 4, r[13]);
+            r[13] = ram[F4];
+            divide(r, 4, 12);
+            if (!r[13]) set_rr(r, 4, 0);
+            set_rr(r, 12, (uint16_t)(px - rr(r, 4)));
+            if ((int16_t)rr(r, 6) < (int16_t)rr(r, 12)) {
+                /* 23:6F3A: the step leaves the shape at its left end. */
+                if (end > px) { ram[F3] = 5; r[7] = 0; set_rr(r, 12, (uint16_t)(px - f0)); }
+                else { ram[F3] = 4; r[13] = ram[F4]; r[7] = 0; }
                 goto slide;
             }
         }
-        if ((unsigned)(f0 + w) >= (unsigned)px) {
-            int ahead = w ? (uint8_t)(f0 + w - px) * length / w : 0;
-            if (px + ahead < target) {
-                /* 23:6F29 */
-                r7 = w;
-                if (f0 < px) { f3 = 6; r13 = (uint8_t)(px - f0); }
-                else { f3 = 2; r13 = 0; }
+        if ((uint16_t)end >= (uint16_t)px) {
+            set_rr(r, 4, (uint16_t)(end - px));
+            r[13] = (uint8_t)(ram[F2] + ram[F4]);
+            mult(r, 4, r[13]);
+            r[13] = ram[F4];
+            divide(r, 4, 12);
+            if (!r[13]) set_rr(r, 4, 0);
+            set_rr(r, 12, (uint16_t)(px + rr(r, 4)));
+            if ((int16_t)rr(r, 12) < (int16_t)rr(r, 6)) {
+                /* 23:6F29: the step leaves the shape at its right end. */
+                r[7] = ram[F4];
+                if (f0 < px) { ram[F3] = 6; set_rr(r, 12, (uint16_t)(px - f0)); }
+                else { ram[F3] = 2; r[13] = 0; }
                 goto slide;
             }
+        }
+        /* 23:6EA1: the step ends on the shape. */
+        r[13] = (uint8_t)(ram[F2] + ram[F4]);
+        r[12] = 0;
+        set_rr(r, 12, rr(r, 12) + (uint16_t)f0);
+        set_rr(r, 6, rr(r, 6) - (uint16_t)f0);
+        if (px < f0) {
+            set_rr(r, 12, rr(r, 12) - (uint16_t)f0);
+            mult(r, 6, ram[F4]);
+            divide(r, 6, 12);
+            ram[F3] = 1;
+            r[13] = 0;
+            goto slide;
         }
         {
-            int rel = target - f0;
-            if (px < f0) {
-                f3 = 1; r13 = 0;
-                r7 = length ? (uint8_t)rel * w / length : (uint8_t)rel;
-            } else if (f0 + w < px) {
-                int over = f0 + w - (rel + f0);
-                f3 = 3;
-                r7 = w - (length ? (uint8_t)over * w / length : 0);
-                r13 = w;
-            } else {
-                f3 = 7;
-                int travel = f7 < 0 ? -f7 : f7;
-                int along = length ? (uint8_t)travel * w / length : 0;
-                if (length && (travel * w) % length) along++;
-                r13 = (uint8_t)(px - f0);
-                r7 = f7 < 0 ? r13 - along : r13 + along;
+            unsigned length = rr(r, 12);
+            set_rr(r, 12, (uint16_t)end);
+            if (end < px) {
+                set_rr(r, 6, rr(r, 6) + (uint16_t)f0);
+                set_rr(r, 12, rr(r, 12) - rr(r, 6));
+                set_rr(r, 6, length - (uint16_t)f0);
+                mult(r, 12, ram[F4]);
+                divide(r, 12, 6);
+                r[7] = (uint8_t)(ram[F4] - r[13]);
+                ram[F3] = 3;
+                r[13] = ram[F4];
+                goto slide;
             }
+            set_rr(r, 12, length - (uint16_t)f0);
         }
+        ram[F3] = 7;
+        r[7] = magnitude(ram[F7]);
+        r[6] = 0;
+        mult(r, 6, ram[F4]);
+        divide(r, 6, 12);
+        if (r[12]) r[7]++;
+        set_rr(r, 12, (uint16_t)(px - f0));
+        if (ram[F7] & 0x80) r[7] = (uint8_t)(r[13] - r[7]);
+        else r[7] = (uint8_t)(r[7] + r[13]);
 slide:
-        ram[F3] = f3;
+        /* 23:6F5D: r13 and r7 are the X of the start and the end within the
+         * shape; the difference of their Y moves the feet. */
         {
-            int y13 = r13, y7 = r7;
-            if (w) { y13 = (uint8_t)y13 * mag / w; y7 = (uint8_t)y7 * mag / w; }
-            int lift = s8(y7 - y13);
-            if (rise < 0) lift = -lift;
-            SW(PY, py + lift);
+            uint8_t start = r[13], stop = r[7];
+            r[5] = magnitude(ram[F5]);
+            ram[F2] = r[5];
+            if (ram[F4]) {
+                mult(r, 12, r[5]);
+                mult(r, 6, r[5]);
+                r[5] = ram[F4];
+                divide(r, 12, 4);
+                r[5] = ram[F4];
+                divide(r, 6, 4);
+            }
+            r[5] = (uint8_t)(r[7] - r[13]);
+            if (ram[F5] & 0x80) r[5] = (uint8_t)-r[5];
+            r[4] = sign_byte(r[5]);
+            SW(PY, W(PY) + (int16_t)rr(r, 4));
             ram[SY] = (uint8_t)(W(PY) - W(CAM_Y) - 0xe);
+            r[7] = stop; r[13] = start;
         }
-        int r1 = *step;
-        if (f3 == 1 || f3 == 2) {
-            if ((unsigned)r7 < (unsigned)w) {
-                r1 = r1 + r7 - r13;
-                ram[F7] = 0;
-                *step = s8(r1);
-                SW(F0, bx); SW(F2, by);
-                return 0;
+        {
+            unsigned f3 = ram[F3];
+            if (f3 != 1 && f3 != 3) {
+                r[7] = (uint8_t)(r[7] - r[13]);
+                if (!r[7]) goto inside;
+                r[6] = sign_byte(r[7]);
             }
-            int beyond = f0 + (uint8_t)(mag + w) - px;
-            SW(PX, f0 + w);
-            ram[F7] = (uint8_t)(f7 - beyond);
-            r1 -= mag;
-        } else if (f3 == 3 || f3 == 4) {
+            if (f3 <= 2) {
+                /* 23:7036 */
+                if (r[7] < ram[F4]) {
+                    /* 23:7064: r13 is now the low byte of the target's offset. */
+                    set_rr(r, 12, (uint16_t)(px + S8(F7) - f0));
+                    r[1] = (uint8_t)(r[1] + r[7] - r[13]);
+                    ram[F7] = 0;
+                    goto done;
+                }
+                set_rr(r, 6, (uint16_t)(f0 + (uint8_t)(ram[F2] + ram[F4]) - px));
+                SW(PX, end);
+                ram[F7] = (uint8_t)(S8(F7) - rr(r, 6));
+                r[1] = (uint8_t)(r[1] - ram[F2]);
+                restart = 1;
+                goto done;
+            }
             if (f3 == 3) {
-                r1 = r13 + (r7 - r13) + (f0 + w - px) * 0;
+                /* 23:701D */
+                r[7] = (uint8_t)(r[7] - r[13]);
+                r[1] = (uint8_t)(end - px + r[7]);
                 ram[F7] = 0;
-                *step = s8(r7);
-                SW(F0, bx); SW(F2, by);
-                return 0;
+                goto done;
             }
-            int behind = px - f0 + mag;
-            SW(PX, f0);
-            ram[F7] = (uint8_t)(f7 + behind);
-            r1 += rise;
-        } else if (f3 >= 7 || r7 == r13) {
-            r1 = r1 - f7 + (r7 - r13);
-            ram[F7] = 0;
-            *step = s8(r1);
-            SW(F0, bx); SW(F2, by);
-            return 0;
-        } else {
-            int base = f0;
-            if (f7 >= 0) base += w;
-            SW(PX, base);
-            ram[F7] = (uint8_t)r13;
-            r1 = r13 + (r7 - r13);
+            if (f3 == 4) {
+                /* 23:6FEF */
+                set_rr(r, 6, (uint16_t)(px - f0 + ram[F2]));
+                SW(PX, f0);
+                ram[F7] = (uint8_t)(S8(F7) - rr(r, 6));
+                r[1] = (uint8_t)(r[1] - ram[F2]);
+                restart = 1;
+                goto done;
+            }
+            if (f3 >= 7) goto inside;
         }
-        *step = s8(r1);
-        SW(F0, bx); SW(F2, by);
-        ram[GROUND] |= 0x80;
-        return 0;
+        /* 23:6FC4: leave the shape at the end the step points to. */
+        set_rr(r, 12, (uint16_t)(px + S8(F7) - f0));
+        if (!(ram[F7] & 0x80)) { set_rr(r, 12, rr(r, 12) - ram[F4]); SW(PX, end); }
+        else SW(PX, f0);
+        ram[F7] = r[13];
+        r[1] = (uint8_t)(r[13] + r[7]);
+        restart = 1;
+        goto done;
+inside:
+        /* 23:7013 */
+        r[1] = (uint8_t)(r[1] - ram[F7] + r[7]);
+        ram[F7] = 0;
+        goto done;
     }
+done:
+    SW(F0, bx); SW(F2, by);
+    *step = s8(r[1]);
+    if (restart) ram[GROUND] |= 0x80;
     return 0;
 }
 
@@ -586,9 +698,10 @@ static int side_shapes(unsigned list, int *step)
     return 0;
 }
 
+/* 23:6BA3 sets F7 once. When a shape sets 00EE bit 7, 23:6C2F scans the
+ * terrain again from 23:6BA5 and keeps the remaining F7. */
 static int sideways(unsigned list, int *step)
 {
-    ram[F7] = (uint8_t)*step;
     side_shapes(list, step);
     if (ram[GROUND] & 0x80) { ram[GROUND] &= ~0x80; return 1; }
     return 0;
@@ -1016,6 +1129,603 @@ static void platforms(int *step)
     }
 }
 
+/* Surface tracks of record +7 (23:6387-23:6B9E): loops, a corkscrew, ramps
+ * and vertical paths that the player follows with 00EC bit 0 set. 0239 is
+ * the position along the track, 023B its entry number (counted from the end
+ * of the list, as r0) and 023C its type. A bit per entry at 0241 selects
+ * one of the two ranges of an entry with type bit 7 (the halves of a loop);
+ * bit 6 adds two eight-byte lists after the entry (23:6AEB).
+ *
+ * The routines pass values in registers, so they are transcribed with the
+ * register file `track_r`: r0 the entry number, r1 the step, rr4 the
+ * position, rr6/rr8 the offset of a point from the track origin and r2 its
+ * ground class. `track_p` is rr2, the pointer into bank 2E. */
+static uint8_t track_r[16];
+static unsigned track_p;
+#define R track_r
+
+static unsigned track_byte(void) { return rb(0x2e, track_p++); }
+static unsigned track_word(void) { unsigned v = rw(0x2e, track_p); track_p += 2; return v; }
+
+/* 23:6660: the 0241 bit of entry r0. */
+static unsigned track_bit(unsigned *address)
+{
+    unsigned i = (uint16_t)(R[0] - 1);
+    *address = 0x241 + (uint8_t)(i >> 3);
+    return 1u << (i & 7);
+}
+static unsigned track_alternate(void) { unsigned a, m = track_bit(&a); return ram[a] & m; }
+
+/* 23:64D9: the ground class rises along a quarter of a loop. */
+static void loop_class(void) { if (R[5] >= 0x13) R[2] = (uint8_t)(R[2] + (R[5] < 0x39 ? 1 : 2)); }
+
+/* 23:64A1: X/Y bytes of a quarter loop at 2E:93A5 (2E:93F3 from level 08),
+ * mirrored after its middle. */
+static void loop_table(void)
+{
+    unsigned pos = rr(R, 4), index = pos, swap = 0;
+    if ((int16_t)pos > 0x26) { index = (uint16_t)(0x4b - pos); swap = 1; }
+    unsigned a = (uint16_t)(index << 1);
+    if (ram[LEVEL] & 8) a += 0x4e;
+    unsigned v = rw(0x2e, (uint16_t)(a + 0x93a5));
+    set_rr(R, 6, swap ? (v << 8 | v >> 8) & 0xffff : v);
+}
+
+/* 23:642E: a loop of four quarters of 4Bh positions. */
+static void loop_point(void)
+{
+    unsigned v = rr(R, 4);
+    if (v >= 0x96 + 0x4b && v - 0xe1 != 0x4b) {
+        set_rr(R, 4, v - 0xe1);
+        R[2] = 6;
+        loop_class();
+        R[2] &= 7;
+        loop_table();
+        R[9] = R[6];
+        R[7] = (uint8_t)-R[7];
+    } else {
+        unsigned q = v < 0x4b ? 0 : v < 0x96 ? 1 : v < 0xe1 ? 2 : 0;
+        set_rr(R, 4, v >= 0xe1 ? 0 : v - 0x4b * q);
+        R[2] = (uint8_t)(2 * q);
+        loop_class();
+        loop_table();
+        if (q == 0) { R[9] = R[7]; R[7] = R[6]; }
+        else if (q == 1) R[9] = (uint8_t)-R[6];
+        else { R[9] = (uint8_t)-R[7]; R[7] = (uint8_t)-R[6]; }
+    }
+    R[6] = sign_byte(R[7]);
+    R[8] = sign_byte(R[9]);
+}
+
+/* 23:6387: the point at position rr4 of a track of type F7 & 3F. */
+static void track_point(void)
+{
+    unsigned type = ram[F7] & 0x3f, pos = rr(R, 4);
+    R[2] = (uint8_t)type;
+    switch (type) {
+    case 0: loop_point(); return;
+    case 1: {
+        /* 23:63E1: X swings over A0h pixels while Y climbs 17/40 a step. */
+        if (pos <= 0x4f) { set_rr(R, 6, pos + 0x50); R[2] = 1; }
+        else {
+            set_rr(R, 8, pos - 0x50);
+            set_rr(R, 6, 0xa0);
+            divide(R, 8, 6);
+            R[2] = R[9];
+            R[7] = R[6];
+            R[6] = 0;
+            if (!(R[9] & 1)) R[7] = (uint8_t)(0xa0 - R[7]);
+        }
+        uint8_t x6 = R[6], x7 = R[7];
+        R[7] = R[4];
+        mult(R, 6, 0x11);
+        R[9] = R[5];
+        mult(R, 8, 0x11);
+        R[6] = R[7];
+        R[7] = 0;
+        set_rr(R, 8, rr(R, 8) + rr(R, 6));
+        set_rr(R, 8, rr(R, 8) / 0x28);
+        set_rr(R, 8, -rr(R, 8));
+        R[6] = x6; R[7] = x7;
+        return;
+    }
+    case 2: set_rr(R, 6, 0); set_rr(R, 8, -pos); R[2] = 2; return;
+    case 4: set_rr(R, 6, 0); set_rr(R, 8, pos); R[2] = 6; return;
+    default:
+        /* 23:63A1: up at half a pixel a step, a flat top, then down. */
+        set_rr(R, 6, pos);
+        if ((int16_t)pos <= 0xa0) set_rr(R, 8, -(pos >> 1));
+        else if ((int16_t)pos >= 0xb6) set_rr(R, 8, (unsigned)((int16_t)(pos - 0x156) >> 1));
+        else set_rr(R, 8, 0xffb0);
+        return;
+    }
+}
+
+/* X and Y bytes of the loop points of 23:642E for both tables. The search
+ * below tries up to 4Bh positions per loop on every update in the air;
+ * reading these copies instead of repeating 23:642E keeps the update within
+ * a display period. The point found is computed again in full. */
+static int8_t loop_offsets[2][0x12c][2];
+static uint8_t loop_ready[2], loop_sorted[2];
+
+static const int8_t *loop_offset(unsigned pos)
+{
+    unsigned t = ram[LEVEL] & 8 ? 1 : 0;
+    if (!loop_ready[t]) {
+        uint8_t keep[16];
+        for (unsigned i = 0; i < 16; ++i) keep[i] = R[i];
+        for (unsigned q = 0; q < 0x12c; ++q) {
+            set_rr(R, 4, q);
+            loop_point();
+            loop_offsets[t][q][0] = (int8_t)R[7];
+            loop_offsets[t][q][1] = (int8_t)R[9];
+        }
+        for (unsigned i = 0; i < 16; ++i) R[i] = keep[i];
+        loop_ready[t] = 1;
+        /* Each quarter range of 23:62FF must be monotonic for the binary
+         * search of loop_search; it is for the supported cartridge. */
+        loop_sorted[t] = 1;
+        for (unsigned q = 0; q < 4; ++q)
+            for (unsigned axis = 0; axis < 2; ++axis) {
+                unsigned lo = rw(0x23, 0x62ff + 4 * q), hi = rw(0x23, 0x6301 + 4 * q);
+                int up = 1, down = 1;
+                for (unsigned i = lo; i < hi && hi < 0x12c; ++i) {
+                    int d = loop_offsets[t][i + 1][axis] - loop_offsets[t][i][axis];
+                    if (d < 0) up = 0;
+                    if (d > 0) down = 0;
+                }
+                if (hi >= 0x12c || (!up && !down)) loop_sorted[t] = 0;
+            }
+    }
+    return loop_offsets[t][pos];
+}
+
+/* 23:6283 (Y, the feet against the loop origin F2) and 23:630F (X, against
+ * F0): search the quarter in which the player meets a loop for a position
+ * whose offset is within a pixel of the player's. 23:62FF lists the quarter
+ * ranges by direction and side. On success r6/r7 are the X/Y bytes. */
+static int loop_search(unsigned start, int vertical)
+{
+    unsigned self, centre;
+    R[5] = 0;
+    if (vertical) {
+        self = (uint16_t)W(PX); centre = (uint16_t)W(F0);
+        if (R[1] & 0x80) R[5] |= 1;
+        if (self < centre) R[5] |= 2;
+    } else {
+        self = (uint16_t)W(PY); centre = (uint16_t)W(F2);
+        if (R[1] & 0x80) R[5] |= 2;
+        if (self < centre) R[5] |= 1;
+    }
+    unsigned offset = (uint16_t)(self - centre);
+    if ((int16_t)offset > 0x60 || (int16_t)offset < -0x60) return 0;
+    unsigned q = 0x62ff + 4 * R[5];
+    unsigned lo = rw(0x23, q), hi = rw(0x23, q + 2);
+    if ((int16_t)start > (int16_t)hi || (int16_t)rr(R, 6) < (int16_t)lo) return 0;
+    unsigned last = (int16_t)rr(R, 6) < (int16_t)hi ? rr(R, 6) : hi;
+    if ((int16_t)start <= (int16_t)lo) start = lo;
+    const int8_t *copy = loop_offset(0) + (vertical ? 0 : 1);
+    int want = (int16_t)offset;
+    if (loop_sorted[ram[LEVEL] & 8 ? 1 : 0] && start <= last && last < 0x12c) {
+        /* The range lies within one quarter, so the positions within a pixel
+         * of the offset are consecutive: find the first by bisection. */
+        int up = copy[2 * start] <= copy[2 * last];
+        unsigned a = start, b = last + 1;
+        while (a < b) {
+            unsigned m = (a + b) / 2;
+            int v = copy[2 * m];
+            if (up ? v >= want - 1 : v <= want + 1) b = m; else a = m + 1;
+        }
+        if (a > last || (unsigned)(copy[2 * a] - want + 1) > 2) return 0;
+        start = a;
+    }
+    for (unsigned pos = start;; pos = (uint16_t)(pos + 1)) {
+        if (pos < 0x12c) {
+            /* Skip to the first position within a pixel of the offset. */
+            unsigned stop = last < 0x12b ? last : 0x12b;
+            while (pos <= stop && (unsigned)(copy[2 * pos] - want + 1) > 2) ++pos;
+            if (pos > stop) {
+                if (pos > last) return 0;
+                pos = (uint16_t)(pos - 1);
+                continue;
+            }
+        }
+        uint8_t type = ram[F7];
+        ram[F7] = 0;
+        set_rr(R, 4, pos);
+        track_point();
+        ram[F7] = type;
+        set_rr(R, 4, pos);
+        unsigned d = (uint16_t)(rr(R, vertical ? 6 : 8) - offset);
+        if (d == 0 || d == 1 || d == 0xffff) {
+            uint8_t x = R[7];
+            R[7] = R[9];
+            R[6] = x;
+            return 1;
+        }
+        if ((uint16_t)(pos + 1) > last) return 0;
+    }
+}
+
+/* 23:6AA4: get on the track at position rr4. */
+static void track_enter(void)
+{
+    R[1] = 0;
+    ram[STATE] |= 1;
+    ram[STATE] &= ~8;
+    set(1);
+    SW(0x239, rr(R, 4));
+    ram[0x23b] = R[0];
+    ram[GROUND] = (ram[GROUND] & 0xf8) | R[2];
+    R[2] = ram[F7];
+    ram[0x23c] = R[2];
+    SW(F0, W(F0) + s8(R[6]));
+    if (R[2] != 4) R[6] = sign_byte(R[7]);
+    SW(F2, W(F2) + (int16_t)rr(R, 6) - 0xe);
+    SW(PX, W(F0)); SW(PY, W(F2));
+    camera_x(); camera_y();
+    ram[VY] &= 0xe0;
+}
+
+/* 23:6A24: get on a loop (or a downward path, type 4) from the side; rr6
+ * is the end of the range. Returns 1 when the player got on. */
+static int track_board(void)
+{
+    unsigned keep = track_p;
+    int found = 0;
+    R[2] = ram[F7] & 0x3f;
+    if (R[2] == 4) {
+        /* 23:6B50 */
+        set_rr(R, 4, (uint16_t)(W(PY) - W(F2)));
+        if ((int16_t)W(F2) <= (int16_t)W(PY) && (int16_t)rr(R, 4) <= (int16_t)rr(R, 6)) {
+            R[2] = 6; R[6] = 0; R[7] = R[5];
+            found = 1;
+        }
+    } else if (!R[2]) found = loop_search((uint16_t)W(F4), 0);
+    if (found) {
+        int16_t x = (int16_t)(W(F0) + s8(R[6])), px = (int16_t)W(PX), to = (int16_t)(px + s8(R[1]));
+        if (R[1] & 0x80 ? px >= x && to <= x : px <= x && to >= x) {
+            track_enter();
+            track_p = keep;
+            return 1;
+        }
+    }
+    track_p = keep;
+    return 0;
+}
+
+/* 23:6AEB: the two lists after an entry with type bit 6. A list of one
+ * shape is a wall or slope for the step (23:6C38); otherwise the eight
+ * bytes are X, Y, start and end of a path of type 2 or 4 (by the 0241 bit)
+ * to get on. track_p advances past both lists. */
+static void track_lists(void)
+{
+    unsigned keep = track_p;
+    if (ram[STATE] & 1) { track_p = keep + 0x10; return; }
+    R[6] = (uint8_t)track_alternate();
+    if (R[6]) track_p += 8;
+    uint8_t entry = R[0];
+    SW(F0, 0); SW(F2, 0);
+    ram[F7] = R[1];
+    if (R[1]) {
+        if (rb(0x2e, track_p) == 1) {
+            int step = s8(R[1]);
+            side_shapes(track_p, &step);
+            R[1] = (uint8_t)step;
+            if (!ram[F7]) camera_x();
+        } else if ((ram[GROUND] & 7) != 1) {
+            ram[F7] = R[6] ? 4 : 2;
+            SW(F0, track_word()); SW(F2, track_word()); SW(F4, track_word());
+            set_rr(R, 6, track_word());
+            R[0] = 1;
+            track_board();
+            R[0] = entry;
+            if (ram[STATE] & 1) ram[0x23b] = R[0];
+        }
+    }
+    R[0] = entry;
+    track_p = keep + 0x10;
+}
+
+/* One entry: type F7, origin F0/F2, then start (F4) and end, the range by
+ * the 0241 bit when type bit 7 is set. */
+static unsigned track_entry(unsigned *alternate)
+{
+    ram[F7] = (uint8_t)track_byte();
+    SW(F0, track_word()); SW(F2, track_word());
+    unsigned end;
+    *alternate = 0;
+    if (ram[F7] & 0x80) {
+        *alternate = track_alternate();
+        if (*alternate) track_p += 4;
+        SW(F4, track_word()); end = track_word();
+        if (!*alternate) track_p += 4;
+    } else { SW(F4, track_word()); end = track_word(); }
+    return end;
+}
+
+static unsigned track_list(void)
+{
+    track_p = rw(0x27, descriptor() + 7);
+    return R[0] = (uint8_t)track_byte();
+}
+
+/* 23:69EC: from the air, get on a loop or a downward path. */
+static void tracks_air(void)
+{
+    if (!track_list()) return;
+    do {
+        unsigned alternate;
+        set_rr(R, 6, track_entry(&alternate));
+        if (track_board()) return;
+        if (ram[F7] & 0x40) track_lists();
+    } while (--R[0]);
+}
+
+/* 23:67E3: move along the current track by the step r1, or get on a track
+ * whose end lies within the step. */
+static void tracks(void)
+{
+    if (ram[STATE] & 8) { tracks_air(); return; }
+scan:
+    if (!track_list()) return;
+    for (;;) {
+        unsigned alternate, end;
+        set_rr(R, 12, track_entry(&alternate));
+        R[6] = (uint8_t)alternate;
+reread:
+        end = rr(R, 12);
+        if (ram[STATE] & 1) {
+            if (ram[0x23b] != R[0]) goto next;
+            if (ram[0x23c] != ram[F7]) {
+                /* Got on through the lists of 23:6AEB. */
+                ram[F7] = ram[0x23c];
+                if (R[6]) track_p += 8;
+                SW(F0, track_word()); SW(F2, track_word());
+                SW(F4, track_word()); set_rr(R, 12, track_word());
+                goto reread;
+            }
+            /* 23:6845 */
+            set_rr(R, 4, W(0x239) + s8(R[1]));
+            int16_t pos = (int16_t)rr(R, 4);
+            if (R[1] & 0x80 ? (int16_t)W(F4) <= pos : (int16_t)end >= pos) {
+                SW(0x239, rr(R, 4));
+                goto follow;
+            }
+            /* 23:688E: off the end; r1 keeps the rest of the step. */
+            ram[STATE] &= ~1;
+            unsigned limit = R[1] & 0x80 ? (uint16_t)W(F4) : end;
+            R[1] = (uint8_t)(rr(R, 4) - limit);
+            set_rr(R, 4, limit);
+            track_point();
+            SW(F0, W(F0) + rr(R, 6));
+            SW(F2, W(F2) + rr(R, 8) - 0xe);
+            SW(PX, W(F0)); SW(PY, W(F2));
+            camera_y(); camera_x();
+            ram[VY] &= 0xe0;
+            if (R[2] == 4) {
+                /* Half a loop: switch to the other half and go on. */
+                SW(PY, W(PY) + 0xe);
+                unsigned a, m = track_bit(&a);
+                ram[a] ^= m;
+                goto scan;
+            }
+            if (rr(R, 4) == 0x4b) goto scan;
+            if (ram[F7] == 4 && !(R[1] & 0x80)) SW(CAM_X, W(CAM_X) + 1);
+            if (ram[F7] == 2) { SW(PX, W(PX) - 1); tracks_air(); }
+            return;
+        }
+        /* 23:68FE: does the step reach the track's start (its end going left)? */
+        set_rr(R, 4, (uint16_t)W(F4));
+        if (R[1] & 0x80) { set_rr(R, 4, end); SW(F4, end); }
+        track_point();
+        {
+            int16_t x = (int16_t)(W(F0) + rr(R, 6)), y = (int16_t)(W(F2) + rr(R, 8));
+            int16_t px = (int16_t)W(PX), to = (int16_t)(px + s8(R[1]));
+            if (y != (int16_t)W(PY)) goto next;
+            if (R[1] & 0x80 ? px < x || x < to : px > x || x > to) goto next;
+            ram[0x23c] = ram[F7];
+            set_rr(R, 4, W(F4) + to - x);
+            SW(0x239, rr(R, 4));
+        }
+follow:
+        /* 23:695C */
+        track_point();
+        switch (ram[F7] & 0x3f) {
+        case 1:
+            ram[STATE] &= ~4;
+            if (!(R[2] & 1)) ram[STATE] |= 4;
+            ram[STATE] |= 1;
+            ram[VY] &= ~0x40; ram[VX] &= ~0x40;
+            ram[GROUND] &= 0xf8;
+            if ((ram[VX] & 0x1f) <= 0x13) ram[STATE] &= ~1;
+            break;
+        case 3:
+            if (!(ram[STATE] & 1)) {
+                ram[GROUND] &= 0xf8;
+                set(R[1] & 0x80 ? 4 : 3);
+                ram[STATE] |= 1;
+            }
+            if ((ram[VX] & 0x1f) <= 3) ram[STATE] &= ~1;
+            break;
+        default:
+            ram[STATE] |= 1;
+            ram[GROUND] = (ram[GROUND] & 0xf8) | R[2];
+            break;
+        }
+        SW(F0, W(F0) + rr(R, 6));
+        SW(F2, W(F2) + rr(R, 8) - 0xe);
+        SW(PX, W(F0)); SW(PY, W(F2));
+        camera_y(); camera_x();
+        ram[VY] &= 0xe0;
+        ram[0x23b] = R[0];
+        R[1] = 0;
+        return;
+next:
+        if (ram[F7] & 0x40) track_lists();
+        if (!--R[0]) return;
+    }
+}
+
+/* 23:6687: get on a loop by the vertical step r1. The lists of an entry
+ * with type bit 6 are floors to land on when falling (00EE bit 6 then
+ * skips 23:714E). */
+static void tracks_vertical(void)
+{
+    if (!track_list()) return;
+    SW(PX, W(CAM_X) + ram[SX]);
+    SW(PY, W(CAM_Y) + ram[SY] + 0xe);
+    do {
+        unsigned alternate;
+        set_rr(R, 6, track_entry(&alternate));
+        unsigned keep = track_p;
+        if (!(ram[F7] & 0x3f) && loop_search((uint16_t)W(F4), 1)) {
+            int16_t y = (int16_t)(W(F2) + s8(R[7])), py = (int16_t)W(PY), to = (int16_t)(py + s8(R[1]));
+            if (R[1] & 0x80 ? py >= y && to <= y : py <= y && to >= y) {
+                track_enter();
+                track_p = keep;
+                return;
+            }
+        }
+        track_p = keep;
+        if (ram[F7] & 0x40) {
+            SW(F0, 0); SW(F2, 0);
+            ram[F7] = R[1];
+            unsigned list = track_p + (alternate ? 8 : 0);
+            /* 23:67A5 reads a path of type 2 or 4 for 23:66DB, which only
+             * gets on loops: nothing happens. */
+            if (rb(0x2e, list) == 1 && !(R[1] & 0x80)) {
+                int step = s8(R[1]);
+                if (landing(list, &step)) { ram[GROUND] &= ~0x80; ram[GROUND] |= 0x40; }
+                R[1] = (uint8_t)step;
+            }
+            track_p += 0x10;
+        }
+    } while (--R[0]);
+}
+#undef R
+
+static void timer_lift(void);
+static void timer_platforms(void);
+
+/* 23:79B0: the offset of a moving platform at phase rr6: rr4 = X by r14,
+ * rr6 = Y by r15 (bits 0-6 the divisor, bit 7 the sign). */
+static void platform_offset(uint8_t *r)
+{
+    unsigned phase = rr(r, 6);
+    r[5] = r[14] & 0x7f;
+    if (!r[5]) set_rr(r, 6, 0);
+    else { divide(r, 6, 4); if (r[14] & 0x80) set_rr(r, 6, -rr(r, 6)); }
+    unsigned x = rr(r, 6);
+    set_rr(r, 6, phase);
+    r[5] = r[15];
+    if (!r[5]) set_rr(r, 6, 0);
+    else { r[5] &= 0x7f; divide(r, 6, 4); if (r[15] & 0x80) set_rr(r, 6, -rr(r, 6)); }
+    set_rr(r, 4, x);
+}
+
+/* 23:78BA: land on a platform of record +3 when falling. Each entry has a
+ * width index into 27:92CB, flags, X/Y and a motion word: with flag bit 4
+ * the platform follows 02B2 (the lifts), with bit 5 02B4, with bit 3 it
+ * does not move. A platform moving down catches the feet up to one step of
+ * its motion below its top. Standing on it, the player moves with it by
+ * the difference to the next phase. */
+struct Ledge { int16_t x, y; uint8_t width, flags, r14, r15; };
+static struct Ledge ledges[24];
+static unsigned ledge_count;
+
+/* Record +3 read once per level for 23:78BA. */
+static void platforms_start(void)
+{
+    unsigned p = rw(0x27, descriptor() + 3), n = rb(0x27, p++);
+    ledge_count = 0;
+    for (; n && ledge_count < COUNT(ledges); --n, p += 8) {
+        struct Ledge *e = &ledges[ledge_count++];
+        e->width = (uint8_t)rb(0x27, 0x92cb + rb(0x27, p));
+        e->flags = (uint8_t)rb(0x27, p + 1);
+        e->x = (int16_t)rw(0x27, p + 2); e->y = (int16_t)rw(0x27, p + 4);
+        e->r14 = (uint8_t)rb(0x27, p + 6); e->r15 = (uint8_t)rb(0x27, p + 7);
+    }
+}
+
+static void moving_platforms(int *step)
+{
+    uint8_t r[16] = {0};
+    r[1] = (uint8_t)*step;
+    ram[F7] = r[1];
+    SW(PX, W(CAM_X) + ram[SX]);
+    SW(PY, W(CAM_Y) + (uint8_t)(ram[SY] + 0xe));
+    if (!ledge_count) return;
+    int px = W(PX);
+    for (unsigned i = 0; i < ledge_count; ++i) {
+        const struct Ledge *e = &ledges[i];
+        /* A platform that only moves along Y and lies beside the player
+         * cannot match; the last entry is always worked out so that F0-F6
+         * end as on the cartridge. */
+        if (i + 1 < ledge_count && ((e->flags & 8) || !(e->r14 & 0x7f)) &&
+            ((uint16_t)e->x > (uint16_t)px || (int16_t)(e->x + e->width) < px))
+            continue;
+        ram[F4] = e->width;
+        ram[F6] = e->flags;
+        SW(F0, e->x); SW(F2, e->y);
+        if (!(ram[F6] & 8)) {
+            set_rr(r, 6, (uint16_t)W(ram[F6] & 0x10 ? 0x2b2 : 0x2b4));
+            r[14] = e->r14; r[15] = e->r15;
+            platform_offset(r);
+            SW(F0, W(F0) + rr(r, 4)); SW(F2, W(F2) + rr(r, 6));
+        }
+        /* 23:7916 */
+        if ((uint16_t)W(F0) > (uint16_t)W(PX) || (int16_t)(W(F0) + ram[F4]) < (int16_t)W(PX)) continue;
+        int sinking = 0;
+        if (ram[F6] & 0x20) {
+            set_rr(r, 6, 0x3c);
+            r[4] = ram[0x2b6];
+            if (r[15] & 0x80) r[4] ^= 2;
+            sinking = r[4] & 2;
+        } else if (ram[F6] & 0x10) {
+            set_rr(r, 6, 0x60);
+            sinking = r[15] & 0x80;
+        }
+        int16_t top = (int16_t)W(F2), feet = (int16_t)W(PY);
+        if (sinking && feet > top) {
+            /* 23:7962 */
+            r[5] = r[15] & 0x7f;
+            divide(r, 6, 4);
+            if (r[4]) r[7]++;
+            if (feet > (int16_t)(top + r[7])) continue;
+        } else {
+            if (feet > top) continue;
+            if ((int16_t)(feet + ram[F7]) < top) continue;
+        }
+        /* 23:79EF */
+        set_rr(r, 6, (uint16_t)(top - feet));
+        if (ram[F7]) { set(1); ram[DX] = 0; ram[F7] = r[7]; }
+        r[1] = ram[F7];
+        ram[GROUND] &= 0xf8;
+        ram[STATE] &= ~0x28;
+        if (ram[F6] & 0x30) {
+            unsigned counter = ram[F6] & 0x20 ? 0x2b4 : 0x2b2, keep = (uint16_t)W(counter);
+            uint8_t direction = ram[0x2b6];
+            set_rr(r, 6, keep);
+            platform_offset(r);
+            SW(F0, rr(r, 4)); SW(F2, rr(r, 6));
+            if (counter == 0x2b4) timer_platforms(); else timer_lift();
+            set_rr(r, 6, (uint16_t)W(counter));
+            if (counter == 0x2b4 || rr(r, 6)) {
+                platform_offset(r);
+                SW(PX, W(PX) + rr(r, 4) - W(F0));
+                SW(PY, W(PY) + rr(r, 6) - W(F2));
+            }
+            SW(counter, keep);
+            if (counter == 0x2b4) ram[0x2b6] = direction;
+        }
+        SW(PY, W(PY) + s8(r[1]) - 0xe);
+        camera_x(); camera_y();
+        *step = 0;
+        return;
+    }
+}
+
 /* 23:64EA: move by the velocities and resolve terrain. */
 static void move(void)
 {
@@ -1024,14 +1734,24 @@ static void move(void)
     if ((ram[VX] & 0x40) && ram[TICK]) step = 0;
     else {
         step = s8(velocity(ram[VX]) + S8(DX));
+        /* 23:67C9 */
+        SW(PX, W(CAM_X) + ram[SX]);
+        SW(PY, W(CAM_Y) + ram[SY] + 0xe);
+        track_r[1] = (uint8_t)step;
+        tracks();
+        step = s8(track_r[1]);
         SW(PX, W(CAM_X) + ram[SX]);
         SW(PY, W(CAM_Y) + ram[SY] + 0xe);
         block_walls(&step);
         SW(PX, W(CAM_X) + ram[SX]);
         SW(PY, W(CAM_Y) + ram[SY] + 0xe);
+        ram[F7] = (uint8_t)step;
         while (each_metatile(sideways, &step, 0)) {}
         spring_sides(&step);
         block_walls(&step);
+        track_r[1] = (uint8_t)step;
+        tracks();
+        step = s8(track_r[1]);
     }
     SW(PX, W(CAM_X) + ram[SX] + step);
     camera_x();
@@ -1039,9 +1759,14 @@ static void move(void)
     else if (ram[STATE] & 1) step = 0;
     else {
         step = s8(velocity(ram[VY]) + S8(DY));
+        track_r[1] = (uint8_t)step;
+        tracks_vertical();
+        step = s8(track_r[1]);
         SW(PX, W(CAM_X) + ram[SX]);
         SW(PY, W(CAM_Y) + ram[SY] + 0xe);
-        if (step < 0) {
+        if (ram[STATE] & 1) {
+            /* 23:6565: got on a track. */
+        } else if (step < 0) {
             block_floors(&step);
             SW(PX, W(CAM_X) + ram[SX]);
             SW(PY, W(CAM_Y) + ram[SY] + 0xe);
@@ -1056,6 +1781,7 @@ static void move(void)
             ram[GROUND] &= ~0x40;
             block_floors(&step);
             platforms(&step);
+            moving_platforms(&step);
         }
     }
     SW(PY, W(CAM_Y) + ram[SY] + step);
@@ -1189,11 +1915,17 @@ void player_rings(void)
     }
 }
 
-/* 23:6602 and 23:661C: scenery timers. */
-static void timers(void)
+/* 23:6602: the lift phase 02B2 runs from 0 to 960h by 60h. */
+static void timer_lift(void)
 {
     int a = W(0x2b2) + 0x60;
     SW(0x2b2, a > 0x960 ? 0 : a);
+}
+
+/* 23:661C: the platform phase 02B4 swings between 0 and 960h by 3Ch;
+ * 02B6 bit 1 is the direction. */
+static void timer_platforms(void)
+{
     int b = W(0x2b4);
     if (!(ram[0x2b6] & 2)) {
         b += 0x3c;
@@ -1203,6 +1935,12 @@ static void timers(void)
         if (b <= 0) { ram[0x2b6] &= ~2; b = 0; }
     }
     SW(0x2b4, b);
+}
+
+static void timers(void)
+{
+    timer_lift();
+    timer_platforms();
 }
 
 /* 23:7DF4: move the LCD row a quarter of the way to `row`. */
@@ -1300,22 +2038,70 @@ static void pose_offset(int *x, int *y)
 
 static int hidden;
 
+/* The frame record chosen by the last drawing pass: bank 25 below 8000h
+ * (the tables of 25:61FA and 25:6251), bank 27 above. */
+static unsigned frame_record;
+
+static unsigned frame_byte(unsigned a) { return rb(a < 0x8000 ? 0x25 : 0x27, a); }
+
+/* 25:62A6: is |r1| below a quarter of |r0|? */
+static int steeper(uint8_t r0, uint8_t r1)
+{
+    r0 = (uint8_t)(magnitude(r0) >> 2);
+    return (int8_t)magnitude(r1) < (int8_t)r0;
+}
+
 void player_blink(void)
 {
     /* 25:603D: without damage protection the sprite shows every other pass. */
     hidden = 0;
-    if ((ram[ACTION_FLAGS] & 0x10) || ram[ACTION] == 0x0d) return;
-    ram[0x2b6] ^= 0x10;
-    hidden = !(ram[0x2b6] & 0x10);
+    if (!(ram[ACTION_FLAGS] & 0x10) && ram[ACTION] != 0x0d) {
+        ram[0x2b6] ^= 0x10;
+        hidden = !(ram[0x2b6] & 0x10);
+        if (hidden) return;
+    }
+    /* 25:6054: the frame, and 00EC bits 6-7 as the base flips. */
+    ram[STATE] &= 0x3f;
+    if (!(ram[ACTION_FLAGS] & 0x40)) {
+        frame_record = (uint16_t)(W(0x22b) + 5 * ram[FRAME]);
+        return;
+    }
+    if (ram[ACTION] >= 7 && ram[ACTION] <= 0x0a) {
+        /* 25:61FA: rolling in the air, by the direction of the last step. */
+        unsigned r = 0x7450 + 0x14 * ram[FRAME];
+        uint8_t dx = ram[0x237], dy = ram[0x238];
+        if (!steeper(dx, dy)) {
+            r += steeper(dy, dx) ? 8 : 4;
+            if (dy & 0x80) r += 8;
+        }
+        if (!(dx & 0x80)) ram[STATE] ^= 0x40;
+        if (ram[STATE] & 4) ram[STATE] ^= 0x40;
+        frame_record = r;
+        return;
+    }
+    /* 25:6251: on the ground, by the slope class (00EE bits 0-1) and its
+     * direction (bit 2). */
+    unsigned table = 2 * ram[CHARACTER] + (ram[ACTION] == 2 ? 6 : 0);
+    unsigned r = rw(0x25, 0x629a + table);
+    r += (uint8_t)(ram[FRAME] << 4 | ram[FRAME] >> 4);
+    unsigned slope = ram[GROUND] & 3;
+    if (ram[STATE] & 4) {
+        if (slope & 1) slope ^= 2;
+        if (slope & 3) ram[STATE] |= 0xc0;
+    }
+    r += slope << 2;
+    if (ram[GROUND] & 4) ram[STATE] ^= 0xc0;
+    frame_record = (uint16_t)r;
 }
 
-/* 25:603A: the action frame relative to the LCD position. */
 void player_draw(int dx, int dy)
 {
     if (hidden) return;
-    unsigned frame = (uint16_t)W(0x22b) + 5 * ram[FRAME];
-    unsigned desc = rw(0x27, frame), hx = rb(0x27, frame + 2), hy = rb(0x27, frame + 3);
-    unsigned flips = ram[STATE] & 0x3f & 0;
+    /* 25:6069 */
+    unsigned frame = frame_record;
+    unsigned desc = frame_byte(frame) << 8 | frame_byte(frame + 1);
+    unsigned hx = frame_byte(frame + 2), hy = frame_byte(frame + 3);
+    unsigned flips = ram[STATE] & 0xc0;
     if (ram[STATE] & 4) flips ^= ram[ACTION] == 0x1f ? 0xc0 : 0x40;
     if (hx & 0x80) flips ^= 0x40;
     if (hy & 0x80) flips ^= 0x80;

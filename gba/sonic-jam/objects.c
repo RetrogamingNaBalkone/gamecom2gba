@@ -587,6 +587,77 @@ void objects_blocks(void)
     }
 }
 
+/* The lift sprites of 20:4DF5 and the platforms of 24:663F, read once per
+ * level (objects_start). */
+struct Lift { uint16_t desc; int16_t x, y; uint8_t flips; };
+static struct Lift lift_sprite[16];
+struct Platform { int16_t x, y; uint8_t high, low; };
+static struct Platform platform[16];
+static unsigned lift_count, platforms, platform_desc;
+
+/* 20:4E35 draws the scenery list of 20:4DF5 (the descending lifts of
+ * levels 00 and 02) 02B2/1Eh pixels lower. The lists hold descriptor
+ * records only (20:4466: bit 14 of the record pointer flips X, bit 15 Y).
+ * 24:6657 draws the record +3 platforms with width index 0. */
+void objects_start(void)
+{
+    lift_count = platforms = 0;
+    unsigned list = rw(0x20, 0x4df5 + 2 * ram[LEVEL]);
+    if (list) {
+        unsigned p = list + 5;
+        for (unsigned n = rb(0x24, list + 4); n; --n, p += 6) {
+            unsigned pointer = rw(0x24, p);
+            int gx = S16(rw(0x24, p + 2)), gy = S16(rw(0x24, p + 4));
+            if (pointer & 0x8000) { p += 2; continue; }
+            unsigned group = 0x6000 | (pointer & 0x1fff), head = rb(0x24, group), words = head & 0x80;
+            unsigned q = group + (words ? 5 : 3);
+            for (unsigned e = head & 0x3f; e; --e) {
+                int x, y;
+                if (words) { x = S16(rw(0x24, q)); y = S16(rw(0x24, q + 2)); q += 4; }
+                else { x = rb(0x24, q); y = rb(0x24, q + 1); q += 2; }
+                unsigned record = rw(0x24, q), word = rw(0x21, 0x8000 | (record & 0x1fff));
+                q += 2;
+                if (!(word & 0x8000) || lift_count == COUNT(lift_sprite)) continue;
+                struct Lift *l = &lift_sprite[lift_count++];
+                l->desc = (uint16_t)(0x8000 | (word & 0x1fff));
+                l->x = (int16_t)(gx + x); l->y = (int16_t)(gy + y);
+                l->flips = (record & 0x4000 ? 1 : 0) | (record & 0x8000 ? 2 : 0);
+            }
+        }
+    }
+    platform_desc = rw(0x24, 0x66c0 + ((ram[LEVEL] >> 1) & 0xfe));
+    unsigned p = rw(0x24, 0x663f + 2 * ram[LEVEL]);
+    for (unsigned n = rb(0x27, p++); n; --n, p += 8) {
+        if (rb(0x27, p) || platforms == COUNT(platform)) continue;
+        struct Platform *f = &platform[platforms++];
+        f->x = (int16_t)rw(0x27, p + 2); f->y = (int16_t)(rw(0x27, p + 4) - 8);
+        f->high = (uint8_t)rb(0x27, p + 6); f->low = (uint8_t)rb(0x27, p + 7);
+    }
+}
+
+void objects_lift(void)
+{
+    int drop = U(0x2b2) / 0x1e;
+    for (unsigned i = 0; i < lift_count; ++i) {
+        const struct Lift *l = &lift_sprite[i];
+        world_sprite(LAYER_RINGS, l->desc, l->x, l->y + drop, l->flips);
+    }
+}
+
+/* 02B4 divided by the high byte of the motion word moves a platform along
+ * X, otherwise divided by the low byte along Y. */
+void objects_platforms(void)
+{
+    unsigned phase = U(0x2b4);
+    for (unsigned i = 0; i < platforms; ++i) {
+        const struct Platform *f = &platform[i];
+        int x = f->x, y = f->y;
+        if (f->high) x += (int)(phase / f->high);
+        else y += (int)(f->low ? phase / f->low : phase);
+        world_sprite(LAYER_FRONT, platform_desc, x, y, 0);
+    }
+}
+
 void objects_draw_middle(void)
 {
     draw_layer(LAYER_MIDDLE, 0x6fbb);

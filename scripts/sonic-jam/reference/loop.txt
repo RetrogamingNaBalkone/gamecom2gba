@@ -1,0 +1,249 @@
+# Fresh Tigerbyte session: the Sonic 3 stage entry, 110 cycles of the long
+# jump route (40 periods Right, 25 Right+A) to X 3040, then Right held
+# into the first loop of level 00 (record +7 entry 3 at X 3328).
+1200 input
+8 input @2,2
+931 title
+8 input A
+90 game-select
+8 input A
+120 character-select
+8 input A
+286 stage-entry
+40 g0 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g650 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g1300 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g1950 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g2600 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g3250 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g3900 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g4550 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g5200 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g5850 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g6500 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+100 run0 RIGHT
+100 run100 RIGHT
+100 run200 RIGHT
+100 run300 RIGHT
+100 run400 RIGHT
+100 run500 RIGHT
+100 run600 RIGHT
+100 run700 RIGHT
+100 run800 RIGHT
+100 run900 RIGHT
+100 run1000 RIGHT
+100 run1100 RIGHT
+100 run1200 RIGHT
+100 run1300 RIGHT
+100 run1400 RIGHT
+100 run1500 RIGHT
+8 end

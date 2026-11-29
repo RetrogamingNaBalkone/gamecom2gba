@@ -20,4 +20,9 @@ void objects_draw_front(void);
  * record +9 (spikes, rocks, monitors). */
 void objects_debris(void);
 void objects_blocks(void);
+/* 20:4E35: the lifts of 20:4DF5, moved by 02B2. 24:6657: the moving
+ * platforms of record +3, moved by 02B4. */
+void objects_start(void);
+void objects_lift(void);
+void objects_platforms(void);
 #endif

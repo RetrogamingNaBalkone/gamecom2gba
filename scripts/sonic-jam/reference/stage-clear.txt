@@ -1,0 +1,417 @@
+# Fresh Tigerbyte session, the first playable milestone: Game Select (Sonic 3),
+# Character Select (Sonic), level 00 through its loop, lift, corkscrew (no input
+# on it, 29:6737) and the boss, which the jump cycles defeat (029E bit 7), the
+# stage clear tally and the start of level 01. Found by a search on Tigerbyte.
+1200 input
+8 input @2,2
+931 title
+8 input A
+90 game-select
+8 input A
+120 character-select
+8 input A
+286 stage-entry
+40 g0 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g650 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g1300 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g1950 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g2600 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g3250 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g3900 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g4550 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g5200 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g5850 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g6500 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+100 run0 RIGHT
+100 run100 RIGHT
+100 run200 RIGHT
+300 input RIGHT
+50 p0 RIGHT
+15 p0 RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 p10 RIGHT
+15 p10 RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 p20 RIGHT
+15 p20 RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 p30 RIGHT
+15 p30 RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+41 p40 RIGHT
+60 input RIGHT
+60 input RIGHT
+60 input RIGHT
+60 input RIGHT
+60 input RIGHT
+60 input RIGHT
+60 input RIGHT
+60 input RIGHT
+60 input RIGHT
+60 input RIGHT
+60 input RIGHT
+60 input RIGHT
+60 input RIGHT
+60 input RIGHT
+60 input RIGHT
+43 input RIGHT
+400 input
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+30 input RIGHT
+20 input RIGHT A
+700 next-level
+8 end

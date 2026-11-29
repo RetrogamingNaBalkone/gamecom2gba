@@ -1,0 +1,312 @@
+# Fresh Tigerbyte session: the Sonic 3 stage entry, then cycles of
+# 40 periods Right and 25 periods Right+A (the long jump route).
+1200 input
+8 input @2,2
+931 title
+8 input A
+90 game-select
+8 input A
+120 character-select
+8 input A
+286 stage-entry
+40 g0 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g260 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g520 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g780 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g1040 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g1300 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g1560 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g1820 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g2080 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g2340 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g2600 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g2860 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g3120 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g3380 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g3640 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g3900 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g4160 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g4420 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g4680 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g4940 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g5200 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g5460 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g5720 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g5980 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g6240 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g6500 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g6760 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g7020 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g7280 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g7540 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g7800 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g8060 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g8320 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g8580 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g8840 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g9100 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g9360 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g9620 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+8 end

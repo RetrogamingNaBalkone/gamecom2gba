@@ -1,0 +1,239 @@
+# Fresh Tigerbyte session: the loop route up to frame 10109, then Right
+# over the ramp and Left in the air, so that the player lands on the lift
+# of record +3 (entry 4, X 3785) at update 1132 and falls off it.
+1200 input
+8 input @2,2
+931 title
+8 input A
+90 game-select
+8 input A
+120 character-select
+8 input A
+286 stage-entry
+40 g0 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g650 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g1300 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g1950 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g2600 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g3250 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g3900 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g4550 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g5200 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g5850 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 g6500 RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+40 input RIGHT
+25 input RIGHT A
+100 run0 RIGHT
+100 run100 RIGHT
+100 run200 RIGHT
+70 ramp RIGHT
+60 brake LEFT
+200 rest
+8 end

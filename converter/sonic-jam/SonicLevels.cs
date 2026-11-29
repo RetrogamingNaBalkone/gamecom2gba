@@ -233,8 +233,8 @@ internal static class SonicLevels
             Terrain(back, bank, page, main);
             if (extra != 0) Terrain(back, 0x2a, 0x4e, extra);
             Scenery(back, W(0x20, 0x4ddd + 2 * level), notes);
-            // 20:4E35 offsets this list by 02B2/30, which advances every update. Drawn at rest.
-            Scenery(back, W(0x20, 0x4df5 + 2 * level), notes);
+            // 20:4E35 draws the list of 20:4DF5 lower by 02B2/30, which advances every
+            // update; the runtime draws it as sprites (objects_lift).
             var fore = new byte[height, width];
             Terrain(fore, bank, page, front);
             Scenery(fore, W(0x20, 0x4fa5 + 2 * level), notes);

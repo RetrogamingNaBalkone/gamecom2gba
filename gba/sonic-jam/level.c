@@ -96,6 +96,19 @@ static void snapshot(int v[4])
     v[3] = v[1] + ram[0xe9];
 }
 
+/* The end of a level update: count it, advance the ring animation and
+ * start interpolating towards the new positions. */
+static void finish(int from[4], int to[4])
+{
+    shared.updates++;
+    unsigned ring = ram[0x25d] + 0x10;
+    ram[0x25d] = ring > 0x30 ? ((ring + 1) & 3) : ring;
+    for (unsigned i = 0; i < 4; ++i) from[i] = to[i];
+    snapshot(to);
+    for (unsigned i = 0; i < 4; ++i)
+        if (to[i] - from[i] > 64 || from[i] - to[i] > 64) from[i] = to[i];
+}
+
 /* The logic of the drawing pass 20:4CCA (25:6000) in its order: objects
  * under the terrain, ring tests and lost rings (24:4C64), objects under the
  * player, the enemies (20:4D5A clears the contact flag first) and the
@@ -107,11 +120,13 @@ static void drawing_pass(void)
     player_rings();
     lost_rings();
     objects_debris();
+    objects_lift();
     objects_blocks();
     objects_draw_middle();
     player_blink();
     ram[0xdd] &= ~2;
     enemies_update();
+    objects_platforms();
     objects_draw_front();
 }
 
@@ -176,7 +191,23 @@ void level_play(unsigned level, unsigned character, void (*frame)(void),
     int from[4], to[4];
     snapshot(to);
     for (unsigned i = 0; i < 4; ++i) from[i] = to[i];
+    /* The drawing pass of an update runs one display period after the
+     * player part, so that the two never share a period. The position the
+     * drawing pass sees (23:6220) is kept in `posed` meanwhile. */
+    unsigned pending = 0;
+    uint8_t keep[6], posed[6];
     for (;;) {
+        if (pending) {
+            pending = 0;
+            for (unsigned i = 0; i < 4; ++i) ram[0xfc + i] = posed[i];
+            ram[0xe8] = posed[4]; ram[0xe9] = posed[5];
+            unsigned t2 = cycles();
+            drawing_pass();
+            shared.cycles[2] = cycles() - t2;
+            for (unsigned i = 0; i < 4; ++i) ram[0xfc + i] = keep[i];
+            ram[0xe8] = keep[4]; ram[0xe9] = keep[5];
+            finish(from, to);
+        }
         if (phase == PLAYING && (*pressed & KEY_START) && !(shared.feed & 0x100)) paused ^= 1;
         if (!paused) {
             ++timer;
@@ -189,7 +220,6 @@ void level_play(unsigned level, unsigned character, void (*frame)(void),
                     unsigned t0 = cycles();
                     player_update(shared.feed & 0x100 ? fed_keys() : *held);
                     unsigned t1 = cycles();
-                    uint8_t keep[6];
                     for (unsigned i = 0; i < 4; ++i) keep[i] = ram[0xfc + i];
                     keep[4] = ram[0xe8]; keep[5] = ram[0xe9];
                     player_pose();
@@ -207,10 +237,11 @@ void level_play(unsigned level, unsigned character, void (*frame)(void),
                         ram[0xe4] = 0x24;
                         phase = RISING;
                     } else {
-                        drawing_pass();
-                        shared.cycles[2] = cycles() - t2;
+                        for (unsigned i = 0; i < 4; ++i) posed[i] = ram[0xfc + i];
+                        posed[4] = ram[0xe8]; posed[5] = ram[0xe9];
                         for (unsigned i = 0; i < 4; ++i) ram[0xfc + i] = keep[i];
                         ram[0xe8] = keep[4]; ram[0xe9] = keep[5];
+                        pending = 1;
                     }
                 } else if (phase == GAME_OVER) {
                     /* 23:6062: GAME OVER until 02C7 passes F0. */
@@ -220,20 +251,14 @@ void level_play(unsigned level, unsigned character, void (*frame)(void),
                     phase = die_step(phase);
                     if (phase == GAME_OVER) video_screen(SCREEN_GAME_OVER);
                 }
-                shared.updates++;
-                unsigned ring = ram[0x25d] + 0x10;
-                ram[0x25d] = ring > 0x30 ? ((ring + 1) & 3) : ring;
-                for (unsigned i = 0; i < 4; ++i) from[i] = to[i];
-                snapshot(to);
-                for (unsigned i = 0; i < 4; ++i)
-                    if (to[i] - from[i] > 64 || from[i] - to[i] > 64) from[i] = to[i];
+                if (!pending) finish(from, to);
             }
         }
         if (phase == GAME_OVER) { frame(); continue; }
         int view[4];
         for (unsigned i = 0; i < 4; ++i)
             view[i] = to[i] + (from[i] - to[i]) * (int)(wait - period) / (int)wait;
-        if (paused) for (unsigned i = 0; i < 4; ++i) view[i] = to[i];
+        if (paused || pending) for (unsigned i = 0; i < 4; ++i) view[i] = to[i];
         video_camera(view[0], view[1]);
         draw_hud();
         /* OAM shows its first entries on top, so the sprites go in the
