@@ -20,7 +20,7 @@ No game data is included. You supply the ROM, and the converter checks that it i
 | **Indy 500** | Complete. Launch confirmed and testing completed on physical GBA. Qualifying, the race and standings pass on all three difficulties in mGBA. → [Port status and controls](docs/indy-500/indy-500.md) |
 | Jurassic Park | Planned |
 | Mortal Kombat Trilogy | Planned |
-| Sonic Jam | [Cartridge research](docs/sonic-jam/cartridge.md) |
+| **Sonic Jam** | Pre-alpha. Early gameplay, with sound and music still missing. [Port status and controls](docs/sonic-jam/sonic-jam.md) |
 
 ## Quick start
 
@@ -36,6 +36,8 @@ No game data is included. You supply the ROM, and the converter checks that it i
 For Resident Evil 2, pass your US cartridge dump to the same converter. It writes `resident-evil-2.gba` next to the executable. See the game guides for controls and tested routes.
 
 For Indy 500, pass your US cartridge dump and US external BIOS, in that order. The converter writes `indy-500.gba`. [Build and input details](docs/indy-500/indy-500.md#native-rewrite)
+
+For the Sonic Jam pre-alpha, pass your US cartridge dump. The converter writes `sonic-jam.gba`.
 
 ## Documentation
 
