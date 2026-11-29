@@ -134,7 +134,14 @@ def build(stage, tigerbyte, zig, dma, coverage=False, traffic=False, rtc_carry=F
 
 def capture(tape_lines, output, originals=ROOT / "originals", tigerbyte=None, zig="zig",
             dma=False, trace=None, audio=False, coverage=False, watch=None, traffic_from=None, rtc_carry=False,
-            pcm_latch=False, contact_from=None):
+            pcm_latch=False, contact_from=None, trace_through=None):
+    if any(start is not None and (start < 1 or (trace_through is not None and trace_through < start))
+           for start in (traffic_from, contact_from)):
+        raise ValueError("Trace end must be at or after its positive start frame")
+    if trace_through is not None and trace_through < 1:
+        raise ValueError("Trace end must be positive")
+    if output.exists():
+        raise FileExistsError(output)
     tigerbyte = tigerbyte or Path(os.environ.get("TIGERBYTE_HOME") or
                                   Path(os.environ.get("LOCALAPPDATA", ".")) / "Programs/Tigerbyte")
     tape, snapshots = decode_tape(tape_lines)
@@ -154,6 +161,11 @@ def capture(tape_lines, output, originals=ROOT / "originals", tigerbyte=None, zi
         cart = stage / "cart.tgc"
         unpack(originals / "indy-500/Indy 500 (USA).zip", "sha256", SHA256, cart, SIZE)
         env = os.environ.copy()
+        for name in ("INDY_TRACE", "INDY_WATCH", "INDY_COVERAGE", "INDY_ENTRY_STATE",
+                     "INDY_TRAFFIC", "INDY_TRAFFIC_FROM", "INDY_CONTACTS", "INDY_CONTACT_FROM", "INDY_TRACE_THROUGH"):
+            env.pop(name, None)
+        if trace_through is not None:
+            env["INDY_TRACE_THROUGH"] = str(trace_through)
         if trace:
             env["INDY_TRACE"] = trace
         if watch:
@@ -175,14 +187,18 @@ def capture(tape_lines, output, originals=ROOT / "originals", tigerbyte=None, zi
         if len(run.stdout) != SNAPSHOT * len(snapshots):
             raise RuntimeError("Incomplete capture")
         output.mkdir(parents=True, exist_ok=False)
-        for name in ("trace.csv", "dma.csv", "audio.pcm", "coverage.bin", "watch.csv", "traffic.csv", "contacts.csv",
-                     "entry-state.bin", "entry-state.bin.phase"):
-            if (stage / name).exists():
-                shutil.copyfile(stage / name, output / name)
-        for i, (frame, label) in enumerate(snapshots):
-            block = run.stdout[i * SNAPSHOT:(i + 1) * SNAPSHOT]
-            png(block[:32000], output / f"{frame:06}-{label}.png")
-            (output / f"{frame:06}-{label}.ram").write_bytes(block[32000:])
+        try:
+            for name in ("trace.csv", "dma.csv", "audio.pcm", "coverage.bin", "watch.csv", "traffic.csv",
+                         "contacts.csv", "entry-state.bin", "entry-state.bin.phase"):
+                if (stage / name).exists():
+                    shutil.move(stage / name, output / name)
+            for i, (frame, label) in enumerate(snapshots):
+                block = run.stdout[i * SNAPSHOT:(i + 1) * SNAPSHOT]
+                png(block[:32000], output / f"{frame:06}-{label}.png")
+                (output / f"{frame:06}-{label}.ram").write_bytes(block[32000:])
+        except BaseException:
+            shutil.rmtree(output)
+            raise
         return snapshots
     finally:
         shutil.rmtree(stage)
@@ -205,6 +221,11 @@ def main():
                         help="write traffic.csv with ranked traffic routine entries from this video frame")
     parser.add_argument("--contact-from", type=int, metavar="FRAME",
                         help="write contacts.csv with rectangle updates, collision scans and impact branches")
+    limit = parser.add_mutually_exclusive_group()
+    limit.add_argument("--trace-through", type=int, metavar="FRAME",
+                       help="stop writing diagnostic traces and PCM after this inclusive frame")
+    limit.add_argument("--trace-to-end", action="store_true",
+                       help="explicitly retain detailed traces through the end of the tape")
     parser.add_argument("--coverage", action="store_true",
                         help="write coverage.bin: one byte per cartridge offset, 1 = instruction start executed")
     args = parser.parse_args()
@@ -212,10 +233,15 @@ def main():
         parser.error("--traffic-from requires a positive frame number")
     if args.contact_from is not None and args.contact_from < 1:
         parser.error("--contact-from requires a positive frame number")
+    starts = [start for start in (args.traffic_from, args.contact_from) if start is not None]
+    if starts and args.trace_through is None and not args.trace_to_end:
+        parser.error("detailed traces require --trace-through FRAME or --trace-to-end")
+    if args.trace_through is not None and args.trace_through < max(starts, default=1):
+        parser.error("--trace-through must be positive and at or after each trace start")
     capture(args.tape.read_text().splitlines(), args.output, zig=args.zig, dma=args.dma,
             trace=args.trace, audio=args.audio, coverage=args.coverage, watch=args.watch,
             traffic_from=args.traffic_from, rtc_carry=args.rtc_carry, pcm_latch=args.pcm_latch,
-            contact_from=args.contact_from)
+            contact_from=args.contact_from, trace_through=args.trace_through)
 
 
 if __name__ == "__main__":

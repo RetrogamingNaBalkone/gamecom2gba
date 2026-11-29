@@ -433,8 +433,10 @@ def test_wall(image, elf, output, cockpit):
         yield "1 wall-recovery A"
         assert state[0] > stopped and state[1:3] == (34, 111 * 16) and state[5] == 0, state
 
-    captures = output / ("wall-cockpit" if cockpit else "wall-chase")
-    captures.mkdir(exist_ok=True)
+    captures = None
+    if output is not None:
+        captures = output / ("wall-cockpit" if cockpit else "wall-chase")
+        captures.mkdir(exist_ok=True)
     run(image, tape(), captures, probe=probe, audio_probe=sound)
     if upload_time:
         print(f"Qualifying wall upload: {upload_time[0]} cycles through video, {upload_time[1]} including the mixer")
@@ -864,8 +866,10 @@ def test_rain(image, elf, output):
             if frame == ready_frame:
                 sky = video[2][:36 * 240 * (len(video[2]) // (160 * 240))]
 
-        target = output / ("rain" if rain else "sun")
-        target.mkdir(exist_ok=True)
+        target = None
+        if output is not None:
+            target = output / ("rain" if rain else "sun")
+            target.mkdir(exist_ok=True)
         run(image, launch + ["180 bend A", "50 wet-wall A"], target, probe=probe, video_probe=picture)
         assert saw_spray == rain, (rain, saw_spray)
         assert peak < 24000, (rain, peak)
@@ -3061,7 +3065,8 @@ def test(rom, elf_path, output):
             audible += level > 96
             peak = max(peak, level)
 
-    output.mkdir(parents=True, exist_ok=True)
+    if output is not None:
+        output.mkdir(parents=True, exist_ok=True)
     run(image, AT_LAUNCH + ["60 accel60 A", "60 accel120 A", "60 accel180 A", "1620 course A"],
         output, probe=probe, video_probe=picture, audio_probe=sound)
     start, second, third, running, course = (checkpoints[t] for t in sorted(checkpoints))
@@ -3159,6 +3164,7 @@ if __name__ == "__main__":
     parser.add_argument("directory", nargs="?", type=Path, help="directory with a native build")
     parser.add_argument("--rom", type=Path)
     parser.add_argument("--elf", type=Path)
+    parser.add_argument("--screenshots", type=Path, help="retain checkpoint screenshots in this directory")
     args = parser.parse_args()
     directory = args.directory or ROOT / "dist"
     rom = args.rom or directory / "indy-500.gba"
@@ -3167,5 +3173,4 @@ if __name__ == "__main__":
     elf = args.elf or ELF
     if args.directory and not args.elf and (directory / "runtime.elf").is_file():
         elf = directory / "runtime.elf"
-    output = (args.directory or ELF.parent) / "captures"
-    test(rom, elf, output)
+    test(rom, elf, args.screenshots)

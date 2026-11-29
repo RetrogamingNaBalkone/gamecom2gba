@@ -43,9 +43,9 @@ $zig = Find-Tool $ZigExe zig "$env:LOCALAPPDATA/Programs/Zig/0.13.0/zig.exe"
 $fix = Find-Tool $GbaFix gbafix "$env:LOCALAPPDATA/Programs/gba-tools/gbafix.exe"
 $csc = "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
 $build = [IO.Directory]::CreateDirectory("$root/build").FullName
-$stage = [IO.Directory]::CreateDirectory("$build/$([guid]::NewGuid())").FullName
 $dist = [IO.Directory]::CreateDirectory($OutputDirectory).FullName
 $previousCache = $env:ZIG_GLOBAL_CACHE_DIR
+$stage = [IO.Directory]::CreateDirectory("$build/$([guid]::NewGuid())").FullName
 try {
     $env:ZIG_GLOBAL_CACHE_DIR = "$root/build/zig-cache"
     Run $zig @('cc','-target','arm-freestanding-eabi','-mcpu=arm7tdmi','-c',"$root/gba/duke3d/start.S",'-o',"$stage/start.o")
@@ -117,5 +117,9 @@ try {
     Write-Output $target
 } finally {
     $env:ZIG_GLOBAL_CACHE_DIR = $previousCache
-    if ((Split-Path $stage) -eq $build) { Remove-Item -LiteralPath $stage -Force -Recurse }
+    $resolvedStage = Get-Item -LiteralPath $stage -Force
+    if ((Split-Path -LiteralPath $resolvedStage.FullName) -eq $build -and
+        !($resolvedStage.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        Remove-Item -LiteralPath $resolvedStage.FullName -Force -Recurse
+    }
 }

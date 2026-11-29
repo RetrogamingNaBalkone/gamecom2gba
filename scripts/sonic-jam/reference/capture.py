@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT / "analysis/sonic-jam"))
 from cartridge import DEFAULT_CART, read_cartridge
 
 sys.path.insert(0, str(ROOT / "scripts/resident-evil-2/reference"))
-from capture import decode_tape, png, staging_directory, unpack
+from capture import capture_output, decode_tape, png, staging_directory, unpack
 
 
 def instrument(stage, source, relative, anchor, hook, declaration):
@@ -52,6 +52,8 @@ def main():
                         default=Path(os.environ.get("TIGERBYTE_HOME") or
                                      Path(os.environ.get("LOCALAPPDATA", ".")) / "Programs/Tigerbyte"))
     parser.add_argument("--zig", default=os.environ.get("ZIG_EXE") or "zig")
+    parser.add_argument("--dma", action="store_true", help="retain the per-blit DMA trace")
+    parser.add_argument("--full-state", action="store_true", help="retain RAM state for every display frame")
     args = parser.parse_args()
     parent = ROOT / "build/sonic-jam"
     output = args.output.resolve()
@@ -73,14 +75,17 @@ def main():
         files = [stage / name for name in
                  ("coverage.bin", "reads.bin", "functions.csv", "state.csv", "dma.csv",
                   "sound.csv", "events.csv", "updates.csv")]
-        result = subprocess.run([exe, *bios, cart, *files], input=tape, stdout=subprocess.PIPE, check=True)
+        diagnostic_files = {"dma.csv": args.dma, "state.csv": args.full_state}
+        requested = [file if diagnostic_files.get(file.name, True) else "-" for file in files]
+        result = subprocess.run([exe, *bios, cart, *requested], input=tape, stdout=subprocess.PIPE, check=True)
         if len(result.stdout) != 32000 * len(snapshots):
             raise RuntimeError("Incomplete LCD capture")
-        output.mkdir(parents=True)
-        for file in files:
-            file.replace(output / file.name)
-        for i, (frame, label) in enumerate(snapshots):
-            (output / f"{frame:06}-{label}.png").write_bytes(png(result.stdout[32000*i:32000*(i+1)]))
+        with capture_output(output) as target:
+            for file in requested:
+                if file != "-":
+                    file.replace(target / file.name)
+            for i, (frame, label) in enumerate(snapshots):
+                (target / f"{frame:06}-{label}.png").write_bytes(png(result.stdout[32000*i:32000*(i+1)]))
     print(f"{len(snapshots)} LCD checkpoints; traces in {output}")
 
 

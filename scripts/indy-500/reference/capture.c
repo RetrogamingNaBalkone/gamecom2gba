@@ -3,6 +3,7 @@
    For every snapshot, stdout receives 32000 LCD shade bytes, 4096 bytes of RAM 0000-0FFF
    and 8192 bytes of RAM E000-FFFF. */
 #include <stdint.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,6 +16,7 @@
 
 static gcsystem_t machine;
 static int current_frame;
+static int trace_through = INT_MAX;
 #ifdef INDY_TRAFFIC
 static FILE *traffic;
 static int traffic_start;
@@ -23,7 +25,7 @@ static int contact_start;
 
 static void trace_contacts(uint16_t pc) {
     static int scan_open;
-    if (!contacts || current_frame < contact_start) return;
+    if (!contacts || current_frame < contact_start || current_frame > trace_through) return;
     const uint8_t *r = machine.bus.ram;
     if (pc < 0x4000 || pc >= 0x8000) return;
     unsigned bank = r[pc < 0x6000 ? 0x26 : 0x27];
@@ -68,7 +70,8 @@ static void trace_contacts(uint16_t pc) {
 }
 
 static void trace_traffic(uint16_t pc) {
-    if (!traffic || current_frame < traffic_start || pc < 0x4000 || pc >= 0x8000) return;
+    if (!traffic || current_frame < traffic_start || current_frame > trace_through ||
+        pc < 0x4000 || pc >= 0x8000) return;
     const uint8_t *r = machine.bus.ram;
     unsigned bank;
     switch (pc) {
@@ -189,19 +192,26 @@ static void record_bus(const char *event, uint16_t address, uint8_t value) {
 }
 
 void capture_dma_begin(void) {
-    if (dma) record_bus("dma", 0x34, machine.bus.ram[0x34]);
+    if (dma && current_frame <= trace_through) record_bus("dma", 0x34, machine.bus.ram[0x34]);
 }
 
 static FILE *watchlog;
 static unsigned watch0, watch1;
 static void capture_write(void *ctx, uint16_t address, uint8_t value) {
     gcbus_write(ctx, address, value);
+    if (current_frame > trace_through) return;
     if (dma && (address == 0x30 || address == 0x31)) record_bus("lcd", address, value);
     if (watchlog && address >= watch0 && address <= watch1) {
         const uint8_t *r = machine.bus.ram;
         fprintf(watchlog, "%d,%04x,%02x,%02x,%04x,%02x,%d\n", current_frame, machine.cpu.pc,
                 r[0x26], r[0x27], address, value, machine.bus.cur_cycle);
     }
+}
+
+static int close_log(FILE *log) {
+    if (!log) return 0;
+    int failed = ferror(log);
+    return failed | fclose(log);
 }
 
 int main(int argc, char **argv) {
@@ -212,6 +222,9 @@ int main(int argc, char **argv) {
         gcsystem_load_cart(&machine, argv[3])) return 1;
     FILE *trace = argv[4][0] != '-' ? fopen(argv[4], "w") : NULL;
     FILE *audio = argv[6][0] != '-' ? fopen(argv[6], "wb") : NULL;
+    if ((argv[4][0] != '-' && !trace) || (argv[6][0] != '-' && !audio)) return 1;
+    const char *end = getenv("INDY_TRACE_THROUGH");
+    if (end && (sscanf(end, "%d", &trace_through) != 1 || trace_through < 1)) return 2;
     gcsystem_reset(&machine);
 #ifdef INDY_TRAFFIC
     const char *traffic_path = getenv("INDY_TRAFFIC");
@@ -275,7 +288,9 @@ int main(int argc, char **argv) {
             gcsystem_run_frame(&machine);
             if (machine.cpu.trapped) { fprintf(stderr, "CPU trapped at frame %d pc %04x\n", frame, machine.cpu.pc); return 1; }
             ++frame;
-            if (audio) fwrite(machine.audio, sizeof(int16_t), machine.audio_samples * 2, audio);
+            if (frame > trace_through) continue;
+            if (audio && fwrite(machine.audio, sizeof(int16_t), machine.audio_samples * 2, audio)
+                         != (size_t)machine.audio_samples * 2) return 1;
             if (trace) {
                 const uint8_t *r = machine.bus.ram;
                 fprintf(trace, "%d,%04x,%02x,%02x,%02x,%02x,%d,", frame, machine.cpu.pc,
@@ -297,14 +312,11 @@ int main(int argc, char **argv) {
     if (!cov || fwrite(executed, 1, sizeof executed, cov) != sizeof executed) return 1;
     fclose(cov);
 #endif
-    if (trace) fclose(trace);
-    if (audio) fclose(audio);
-    if (dma) fclose(dma);
-    if (watchlog) fclose(watchlog);
+    int status = close_log(trace) | close_log(audio) | close_log(dma) | close_log(watchlog);
 #ifdef INDY_TRAFFIC
-    if (traffic) fclose(traffic);
-    if (contacts) fclose(contacts);
+    status |= close_log(traffic) | close_log(contacts);
 #endif
-    fflush(stdout);
-    return 0;
+    status |= ferror(stdout);
+    status |= fflush(stdout);
+    return status != 0;
 }

@@ -40,9 +40,10 @@ int main(int argc, char **argv) {
         gcsystem_load_external(&machine, argv[2]) ||
         gcsystem_load_cart(&machine, argv[3])) return 1;
     int compact = getenv("RE2_CAPTURE_CHECKPOINTS") != NULL;
-    FILE *audio = compact ? NULL : fopen(argv[4], "wb");
+    int record_audio = strcmp(argv[4], "-") != 0;
+    FILE *audio = record_audio ? fopen(argv[4], "wb") : NULL;
     FILE *trace = fopen(argv[5], "w");
-    if ((!compact && !audio) || !trace) return 1;
+    if ((record_audio && !audio) || !trace) return 1;
     const char *restore=getenv("RE2_CAPTURE_NVRAM_IN");
     if (restore) {
         FILE *nv=fopen(restore,"rb");
@@ -92,13 +93,13 @@ int main(int argc, char **argv) {
             gcsystem_run_frame(&machine);
             if (machine.cpu.trapped) return 1;
             ++frame;
-            if (compact && (!observe || i+1 != frames)) continue;
             int peak = 0, samples = machine.audio_samples * 2;
+            if (audio && fwrite(machine.audio, sizeof(int16_t), samples, audio) != (size_t)samples) return 1;
+            if (compact && (!observe || i+1 != frames)) continue;
             for (int j = 0; j < samples; ++j) {
                 int amplitude = abs(machine.audio[j]);
                 if (amplitude > peak) peak = amplitude;
             }
-            if (audio && fwrite(machine.audio, sizeof(int16_t), samples, audio) != (size_t)samples) return 1;
             const uint8_t *r = machine.bus.ram;
             fprintf(trace, "%d,%04x,%02x,%02x,%02x,%02x,%02x,%d,%d,%d,%02x,%02x,%02x,%02x,%02x",
                     frame, machine.cpu.pc, r[0x25], r[0x26], r[0x27], r[0x28],

@@ -46,10 +46,12 @@ def inspect_capture(path):
     if entered is None:
         raise ValueError(f"No game launch in {path}")
     blits = Counter()
-    for row in rows("dma"):
-        page = int(row["dmbr"], 16)
-        if int(row["frame"]) >= entered and page >= 0x10 and int(row["dmc"], 16) & 6 == 2:
-            blits[page] += 1
+    has_dma = (path / "dma.csv").is_file()
+    if has_dma:
+        for row in rows("dma"):
+            page = int(row["dmbr"], 16)
+            if int(row["frame"]) >= entered and page >= 0x10 and int(row["dmc"], 16) & 6 == 2:
+                blits[page] += 1
 
     reads = (path / "reads.bin").read_bytes()
     if len(reads) != SIZE:
@@ -59,7 +61,8 @@ def inspect_capture(path):
     for event in ("stage-init", "music", "effect"):
         print(f"  {event}: " + ", ".join(f"{i:02x} ({n})" for (kind, i), n in sorted(counts.items())
                                          if kind == event))
-    print("  DMA pages: " + ", ".join(f"{p:02x} ({n})" for p, n in sorted(blits.items())))
+    if has_dma:
+        print("  DMA pages: " + ", ".join(f"{p:02x} ({n})" for p, n in sorted(blits.items())))
     print("  CPU banks read: " + ", ".join(
         f"{bank:02x}" for bank in range(0x20, 0x100) if 1 in reads[offset(bank, 0):offset(bank + 1, 0)]
     ))

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 
 // Renders each level into three GBA background layers that share a tile
 // dictionary. The runtime streams the visible tiles into VRAM.
@@ -172,15 +174,36 @@ internal static class SonicLevels
     static void Dump(string path, byte[,] canvas)
     {
         int h = canvas.GetLength(0), w = canvas.GetLength(1);
-        using (var file = new BinaryWriter(File.Create(path))) {
-            file.Write(System.Text.Encoding.ASCII.GetBytes(String.Format("P5 {0} {1} 255\n", w, h)));
-            var shade = new byte[] { 128, 255, 170, 85, 0 };
-            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) file.Write(shade[canvas[y, x]]);
+        string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try {
+            using (var file = new FileStream(temp, FileMode.CreateNew, FileAccess.Write))
+            using (var gzip = new GZipStream(file, CompressionMode.Compress))
+            using (var output = new BinaryWriter(gzip)) {
+                output.Write(System.Text.Encoding.ASCII.GetBytes(String.Format("P5 {0} {1} 255\n", w, h)));
+                var shade = new byte[] { 128, 255, 170, 85, 0 };
+                var row = new byte[w];
+                for (int y = 0; y < h; y++) {
+                    for (int x = 0; x < w; x++) row[x] = shade[canvas[y, x]];
+                    output.Write(row);
+                }
+            }
+            Program.Publish(temp, path);
+        } finally {
+            File.Delete(temp);
         }
     }
 
     internal static void Write(BinaryWriter output)
     {
+        string dump = Environment.GetEnvironmentVariable("GAMECOM2GBA_DUMP");
+        string selection = Environment.GetEnvironmentVariable("GAMECOM2GBA_DUMP_LEVEL");
+        int dumpLevel = -1;
+        bool dumpAll = String.Equals(selection, "all", StringComparison.OrdinalIgnoreCase);
+        if (!String.IsNullOrEmpty(dump) && !dumpAll &&
+            (!Int32.TryParse(selection, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out dumpLevel) ||
+             dumpLevel < 0 || dumpLevel >= Levels))
+            throw new ArgumentException("Set GAMECOM2GBA_DUMP_LEVEL to a level from 00 to 0B, or to all.");
+
         var file = output.BaseStream;
         long start = file.Position;
         output.Write(Levels);
@@ -223,11 +246,11 @@ internal static class SonicLevels
             ushort[] farMap = Blocks(far, dictionary, columns, rows);
             if (dictionary.Tiles.Count > 16384)
                 throw new InvalidDataException(String.Format("Level {0:x2} needs {1} tiles.", level, dictionary.Tiles.Count));
-            string dump = Environment.GetEnvironmentVariable("GAMECOM2GBA_DUMP");
-            if (dump != null) {
-                Dump(Path.Combine(dump, String.Format("level{0:x2}-far.pgm", level)), far);
-                Dump(Path.Combine(dump, String.Format("level{0:x2}-back.pgm", level)), back);
-                Dump(Path.Combine(dump, String.Format("level{0:x2}-front.pgm", level)), fore);
+            if (!String.IsNullOrEmpty(dump) && (dumpAll || dumpLevel == level)) {
+                Directory.CreateDirectory(dump);
+                Dump(Path.Combine(dump, String.Format("level{0:x2}-far.pgm.gz", level)), far);
+                Dump(Path.Combine(dump, String.Format("level{0:x2}-back.pgm.gz", level)), back);
+                Dump(Path.Combine(dump, String.Format("level{0:x2}-front.pgm.gz", level)), fore);
             }
             if (Environment.GetEnvironmentVariable("GAMECOM2GBA_NOTES") != null)
                 Console.Error.WriteLine("level {0:x2}: {1}x{2}, {3} blocks, {4} tiles{5}", level, width, height,

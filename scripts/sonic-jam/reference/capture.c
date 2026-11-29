@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>
@@ -135,8 +136,10 @@ int main(int argc, char **argv) {
     machine.cpu.rd = read_bus;
     machine.cpu.wr = write_bus;
     functions = fopen(argv[6], "w");
-    FILE *state = fopen(argv[7], "w");
-    dma = fopen(argv[8], "w");
+    int record_state = strcmp(argv[7], "-") != 0;
+    int record_dma = strcmp(argv[8], "-") != 0;
+    FILE *state = record_state ? fopen(argv[7], "w") : NULL;
+    dma = record_dma ? fopen(argv[8], "w") : NULL;
     sound = fopen(argv[9], "w");
     events = fopen(argv[10], "w");
     updates = fopen(argv[11], "w");
@@ -144,11 +147,12 @@ int main(int argc, char **argv) {
         trace = fopen(getenv("CAPTURE_TRACE"), "w");
         trace_update = (unsigned)atoi(getenv("CAPTURE_TRACE_UPDATE"));
     }
-    if (!functions || !state || !dma || !sound || !events || !updates) return 1;
+    if (!functions || (record_state && !state) || (record_dma && !dma) ||
+        !sound || !events || !updates) return 1;
     fprintf(updates, "frame,updates,ram_0000_03ff\n");
     fprintf(functions, "frame,from_bank,from_pc,bank,pc\n");
-    fprintf(state, "frame,bank,pc,mmu1,mmu2,mmu3,mmu4,dac,wave,updates,ram_00c0_00ff,ram_0200_02ff,ram_0300_03ff\n");
-    fprintf(dma, "frame,cycle,bank,pc,dmc,sx,sy,w_minus_1,h_minus_1,dx,dy,pal,dmbr,dmvp\n");
+    if (state) fprintf(state, "frame,bank,pc,mmu1,mmu2,mmu3,mmu4,dac,wave,updates,ram_00c0_00ff,ram_0200_02ff,ram_0300_03ff\n");
+    if (dma) fprintf(dma, "frame,cycle,bank,pc,dmc,sx,sy,w_minus_1,h_minus_1,dx,dy,pal,dmbr,dmvp\n");
     fprintf(sound, "frame,cycle,bank,pc,register,value\n");
     fprintf(events, "frame,event,id\n");
     int duration, column, row, fields;
@@ -168,6 +172,7 @@ int main(int argc, char **argv) {
                 fprintf(stderr, "CPU trap at frame %u, PC %04x\n", frame, machine.cpu.trap_pc);
                 return 1;
             }
+            if (!state) continue;
             const uint8_t *r = machine.bus.ram;
             fprintf(state, "%u,%02x,%04x,%02x,%02x,%02x,%02x,%d,%d,%u,", frame,
                     mapped_bank(machine.cpu.pc), machine.cpu.pc, r[0x25], r[0x26], r[0x27], r[0x28],
@@ -185,7 +190,7 @@ int main(int argc, char **argv) {
             if (fwrite(shades, 1, sizeof shades, stdout) != sizeof shades) return 1;
         }
     }
-    int status = fclose(functions) | fclose(state) | fclose(dma) | fclose(sound) |
+    int status = fclose(functions) | (state ? fclose(state) : 0) | (dma ? fclose(dma) : 0) | fclose(sound) |
         fclose(events) | fclose(updates) | (trace ? fclose(trace) : 0) | fflush(stdout);
     return fields == EOF && status == 0 &&
         write_binary(argv[4], coverage, sizeof coverage) &&

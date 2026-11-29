@@ -16,11 +16,16 @@ See [the Indy 500 notes](../indy-500/cartridge.md#tools) for the shared language
 The reference runner uses the shared Tigerbyte source and Zig installation,
 the supported cartridge dump, and both US BIOS ZIPs under `originals/`.
 
+To inspect the converter's rendered level layers, set `GAMECOM2GBA_DUMP` to a
+directory under `build/sonic-jam` and `GAMECOM2GBA_DUMP_LEVEL` to a hexadecimal
+level ID from `00` through `0B`. The conversion writes three gzip-compressed
+PGMs for that level. Use `all` when the analysis needs every level.
+
 ```powershell
 $routes = 'sonic3', 'sonic2', 'sonic-knuckles', 'characters', 'sonic-knuckles-defeat', 'special-mode'
 foreach ($route in $routes) {
     $capture = "build/sonic-jam/replay-$route"
-    py scripts/sonic-jam/reference/capture.py "scripts/sonic-jam/reference/$route.txt" $capture
+    py scripts/sonic-jam/reference/capture.py "scripts/sonic-jam/reference/$route.txt" $capture --dma
     if ($LASTEXITCODE) { throw "Capture failed for $route" }
 }
 $captures = $routes | ForEach-Object { "build/sonic-jam/replay-$_" }
@@ -35,10 +40,10 @@ py analysis/sonic-jam/import-cartridge.py @captures --project SonicJamFlow --fol
 With `CAPTURE_TRACE=path` and `CAPTURE_TRACE_UPDATE=n` the capture also lists
 the cartridge instruction addresses executed in level update `n`.
 `functions.csv` records the first observed call into each function entry.
-`reads.bin` covers CPU reads, including instruction fetches. `dma.csv` records
+`reads.bin` covers CPU reads, including instruction fetches. With `--dma`, `dma.csv` records
 blits at execution, with the ROM page, rectangle, palette and destination.
 `events.csv` records BIOS requests, level initialization and sound indices.
-`state.csv` records the frame-end state and cumulative entries into the level
+`--full-state` adds `state.csv` with the frame-end state and cumulative entries into the level
 update at `23:6053`. The screenshots and raw traces stay under `build/`.
 The Ghidra listing disassembles the captured instruction starts. Use it and
 the recorded bank values to check pseudo-C around indirect jumps, BIOS calls

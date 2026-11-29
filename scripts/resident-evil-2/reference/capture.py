@@ -32,6 +32,16 @@ def staging_directory(parent):
         shutil.rmtree(stage)
 
 
+@contextmanager
+def capture_output(output):
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with staging_directory(output.parent) as stage:
+        result = stage / "result"
+        result.mkdir()
+        yield result
+        result.rename(output)
+
+
 def decode_tape(path, checkpoints_only=False):
     snapshots, rows = [], []
     frame = 0
@@ -121,14 +131,20 @@ def main():
     parser.add_argument("--setup", help="diagnostic RAM setup frame:hex-address=hex-byte[:...]")
     parser.add_argument("--nvram-in", type=Path, help="start with an earlier 8192-byte original NVRAM")
     parser.add_argument("--nvram-out", action="store_true", help="retain final NVRAM as original.nv")
-    parser.add_argument("--checkpoints-only", action="store_true",
-                        help="record named checkpoints and the last input, skipping the WAV and per-frame traces")
+    detail = parser.add_mutually_exclusive_group()
+    detail.add_argument("--checkpoints-only", action="store_true",
+                        help="record named checkpoints and the last input (default)")
+    detail.add_argument("--full-trace", action="store_true",
+                        help="retain per-frame traces and all tape snapshots")
+    parser.add_argument("--audio", action="store_true", help="retain the complete stereo WAV")
     parser.add_argument("--verify-campaign", action="store_true",
                         help="check the complete cartridge campaign tape, including the ending image")
     args = parser.parse_args()
+    if args.output.exists():
+        parser.error("output must be a new directory")
     if args.verify_campaign:
-        args.checkpoints_only = args.state = True
-    tape, snapshots = decode_tape(args.tape, args.checkpoints_only)
+        args.state = True
+    tape, snapshots = decode_tape(args.tape, not args.full_trace)
     parent = ROOT / "build/resident-evil-2"
     parent.mkdir(parents=True, exist_ok=True)
     with staging_directory(parent) as stage:
@@ -161,8 +177,10 @@ def main():
         trace = stage / "trace.csv"
         dma = stage / "dma.csv"
         environment = os.environ.copy()
-        if args.checkpoints_only:
+        if not args.full_trace:
             environment["RE2_CAPTURE_CHECKPOINTS"] = "1"
+        else:
+            environment.pop("RE2_CAPTURE_CHECKPOINTS", None)
         if args.state:
             environment["RE2_CAPTURE_STATE"] = "1"
         if args.setup:
@@ -171,32 +189,32 @@ def main():
             environment["RE2_CAPTURE_NVRAM_IN"] = str(args.nvram_in.resolve())
         if args.nvram_out:
             environment["RE2_CAPTURE_NVRAM_OUT"] = str(stage / "original.nv")
-        run = subprocess.run([executable, *bios, cart, pcm, trace, dma if args.dma else "-"],
+        run = subprocess.run([executable, *bios, cart, pcm if args.audio else "-", trace, dma if args.dma else "-"],
                              input=tape, stdout=subprocess.PIPE, env=environment, check=True)
         if len(run.stdout) != 32000 * len(snapshots):
             raise RuntimeError("Incomplete LCD capture")
-        args.output.mkdir(parents=True, exist_ok=False)
-        if args.setup:
-            (args.output / "diagnostic-setup.txt").write_text(args.setup+"\n")
-        if args.nvram_out:
-            shutil.copyfile(stage / "original.nv", args.output / "original.nv")
-        shutil.copyfile(trace, args.output / "trace.csv")
-        if args.dma:
-            shutil.copyfile(dma, args.output / "dma.csv")
-        if not args.checkpoints_only:
-            with pcm.open("rb") as source, wave.open(str(args.output / "audio.wav"), "wb") as audio:
-                audio.setparams((2, 2, 44100, 0, "NONE", ""))
-                while block := source.read(1048576):
-                    audio.writeframesraw(block)
-        with (args.output / "lcd.csv").open("w", newline="") as index:
-            writer = csv.writer(index)
-            writer.writerow(("frame", "label", "sha256_shades"))
-            for i, (frame, label) in enumerate(snapshots):
-                shades = run.stdout[i*32000:(i+1)*32000]
-                (args.output / f"{frame:06}.png").write_bytes(png(shades))
-                writer.writerow((frame, label, hashlib.sha256(shades).hexdigest()))
-        if args.verify_campaign:
-            verify_campaign(args.output)
+        with capture_output(args.output) as output:
+            if args.setup:
+                (output / "diagnostic-setup.txt").write_text(args.setup+"\n")
+            if args.nvram_out:
+                shutil.move(stage / "original.nv", output / "original.nv")
+            shutil.move(trace, output / "trace.csv")
+            if args.dma:
+                shutil.move(dma, output / "dma.csv")
+            if args.audio:
+                with pcm.open("rb") as source, wave.open(str(output / "audio.wav"), "wb") as audio:
+                    audio.setparams((2, 2, 44100, 0, "NONE", ""))
+                    while block := source.read(1048576):
+                        audio.writeframesraw(block)
+            with (output / "lcd.csv").open("w", newline="") as index:
+                writer = csv.writer(index)
+                writer.writerow(("frame", "label", "sha256_shades"))
+                for i, (frame, label) in enumerate(snapshots):
+                    shades = run.stdout[i*32000:(i+1)*32000]
+                    (output / f"{frame:06}.png").write_bytes(png(shades))
+                    writer.writerow((frame, label, hashlib.sha256(shades).hexdigest()))
+            if args.verify_campaign:
+                verify_campaign(output)
 
 
 if __name__ == "__main__":

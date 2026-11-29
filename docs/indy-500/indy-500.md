@@ -10,7 +10,7 @@
 py scripts/indy-500/test_native.py
 ```
 
-The converter accepts the ZIP files or their raw images, verifies both SHA-256 values and writes the native game to `dist/indy-500.gba`. The standard build uses scheduled ranked movement, traffic events and stored collision rectangles. The test command checks the standard output through qualifying, all three ranked difficulties, retirement and the wet manual replay.
+The converter accepts the ZIP files or their raw images, verifies both SHA-256 values and writes the native game to `dist/indy-500.gba`. The standard build uses scheduled ranked movement, traffic events and stored collision rectangles. The test command checks the standard output through qualifying, all three ranked difficulties, retirement and the wet manual replay. Add `--screenshots build/indy-500/acceptance` to retain checkpoint images.
 
 `-IndyNative` puts the same converter under `build/indy-500/native`. `-IndyLegacyNative` builds the earlier fixed-step native runtime under `build/indy-500/native-legacy` for comparisons. `-IndyScheduledThrottle` still selects the scheduled native runtime explicitly and writes it under `build/indy-500/native-scheduled-throttle`.
 
