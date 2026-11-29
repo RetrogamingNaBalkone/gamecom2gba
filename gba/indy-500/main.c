@@ -3,6 +3,7 @@
 #include "../gamecom.h"
 #include "../sm8500.h"
 #include "../video.h"
+#include "audio.h"
 #include "launch.h"
 
 #define REG16(a) (*(volatile uint16_t *)(a))
@@ -37,10 +38,13 @@ void play(void) {
     gc_media_t media = { base + assets.cart, assets.cart_size - 1, base + assets.bios };
     video_init((const uint16_t *)(base + assets.palette), base + assets.bezel);
     gc_init(&media);
-    indy_launch(3);
+    indy_launch(0);
+    indy_audio_init();
+    gc_lcd_hook = video_present;
     for (;;) {
         read_keys();
         gc_run_frame();
+        indy_audio_finish_period();
         if (cpu.trapped) indy_trap_pc = cpu.trap_pc;
         video_present();
     }

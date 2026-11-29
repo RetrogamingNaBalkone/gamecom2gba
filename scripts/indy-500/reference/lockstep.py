@@ -87,14 +87,16 @@ def main():
         stdin = "".join(f"1 {a:x} {b:x} {c:x}\n" for a, b, c in rows)
         ram = stage / "host.ram"
         run = subprocess.run([str(host), str(cart), str(bios), str(args.frames), str(ram)],
-                             input=stdin.encode(), stderr=subprocess.PIPE)
+                             input=stdin.encode(), stderr=subprocess.PIPE, check=True)
         sys.stderr.write(run.stderr.decode())
         reference = stage / "reference"
         capture.capture(tape, reference, trace="0000-03ff")
         with (reference / "trace.csv").open(newline="") as source:
             original = {int(r["frame"]): bytes.fromhex(r["ram"]) for r in csv.DictReader(source)}
         data = ram.read_bytes()
-        frames = len(data) // 0x400
+        if len(data) != args.frames * 0x400:
+            raise RuntimeError(f"Incomplete runtime capture ({len(data) // 0x400}/{args.frames} periods)")
+        frames = args.frames
         for k in range(frames):
             mine = data[k * 0x400:(k + 1) * 0x400]
             theirs = original[first + k]

@@ -7,6 +7,9 @@ _start:
     b boot
     .space 188
 boot:
+    msr cpsr_c, #0xd2          @ IRQ stack
+    ldr sp, =0x03007fa0
+    msr cpsr_c, #0xdf          @ system stack, IRQs off until play()
     ldr sp, =0x03007e00
     mov r0, #0x04000000
     mov r1, #0x80
@@ -24,11 +27,14 @@ clear_bss:
     ldr r0, =__iwram_start
     ldr r1, =__iwram_end
     ldr r2, =__iwram_load
-copy_iwram:
-    cmp r0, r1
-    ldrlo r3, [r2], #4
-    strlo r3, [r0], #4
-    blo copy_iwram
+    sub r1, r1, r0
+    mov r1, r1, lsr #2
+    orr r1, r1, #0x84000000   @ immediate 32-bit DMA3
+    ldr r3, =0x040000d4
+    str r2, [r3]
+    str r0, [r3, #4]
+    str r1, [r3, #8]
+    msr cpsr_c, #0x5f
     ldr r1, =play
     bx r1
 .ltorg

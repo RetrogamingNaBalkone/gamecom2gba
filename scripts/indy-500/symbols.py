@@ -2,7 +2,9 @@
 import struct
 from pathlib import Path
 
-ELF = Path(__file__).resolve().parents[2] / "build/indy-500/runtime.elf"
+ROOT = Path(__file__).resolve().parents[2]
+ELF = ROOT / "build/indy-500/native/runtime.elf"
+COMPATIBILITY_ELF = ROOT / "build/indy-500/compatibility/runtime.elf"
 
 
 def symbols(path=ELF):

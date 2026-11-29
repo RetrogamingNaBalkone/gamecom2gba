@@ -17,7 +17,7 @@ internal static class Program
     {
         for (int attempt=0;;attempt++) {
             try {
-                if (File.Exists(path)) File.Replace(temporary,path,null);
+                if (File.Exists(path)) File.Replace(temporary,path,null,ignoreMetadataErrors: true);
                 else File.Move(temporary,path);
                 return;
             } catch (IOException error) {

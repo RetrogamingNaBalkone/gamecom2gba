@@ -1,7 +1,34 @@
-param([string]$OutputDirectory, [string]$ZigExe = $env:ZIG_EXE, [string]$GbaFix = $env:GBAFIX)
+param([string]$OutputDirectory, [string]$ZigExe = $env:ZIG_EXE, [string]$GbaFix = $env:GBAFIX,
+      [switch]$IndyNative, [switch]$IndyCompatibility,
+      [switch]$IndyOrderedTraffic, [switch]$IndyOrderedMixer, [switch]$IndyStoredContacts,
+      [switch]$IndyProfileRanked, [switch]$IndyScheduledMotion, [switch]$IndyScheduledThrottle,
+      [switch]$IndyLegacyNative)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
-if (!$OutputDirectory) { $OutputDirectory = "$root/dist" }
+$explicitIndyTiming = $IndyOrderedTraffic -or $IndyOrderedMixer -or $IndyStoredContacts -or
+                      $IndyScheduledMotion -or $IndyScheduledThrottle
+if (($IndyCompatibility -and ($IndyNative -or $IndyLegacyNative -or $explicitIndyTiming)) -or
+    ($IndyLegacyNative -and $explicitIndyTiming)) { throw 'Choose one Indy 500 runtime.' }
+$scheduledThrottle = $IndyScheduledThrottle -or !($IndyCompatibility -or $IndyLegacyNative -or $explicitIndyTiming)
+$scheduledMotion = $IndyScheduledMotion -or $scheduledThrottle
+$storedContacts = $IndyStoredContacts -or $scheduledMotion
+if ($IndyProfileRanked -and !$storedContacts) { throw 'Ranked profiling requires stored contacts or scheduled motion.' }
+$orderedMixer = $IndyOrderedMixer -or $storedContacts
+$orderedTraffic = $IndyOrderedTraffic -or $orderedMixer
+$indyVariant = if ($IndyCompatibility) { 'compatibility' }
+    elseif ($IndyLegacyNative) { 'native-legacy' }
+    elseif ($IndyScheduledThrottle) { 'native-scheduled-throttle' }
+    elseif ($IndyScheduledMotion) { 'native-scheduled-motion' }
+    elseif ($IndyStoredContacts) { 'native-stored-contacts' }
+    elseif ($IndyOrderedMixer) { 'native-ordered-mixer' }
+    elseif ($IndyOrderedTraffic) { 'native-ordered-traffic' }
+    else { 'native' }
+if ($IndyProfileRanked) { $indyVariant += '-profile' }
+if (!$OutputDirectory) {
+    $OutputDirectory = if ($IndyNative -or $IndyCompatibility -or $IndyLegacyNative -or
+                           $explicitIndyTiming -or $IndyProfileRanked) { "$root/build/indy-500/$indyVariant" }
+                       else { "$root/dist" }
+}
 function Find-Tool($explicit, $name, $fallback) {
     if ($explicit) { return (Get-Command $explicit -ErrorAction Stop).Source }
     $found = Get-Command $name -ErrorAction SilentlyContinue
@@ -36,24 +63,39 @@ try {
     Run $fix @("$stage/re2.bin",'-tRE2-GAMECOM','-cGRE2','-m00')
     Run $zig @('cc','-target','arm-freestanding-eabi','-mcpu=arm7tdmi','-c',"$root/gba/indy-500/start.S",'-o',"$stage/indy-start.o")
     $objects = @("$stage/indy-start.o")
-    foreach ($source in @(Get-ChildItem "$root/gba/*.c","$root/gba/indy-500/*.c")) {
+    $indySources = if ($IndyCompatibility) {
+        Get-ChildItem "$root/gba/*.c","$root/gba/indy-500/*.c" | Where-Object { $_.Name -notlike 'native_*' }
+    } else {
+        Get-ChildItem "$root/gba/indy-500/native_*.c"
+    }
+    foreach ($source in $indySources) {
         $object = "$stage/indy-$($source.BaseName).o"
-        $mode = if (@('sm8500','gamecom','pcm_isr') -contains $source.BaseName) { 'arm-freestanding-eabi' } else { 'thumb-freestanding-eabi' }
-        Run $zig @('cc','-target',$mode,'-mcpu=arm7tdmi','-O2','-ffreestanding','-fno-unwind-tables','-fno-exceptions','-Wall','-Werror','-c',$source.FullName,'-o',$object)
+        $mode = if (@('sm8500','gamecom','pcm_isr','audio') -contains $source.BaseName) { 'arm-freestanding-eabi' } else { 'thumb-freestanding-eabi' }
+        $flags = @('cc','-target',$mode,'-mcpu=arm7tdmi','-O2','-ffreestanding','-fno-unwind-tables','-fno-exceptions','-Wall','-Werror')
+        if ($orderedTraffic) { $flags += '-DINDY_ORDERED_TRAFFIC' }
+        if ($orderedMixer) { $flags += '-DINDY_ORDERED_MIXER' }
+        if ($storedContacts) { $flags += '-DINDY_STORED_CONTACTS' }
+        if ($scheduledMotion) { $flags += '-DINDY_SCHEDULED_MOTION' }
+        if ($scheduledThrottle) { $flags += '-DINDY_SCHEDULED_THROTTLE' }
+        if ($IndyProfileRanked) { $flags += '-DINDY_PROFILE_RANKED' }
+        Run $zig ($flags + @('-c',$source.FullName,'-o',$object))
         $objects += $object
     }
     Run $zig (@('ld.lld','-T',"$root/gba/indy-500/rom.ld") + $objects + @('-o',"$stage/indy.elf"))
     Run $zig @('objcopy','-O','binary',"$stage/indy.elf","$stage/indy.bin")
-    Copy-Item "$stage/indy.elf" ([IO.Directory]::CreateDirectory("$build/indy-500").FullName + "/runtime.elf")
+    $indyResource = if ($IndyCompatibility) { 'indy-500-compat' } else { 'indy-500-native' }
+    $indyElfDirectory = [IO.Directory]::CreateDirectory("$build/indy-500/$indyVariant").FullName
+    Copy-Item "$stage/indy.elf" "$indyElfDirectory/runtime.elf"
     Run $fix @("$stage/indy.bin",'-tINDY-GAMECOM','-cGIND','-m00')
+    $resources = @("/resource:$stage/runtime.bin,runtime","/resource:$stage/re2.bin,resident-evil-2","/resource:$stage/indy.bin,$indyResource")
     $sources = @(Get-ChildItem "$root/converter/*.cs","$root/converter/duke3d/*.cs","$root/converter/resident-evil-2/*.cs","$root/converter/indy-500/*.cs" | ForEach-Object FullName)
     $executable = 'gamecom2gba.exe'
     $stagedExe = Join-Path $stage $executable
-    Run $csc (@('/nologo','/optimize+','/reference:System.IO.Compression.dll',"/resource:$stage/runtime.bin,runtime","/resource:$stage/re2.bin,resident-evil-2","/resource:$stage/indy.bin,indy-500","/out:$stagedExe") + $sources)
+    Run $csc (@('/nologo','/optimize+','/reference:System.IO.Compression.dll',"/out:$stagedExe") + $resources + $sources)
     $target = Join-Path $dist $executable
     if ([IO.File]::Exists($target)) {
         $backup = "$stage/previous.exe"
-        [IO.File]::Replace($stagedExe, $target, $backup)
+        [IO.File]::Replace($stagedExe, $target, $backup, $true)
     } else { [IO.File]::Move($stagedExe, $target) }
     Write-Output $target
 } finally {

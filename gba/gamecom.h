@@ -18,8 +18,12 @@ typedef struct {
 
 extern uint8_t gc_ram[0x1000];      /* I/O registers and internal RAM 0000-0FFF */
 extern uint8_t gc_ext[0x2000];      /* extended RAM E000-FFFF */
+extern const uint8_t *gc_rom_windows[4];
 extern gc_media_t gc_media;
 extern void (*gc_dac_hook)(uint8_t value);   /* every write to the DAC register 4E */
+extern void (*gc_sound_sync)(int cycle);   /* before DAC level or routing changes */
+extern void (*gc_timer1_hook)(uint8_t control, uint8_t reload);
+extern void (*gc_lcd_hook)(void);           /* after switching the visible page or display enable */
 extern int gc_idle_hints;   /* replace known polling loops by HALT */
 
 /* Button state, active low, as read through the key matrix (see gc_set_input). */
@@ -28,6 +32,7 @@ void gc_set_touch(int column, uint16_t rows);
 void gc_init(const gc_media_t *media);
 /* Runs one 59.73 Hz display period of emulated time. */
 void gc_run_frame(void);
+int gc_frame_cycle(void);
 uint8_t gc_lcdc(void);
 /* Restores the timing phase of a captured cartridge launch (see indy-500/entry_state.h). */
 void gc_restore_timing(int frame_cycle, uint32_t clock, const uint8_t reloads[2], const int counts[2],

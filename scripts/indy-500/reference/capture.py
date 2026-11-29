@@ -53,16 +53,19 @@ def decode_tape(lines):
     return "\n".join(rows).encode() + b"\n", snapshots
 
 
-def unpack(archive, algorithm, expected, destination, size=None):
+def read_verified_archive(archive, algorithm, expected, size=None):
     with zipfile.ZipFile(archive) as source:
         for member in source.infolist():
             if member.is_dir() or (size and member.file_size != size):
                 continue
             data = source.read(member)
             if hashlib.new(algorithm, data).hexdigest() == expected:
-                destination.write_bytes(data)
-                return
+                return data
     raise ValueError(f"Unrecognized contents in {archive}")
+
+
+def unpack(archive, algorithm, expected, destination, size=None):
+    destination.write_bytes(read_verified_archive(archive, algorithm, expected, size))
 
 
 def png(shades, path):
@@ -75,41 +78,63 @@ def png(shades, path):
                      + chunk(b"PLTE", palette) + chunk(b"IDAT", zlib.compress(scan)) + chunk(b"IEND", b""))
 
 
-def build(stage, tigerbyte, zig, dma, coverage=False):
+def build(stage, tigerbyte, zig, dma, coverage=False, traffic=False, rtc_carry=False, pcm_latch=False):
     source = tigerbyte / "src"
     executable = stage / "capture.exe"
     sources = sorted((source / "cpu").glob("*.c")) + sorted((source / "sys").glob("*.c"))
     compiler = [zig, "cc", "-O2", f"-I{source}", str(HERE / "capture.c")]
-    if dma:
+    if dma or pcm_latch:
         original = source / "sys/gcbus.c"
         code = original.read_text(encoding="utf-8")
-        anchor = "static void gcbus_dma(gcbus_t *b)\n{"
-        if code.count(anchor) != 1:
-            raise RuntimeError("Unsupported Tigerbyte DMA entry point")
+        if dma:
+            anchor = "static void gcbus_dma(gcbus_t *b)\n{"
+            if code.count(anchor) != 1:
+                raise RuntimeError("Unsupported Tigerbyte DMA entry point")
+            code = code.replace(anchor, "extern void capture_dma_begin(void);\n" + anchor +
+                                "\n   capture_dma_begin();")
+        if pcm_latch:
+            anchor = "if (ie && gie && prio && b->irq) {"
+            if code.count(anchor) != 1:
+                raise RuntimeError("Unsupported Tigerbyte timer overflow handler")
+            # Latch PCM overflows with the source enabled. The CPU still decides when to vector.
+            code = code.replace(anchor, "if (ie && ((t == 1 && tm->reload == 208) || (gie && prio)) && b->irq) {")
         shim = stage / "gcbus.c"
-        shim.write_text(code.replace(anchor, "extern void capture_dma_begin(void);\n" + anchor +
-                                     "\n   capture_dma_begin();"), encoding="utf-8")
+        shim.write_text(code, encoding="utf-8")
         sources[sources.index(original)] = shim
         compiler.append(f"-I{source / 'sys'}")
-    if coverage:
+    if coverage or traffic or rtc_carry:
         original = source / "cpu/sm8521.c"
         code = original.read_text(encoding="utf-8")
-        anchor = "   uint16_t at = c->pc;\n"
-        if code.count(anchor) != 1:
-            raise RuntimeError("Unsupported Tigerbyte CPU step")
+        if coverage or traffic:
+            anchor = "   uint16_t at = c->pc;\n"
+            if code.count(anchor) != 1:
+                raise RuntimeError("Unsupported Tigerbyte CPU step")
+            code = code.replace(anchor, anchor + "   capture_pc(at);\n").replace(
+                "int sm8521_step(sm8521_t *c)", "extern void capture_pc(uint16_t);\nint sm8521_step(sm8521_t *c)")
+        if rtc_carry:
+            # Isolate the BIOS clock helper from unrelated DECW instructions.
+            anchor = "ww(c, r, sub16(c, rw(c, r), 1, 0, 1)); } /* decw */"
+            if code.count(anchor) != 1:
+                raise RuntimeError("Unsupported Tigerbyte DECW implementation")
+            code = code.replace(anchor, "uint8_t carry = c->ps1 & FC;\n"
+                                "       ww(c, r, sub16(c, rw(c, r), 1, 0, 1));\n"
+                                "       if (at == 0x21fb) c->ps1 = (c->ps1 & ~FC) | carry; } /* decw */")
         shim = stage / "sm8521.c"
-        shim.write_text(code.replace(anchor, anchor + "   capture_pc(at);\n").replace(
-            "int sm8521_step(sm8521_t *c)", "extern void capture_pc(uint16_t);\nint sm8521_step(sm8521_t *c)"),
-            encoding="utf-8")
+        shim.write_text(code, encoding="utf-8")
         sources[sources.index(original)] = shim
-        compiler += [f"-I{source / 'cpu'}", "-DINDY_COVERAGE"]
+        compiler.append(f"-I{source / 'cpu'}")
+        if coverage:
+            compiler.append("-DINDY_COVERAGE")
+        if traffic:
+            compiler.append("-DINDY_TRAFFIC")
     subprocess.run([*compiler, *sources, "-o", executable], check=True,
                    env=dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(ROOT / "build/zig-cache")))
     return executable
 
 
 def capture(tape_lines, output, originals=ROOT / "originals", tigerbyte=None, zig="zig",
-            dma=False, trace=None, audio=False, coverage=False, watch=None):
+            dma=False, trace=None, audio=False, coverage=False, watch=None, traffic_from=None, rtc_carry=False,
+            pcm_latch=False, contact_from=None):
     tigerbyte = tigerbyte or Path(os.environ.get("TIGERBYTE_HOME") or
                                   Path(os.environ.get("LOCALAPPDATA", ".")) / "Programs/Tigerbyte")
     tape, snapshots = decode_tape(tape_lines)
@@ -118,7 +143,8 @@ def capture(tape_lines, output, originals=ROOT / "originals", tigerbyte=None, zi
     stage = parent / ("reference-" + uuid4().hex)
     stage.mkdir()
     try:
-        executable = build(stage, tigerbyte, zig, dma, coverage)
+        trace_ranked = traffic_from is not None or contact_from is not None
+        executable = build(stage, tigerbyte, zig, dma, coverage, trace_ranked, rtc_carry, pcm_latch)
         bios = []
         for role, digest in (("Internal", "03368237e8fed4a8724f3b4a1596cf4b17c96d33"),
                              ("External", "97f782e72d738f4d7b861363266bf46b438d9b50")):
@@ -135,6 +161,12 @@ def capture(tape_lines, output, originals=ROOT / "originals", tigerbyte=None, zi
         if coverage:
             env["INDY_COVERAGE"] = str(stage / "coverage.bin")
             env["INDY_ENTRY_STATE"] = str(stage / "entry-state.bin")
+        if traffic_from is not None:
+            env["INDY_TRAFFIC"] = str(stage / "traffic.csv")
+            env["INDY_TRAFFIC_FROM"] = str(traffic_from)
+        if contact_from is not None:
+            env["INDY_CONTACTS"] = str(stage / "contacts.csv")
+            env["INDY_CONTACT_FROM"] = str(contact_from)
         run = subprocess.run([executable, *bios, cart,
                               stage / "trace.csv" if trace else "-",
                               stage / "dma.csv" if dma else "-",
@@ -143,7 +175,8 @@ def capture(tape_lines, output, originals=ROOT / "originals", tigerbyte=None, zi
         if len(run.stdout) != SNAPSHOT * len(snapshots):
             raise RuntimeError("Incomplete capture")
         output.mkdir(parents=True, exist_ok=False)
-        for name in ("trace.csv", "dma.csv", "audio.pcm", "coverage.bin", "watch.csv", "entry-state.bin", "entry-state.bin.phase"):
+        for name in ("trace.csv", "dma.csv", "audio.pcm", "coverage.bin", "watch.csv", "traffic.csv", "contacts.csv",
+                     "entry-state.bin", "entry-state.bin.phase"):
             if (stage / name).exists():
                 shutil.copyfile(stage / name, output / name)
         for i, (frame, label) in enumerate(snapshots):
@@ -164,11 +197,25 @@ def main():
     parser.add_argument("--trace", help="RAM range traced every frame, e.g. 0200-02ff")
     parser.add_argument("--audio", action="store_true")
     parser.add_argument("--watch", help="log CPU writes to a RAM range, e.g. 00cd-00ce")
+    parser.add_argument("--rtc-carry", action="store_true",
+                        help="preserve carry on the BIOS clock helper's DECW in a diagnostic build")
+    parser.add_argument("--pcm-latch", action="store_true",
+                        help="latch Timer 1 PCM overflow requests before CPU interrupt checks in a diagnostic build")
+    parser.add_argument("--traffic-from", type=int, metavar="FRAME",
+                        help="write traffic.csv with ranked traffic routine entries from this video frame")
+    parser.add_argument("--contact-from", type=int, metavar="FRAME",
+                        help="write contacts.csv with rectangle updates, collision scans and impact branches")
     parser.add_argument("--coverage", action="store_true",
                         help="write coverage.bin: one byte per cartridge offset, 1 = instruction start executed")
     args = parser.parse_args()
+    if args.traffic_from is not None and args.traffic_from < 1:
+        parser.error("--traffic-from requires a positive frame number")
+    if args.contact_from is not None and args.contact_from < 1:
+        parser.error("--contact-from requires a positive frame number")
     capture(args.tape.read_text().splitlines(), args.output, zig=args.zig, dma=args.dma,
-            trace=args.trace, audio=args.audio, coverage=args.coverage, watch=args.watch)
+            trace=args.trace, audio=args.audio, coverage=args.coverage, watch=args.watch,
+            traffic_from=args.traffic_from, rtc_carry=args.rtc_carry, pcm_latch=args.pcm_latch,
+            contact_from=args.contact_from)
 
 
 if __name__ == "__main__":

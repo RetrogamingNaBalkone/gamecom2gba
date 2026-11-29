@@ -17,7 +17,7 @@ No game data is included. You supply the ROM, and the converter checks that it i
 | Batman & Robin | Planned |
 | Castlevania | Planned |
 | Fighters Megamix | Planned |
-| Indy 500 | In development: boots in mGBA through the shared SM8500 runtime, not playable yet. → [Port status](docs/indy-500/indy-500.md) |
+| **Indy 500** | The standard converter builds the native port with scheduled ranked racing. Qualifying, the race and standings pass on all three difficulties in mGBA. Physical GBA testing is pending. → [Port status and controls](docs/indy-500/indy-500.md) |
 | Jurassic Park | Planned |
 | Mortal Kombat Trilogy | Planned |
 | Sonic Jam | [Cartridge research](docs/sonic-jam/cartridge.md) |
@@ -34,6 +34,8 @@ No game data is included. You supply the ROM, and the converter checks that it i
 3. The `.gba` files appear next to `gamecom2gba.exe`. Copy one to your flash cart or open it in an emulator.
 
 For Resident Evil 2, pass your US cartridge dump to the same converter. It writes `resident-evil-2.gba` next to the executable. See the game guides for controls and tested routes.
+
+For Indy 500, pass your US cartridge dump and US external BIOS, in that order. The converter writes `indy-500.gba`. [Build and input details](docs/indy-500/indy-500.md#native-rewrite)
 
 ## Documentation
 

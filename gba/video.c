@@ -36,9 +36,12 @@ static cache_t cache[MAX_CACHE] EWRAM;
 static uint32_t tile_used[OBJ_TILES / 32] EWRAM;
 static uint16_t oam[128][4] EWRAM;
 static uint32_t sequence;
+static uint32_t presented_sequence;
+static int presented_lcdc = -1;
 static uint8_t lcd_mode = 0xff;
 static uint16_t shades[5];
 static uint8_t pixels[64 * 64] EWRAM;
+static uint16_t tile_colors[2][256];
 
 static const uint8_t mode_shade[4][4] = { {4,3,2,0}, {4,3,1,0}, {4,3,1,0}, {4,2,1,0} };
 
@@ -51,6 +54,13 @@ static void copy16(const void *source, uintptr_t destination, unsigned halfwords
 void video_init(const uint16_t palette[16], const uint8_t *bezel_4bpp) {
     REG16(0x04000000) = 0x80;
     for (int i = 0; i < 5; ++i) shades[i] = palette[8 + i];
+    for (unsigned byte = 0; byte < 256; ++byte) {
+        for (unsigned pixel = 0; pixel < 4; ++pixel) {
+            unsigned color = (byte >> (6 - 2 * pixel)) & 3;
+            tile_colors[0][byte] |= (uint16_t)((color ? color + 1 : 0) << (4 * pixel));
+            tile_colors[1][byte] |= (uint16_t)((color + 1) << (4 * pixel));
+        }
+    }
     copy16(palette, 0x05000000, 16);
     copy16(palette, 0x05000200, 16);
     volatile uint16_t *game = (volatile uint16_t *)(VRAM + MAP_GAME * 2048);
@@ -225,23 +235,21 @@ IWRAM_CODE static void render_piece(const source_t *src, int transparent, uint8_
 static int cached_tiles(const source_t *src, const gc_blit_t *b, int w, int h) {
     for (int i = 0; i < MAX_CACHE; ++i) {
         cache_t *c = &cache[i];
-        if (c->used && c->source == src->data && c->sx == b->sx && c->sy == b->sy && c->w == b->w &&
+        if (src->data != gc_ext && c->used && c->source == src->data && c->sx == b->sx && c->sy == b->sy && c->w == b->w &&
             c->h == b->h && c->pal == b->pal && c->dmc == (b->dmc & 0x19)) {
             c->refs++;
             return i;
         }
-    }
-    int count = piece_tiles(w, h), tile = alloc_tiles(count);
-    if (tile < 0) {
-        for (int i = 0; i < MAX_CACHE; ++i) if (cache[i].used && !cache[i].refs) free_entry(i);
-        tile = alloc_tiles(count);
-        if (tile < 0) return -1;
     }
     int slot = -1;
     for (int i = 0; i < MAX_CACHE && slot < 0; ++i) if (!cache[i].used) slot = i;
     if (slot < 0) {
         for (int i = 0; i < MAX_CACHE && slot < 0; ++i) if (!cache[i].refs) { free_entry(i); slot = i; }
         if (slot < 0) return -1;
+    }
+    int count = piece_tiles(w, h), tile = alloc_tiles(count);
+    if (tile < 0) {
+        for (int i = 0; i < MAX_CACHE; ++i) if (cache[i].used && !cache[i].refs) free_entry(i);
         tile = alloc_tiles(count);
         if (tile < 0) return -1;
     }
@@ -261,6 +269,105 @@ static int cached_tiles(const source_t *src, const gc_blit_t *b, int w, int h) {
 
 /* ---- blits ---- */
 
+static inline void write_bg_half(volatile uint16_t *tile, unsigned colors, unsigned mask) {
+    if (mask == 0xffff) *tile = (uint16_t)colors;
+    else if (mask) *tile = (uint16_t)((*tile & ~mask) | colors);
+}
+
+static int fill_bg_tiles(int page, int x, int y, int end_x, int end_y, unsigned color) {
+    if ((x | y | end_x | end_y) & 7) return 0;
+    if (x >= end_x || y >= end_y) return 1;
+    const uint32_t packed = color * 0x11111111;
+    unsigned count = (unsigned)(end_x - x);
+    for (int row = y / 8; row < end_y / 8; ++row) {
+        *(volatile uintptr_t *)0x040000d4 = (uintptr_t)&packed;
+        *(volatile uintptr_t *)0x040000d8 = VRAM + page * 0x4000 + (row * 25 + x / 8) * 32;
+        *(volatile uint32_t *)0x040000dc = 0x85000000u | count;
+    }
+    return 1;
+}
+
+/* Each packed source byte describes four vertical pixels. Turn four
+ * adjacent columns into four native BG halfwords per tile in place. */
+IWRAM_CODE static void blit_bg_quads(const source_t *src, int start_x, int start_y, int end_x,
+                                    int end_y, int page, const gc_blit_t *b) {
+    int opaque = b->dmc & 1;
+    const uint16_t *lookup = tile_colors[opaque];
+    for (int y = start_y; y < end_y; y += 4) {
+        int source_row = src->sx + y - b->dx;
+        for (int x = start_x; x < end_x; x += 4) {
+            int offset = src->width * (src->sy + (x - b->dy) * src->step_y) + (source_row >> 2);
+            int stride = src->width * src->step_y;
+            unsigned col0 = lookup[src->data[offset & src->mask]];
+            unsigned col1 = lookup[src->data[(offset + stride) & src->mask]];
+            unsigned col2 = lookup[src->data[(offset + stride * 2) & src->mask]];
+            unsigned col3 = lookup[src->data[(offset + stride * 3) & src->mask]];
+            unsigned address = ((y >> 3) * 25 + (x >> 3)) * 32 + (y & 7) * 4 + ((x & 4) >> 1);
+            volatile uint16_t *tile = (volatile uint16_t *)(VRAM + page * 0x4000 + address);
+            for (unsigned row = 0; row < 4; ++row) {
+                unsigned colors = (col0 & 15) | ((col1 & 15) << 4) | ((col2 & 15) << 8) | ((col3 & 15) << 12);
+                if (opaque) {
+                    *tile = (uint16_t)colors;
+                } else {
+                    unsigned occupied = (colors | (colors >> 1) | (colors >> 2)) & 0x1111;
+                    if (b->pal == 0) colors = occupied;
+                    else if (b->pal == 0xff) colors = occupied << 2;
+                    write_bg_half(tile, colors, occupied * 15);
+                }
+                col0 >>= 4; col1 >>= 4; col2 >>= 4; col3 >>= 4;
+                tile += 2;
+            }
+        }
+    }
+}
+
+/* Update the background tiles at the time of the blit. Four adjacent
+ * pixels in the same tile share one VRAM halfword. */
+IWRAM_CODE static void blit_bg(const source_t *src, const gc_blit_t *b, int page, int columns, int rows) {
+    unsigned colors[4];
+    for (unsigned i = 0; i < 4; ++i) colors[i] = 1 + ((b->pal >> (i * 2)) & 3);
+    int opaque = b->dmc & 1, end_x = b->dy + columns, end_y = b->dx + rows;
+    if (end_x > 200) end_x = 200;
+    if (end_y > 160) end_y = 160;
+    int single_color = colors[0] == colors[1] && colors[0] == colors[2] && colors[0] == colors[3];
+    if (opaque && single_color && fill_bg_tiles(page, b->dy, b->dx, end_x, end_y, colors[0])) return;
+    int quad_x = (b->dy + 3) & ~3, quad_end_x = end_x & ~3;
+    int quad_y = (b->dx + 3) & ~3, quad_end_y = end_y & ~3;
+    int quads = quad_x < quad_end_x && quad_y < quad_end_y && src->step_x == 1 &&
+                !((src->sx - b->dx) & 3) && (b->pal == 0xe4 || (!opaque && (b->pal == 0 || b->pal == 0xff)));
+    if (quads) blit_bg_quads(src, quad_x, quad_y, quad_end_x, quad_end_y, page, b);
+    for (int y = b->dx; y < end_y; ++y) {
+        int x = b->dy, along = y - b->dx;
+        for (; x < end_x && (x & 3); ++x) {
+            int color = source_pixel(src, along, x - b->dy);
+            if (opaque || color) bg_plot(page, x, y, colors[color]);
+        }
+        if (quads && y >= quad_y && y < quad_end_y) x = quad_end_x;
+        for (; x + 4 <= end_x; x += 4) {
+            unsigned data = 0, mask = 0;
+            if (opaque && single_color) {
+                data = colors[0] * 0x1111;
+                mask = 0xffff;
+            } else {
+                for (int i = 0; i < 4; ++i) {
+                    int color = source_pixel(src, along, x - b->dy + i);
+                    if (opaque || color) {
+                        data |= colors[color] << (i * 4);
+                        mask |= 15u << (i * 4);
+                    }
+                }
+            }
+            unsigned offset = ((y >> 3) * 25 + (x >> 3)) * 32 + (y & 7) * 4 + ((x & 4) >> 1);
+            volatile uint16_t *tile = (volatile uint16_t *)(VRAM + page * 0x4000 + offset);
+            write_bg_half(tile, data, mask);
+        }
+        for (; x < end_x; ++x) {
+            int color = source_pixel(src, along, x - b->dy);
+            if (opaque || color) bg_plot(page, x, y, colors[color]);
+        }
+    }
+}
+
 IWRAM_CODE void video_blit(const gc_blit_t *b, const uint8_t *data, uint16_t mask, int width) {
     int page = b->page & 1;
     int rows = b->w + 1, columns = b->h + 1;          /* DMA x runs down the screen */
@@ -268,21 +375,20 @@ IWRAM_CODE void video_blit(const gc_blit_t *b, const uint8_t *data, uint16_t mas
     source_t src = { data, mask, width, b->sx, b->sy, (b->dmc & 8) ? -1 : 1, (b->dmc & 0x10) ? -1 : 1 };
     sequence++;
     video_blits++;
-    if ((b->dmc & 1) && !overlaps_items(page, x, y, columns, rows)) {
-        for (int c = 0; c < columns; ++c) {
-            int sxp = x + c;
-            if (sxp >= 200) break;
-            for (int r = 0; r < rows; ++r) {
-                int syp = y + r;
-                if (syp >= 160) break;
-                int v = source_pixel(&src, r, c);
-                bg_plot(page, sxp, syp, 1 + ((b->pal >> (v * 2)) & 3));
-            }
-        }
+    int overlaps = overlaps_items(page, x, y, columns, rows);
+    if (b->dmc & 1) {
         cover(page, x, y, columns, rows);
+        if (overlaps) {
+            prune(page);
+            overlaps = overlaps_items(page, x, y, columns, rows);
+        }
+    }
+    /* Wide transparent passes are scenery (clouds, rails, horizon). Keeping
+     * them in BG leaves OBJ tile space and scanline time for the cars and UI. */
+    if (!overlaps && ((b->dmc & 1) || columns >= 160)) {
+        blit_bg(&src, b, page, columns, rows);
         return;
     }
-    if (b->dmc & 1) cover(page, x, y, columns, rows);
     if (item_count[page] >= MAX_ITEMS) prune(page);
     if (item_count[page] >= MAX_ITEMS) return;
     int slot = cached_tiles(&src, b, columns, rows);
@@ -340,6 +446,9 @@ static int shape_bits(int pw, int ph, int *shape, int *size) {
 
 void video_present(void) {
     uint8_t lcdc = gc_lcdc();
+    if (lcdc == presented_lcdc && sequence == presented_sequence) return;
+    presented_lcdc = lcdc;
+    presented_sequence = sequence;
     int page = (lcdc >> 6) & 1;
     if ((lcdc & 0x30) != lcd_mode) {
         lcd_mode = lcdc & 0x30;

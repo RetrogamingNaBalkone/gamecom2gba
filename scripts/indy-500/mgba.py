@@ -1,4 +1,4 @@
-"""Run a GBA image in the mGBA libretro core with a key tape and save PNG snapshots.
+"""Run a GBA image in a libretro core with a key tape and save PNG snapshots.
 
 Tape lines: DURATION LABEL [keys...] with GBA keys A B L R START SELECT UP DOWN LEFT RIGHT.
 A line labelled `input` advances without a snapshot.
@@ -35,11 +35,13 @@ def png(path, width, height, rgb):
                      + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
 
 
-def run(rom, tape, output=None, core_path=None, probe=None):
+def run(rom, tape, output=None, core_path=None, probe=None, video_probe=None, audio_probe=None):
     core_path = core_path or os.environ.get("MGBA_LIBRETRO") or next(
         (Path(os.environ["LOCALAPPDATA"]) / "Programs/mGBA").glob("libretro-*/mgba_libretro.dll"))
     core = c.CDLL(str(core_path))
     state = {"format": 0, "keys": set(), "frame": None, "memory": {}}
+    # The core can call this variadic C logger with extra arguments.
+    core_log = c.CFUNCTYPE(None, c.c_int, c.c_char_p)(lambda *_: None)
 
     def environment(command, data):
         if command == 0x10024:
@@ -52,6 +54,9 @@ def run(rom, tape, output=None, core_path=None, probe=None):
         if command == 3:
             c.cast(data, c.POINTER(c.c_bool))[0] = True
             return True
+        if command == 27:  # RETRO_ENVIRONMENT_GET_LOG_INTERFACE
+            c.cast(data, c.POINTER(c.c_void_p))[0] = c.cast(core_log, c.c_void_p)
+            return True
         return False
 
     def video(ptr, width, height, pitch):
@@ -59,12 +64,17 @@ def run(rom, tape, output=None, core_path=None, probe=None):
             step = 4 if state["format"] == 1 else 2
             state["frame"] = (width, height, b"".join(c.string_at(ptr + y * pitch, width * step) for y in range(height)))
 
+    def audio_batch(ptr, count):
+        if audio_probe:
+            audio_probe(c.string_at(ptr, count * 4))
+        return count
+
     callbacks = []
     for name, signature, function in [
         ("environment", (c.c_bool, c.c_uint, c.c_void_p), environment),
         ("video_refresh", (None, c.c_void_p, c.c_uint, c.c_uint, c.c_size_t), video),
         ("audio_sample", (None, c.c_int16, c.c_int16), lambda *_: None),
-        ("audio_sample_batch", (c.c_size_t, c.c_void_p, c.c_size_t), lambda p, n: n),
+        ("audio_sample_batch", (c.c_size_t, c.c_void_p, c.c_size_t), audio_batch),
         ("input_poll", (None,), lambda: None),
         ("input_state", (c.c_int16, c.c_uint, c.c_uint, c.c_uint, c.c_uint),
          lambda port, device, index, button: int(port == 0 and device == 1 and button in state["keys"])),
@@ -80,6 +90,7 @@ def run(rom, tape, output=None, core_path=None, probe=None):
     shots = []
     frame = 0
     try:
+        core.retro_set_controller_port_device(0, 1)  # RETRO_DEVICE_JOYPAD
         for line in tape:
             words = line.partition("#")[0].split()
             if not words:
@@ -91,14 +102,20 @@ def run(rom, tape, output=None, core_path=None, probe=None):
                 frame += 1
                 if probe:
                     probe(frame, state["memory"])
+                if video_probe and state["frame"]:
+                    video_probe(frame, state["frame"])
             if label != "input" and output:
                 width, height, raw = state["frame"]
                 if state["format"] == 1:
                     rgb = b"".join(bytes((px[2], px[1], px[0])) for px in struct.iter_unpack("4B", raw))
-                else:
+                elif state["format"] == 2:
                     rgb = bytearray()
                     for (v,) in struct.iter_unpack("<H", raw):
                         rgb += bytes(((v >> 11 & 31) << 3, (v >> 5 & 63) << 2, (v & 31) << 3))
+                else:
+                    rgb = bytearray()
+                    for (v,) in struct.iter_unpack("<H", raw):
+                        rgb += bytes(((v >> 10 & 31) << 3, (v >> 5 & 31) << 3, (v & 31) << 3))
                 path = output / f"{frame:06}-{label}.png"
                 png(path, width, height, bytes(rgb))
                 shots.append(path)

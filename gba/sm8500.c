@@ -2,6 +2,7 @@
  * Encodings follow the published SM8500 instruction set as modelled by MAME and
  * the Tigerbyte reference emulator used for this project's original captures. */
 #include "sm8500.h"
+#include "gamecom.h"
 
 #define IWRAM_CODE __attribute__((section(".iwram.code"), target("arm"), noinline))
 
@@ -9,7 +10,7 @@ __attribute__((section(".iwram.data"))) sm8500_t cpu;
 
 static const uint8_t pair_reg[8] = { 0, 8, 2, 10, 4, 12, 6, 14 };
 
-static int bus;   /* byte accesses of the current instruction after its opcode */
+__attribute__((section(".iwram.data"))) static int bus;   /* byte accesses after the opcode */
 
 static inline uint8_t rb(uint16_t a) {
     bus++;
@@ -23,7 +24,14 @@ static inline void wb(uint16_t a, uint8_t v) {
 }
 static inline uint16_t rw(uint16_t a) { return (uint16_t)(rb(a) << 8 | rb((uint16_t)(a + 1))); }
 static inline void ww(uint16_t a, uint16_t v) { wb(a, (uint8_t)(v >> 8)); wb((uint16_t)(a + 1), (uint8_t)v); }
-static inline uint8_t fetch(void) { return rb(cpu.pc++); }
+static __attribute__((noinline)) uint8_t fetch(void) {
+    uint16_t address = cpu.pc++;
+    if (address >= 0x2000 && address < 0xa000) {
+        bus++;
+        return gc_rom_windows[(address >> 13) - 1][address & 0x1fff];
+    }
+    return rb(address);
+}
 static inline uint16_t fetchw(void) { uint16_t h = fetch(); return (uint16_t)(h << 8 | fetch()); }
 
 static inline void push8(uint8_t v) { cpu.sp--; if (!(cpu.sys & 0x40)) cpu.sp &= 0xff; wb(cpu.sp, v); }
@@ -197,20 +205,14 @@ static uint8_t unary(int sub, uint8_t v) {   /* 0-15: clr neg com rr rl rrc rlc 
     default: return (uint8_t)(v >> 4 | v << 4);
     }
 }
-static int cond(int cc) {
-    uint8_t f = cpu.ps1;
-    int c = !!(f & SM_FC), z = !!(f & SM_FZ), s = !!(f & SM_FS), v = !!(f & SM_FV), r;
-    switch (cc & 7) {
-    case 0: r = 0; break;
-    case 1: r = s ^ v; break;
-    case 2: r = z | (s ^ v); break;
-    case 3: r = c | z; break;
-    case 4: r = v; break;
-    case 5: r = s; break;
-    case 6: r = z; break;
-    default: r = c; break;
-    }
-    return (cc & 8) ? !r : r;
+static inline int cond(unsigned cc) {
+    /* One row per CZSV combination. The low bits describe F, LT, LE, ULE,
+     * OV, MI, Z and C. The high bits describe their inverses. */
+    static const uint16_t predicates[16] __attribute__((section(".iwram.rodata"))) = {
+        0xff00, 0xe916, 0xd926, 0xcf30, 0xb34c, 0xa15e, 0x916e, 0x837c,
+        0x7788, 0x619e, 0x51ae, 0x47b8, 0x33cc, 0x21de, 0x11ee, 0x03fc
+    };
+    return (predicates[cpu.ps1 >> 4] >> cc) & 1;
 }
 
 /* Register-indirect operand through an 8-bit pointer register (opcodes 20-29). */
@@ -239,16 +241,13 @@ static uint16_t ea_word_pointer(uint8_t *dst, int step) {
 }
 
 static const uint8_t vector_of[SM_IRQ_LINES] = { 0x00, 0x02, 0x06, 0x08, 0x0e, 0x12, 0x16, 0x1a };
-static const uint8_t enable_of[SM_IRQ_LINES][2] = {
-    {0, 0x80}, {0, 0x40}, {0, 0x10}, {0, 0x08}, {0, 0x01}, {1, 0x40}, {1, 0x10}, {1, 0x04} };
 static const uint8_t level_of[SM_IRQ_LINES] = { 8, 8, 7, 6, 5, 4, 3, 2 };
-static const uint8_t request_of[SM_IRQ_LINES][2] = {
-    {0, 0x80}, {0, 0x40}, {0, 0x10}, {0, 0x08}, {0, 0x01}, {1, 0x40}, {1, 0x10}, {1, 0x04} };
+static const uint8_t irq_mask[SM_IRQ_LINES] = { 0x80, 0x40, 0x10, 0x08, 0x01, 0x40, 0x10, 0x04 };
 
 void sm8500_raise(int line) {
     cpu.pending |= (uint16_t)(1u << line);
-    uint16_t ir = (uint16_t)(0x12 + request_of[line][0]);
-    gc_write(ir, (uint8_t)(gc_read(ir) | request_of[line][1]));
+    uint16_t ir = (uint16_t)(0x12 + (line >= SM_IRQ_TIM1));
+    gc_write(ir, (uint8_t)(gc_ram[ir] | irq_mask[line]));
 }
 
 extern uint16_t gc_vector(uint8_t index);   /* internal ROM vector table */
@@ -263,29 +262,30 @@ void sm8500_push_interrupt(void) {
 }
 
 static void take_interrupts(void) {
-    uint8_t ir0 = gc_read(0x12), ir1 = gc_read(0x13);
-    for (int line = 0; line < SM_IRQ_LINES; ++line) {
+    static const uint8_t first_line[16] = { 0, 0, 1, 0, 2, 0, 1, 0, 3, 0, 1, 0, 2, 0, 1, 0 };
+    unsigned pending = cpu.pending & ((1u << SM_IRQ_LINES) - 1);
+    while (pending) {
+        int line = pending & 15 ? first_line[pending & 15] : 4 + first_line[pending >> 4];
         uint16_t bit = (uint16_t)(1u << line);
-        if (!(cpu.pending & bit)) continue;
-        if (!((request_of[line][0] ? ir1 : ir0) & request_of[line][1])) { cpu.pending &= ~bit; continue; }
+        uint16_t ir = (uint16_t)(0x12 + (line >= SM_IRQ_TIM1));
+        uint8_t mask = irq_mask[line], requests = gc_ram[ir];
+        pending &= pending - 1;
+        if (!(requests & mask)) { cpu.pending &= ~bit; continue; }
         cpu.halted = cpu.stopped = 0;
-        uint8_t ie = gc_read((uint16_t)(0x10 + enable_of[line][0]));
-        if (!(ie & enable_of[line][1]) || !(cpu.ps1 & SM_FI) || (cpu.ps0 & 7) >= level_of[line]) continue;
+        if (!(gc_ram[ir - 2] & mask) || !(cpu.ps1 & SM_FI) || (cpu.ps0 & 7) >= level_of[line]) continue;
         cpu.pending &= ~bit;
         if (line == SM_IRQ_TIM1 && gc_pcm_interrupt()) {
-            uint16_t ir = (uint16_t)(0x12 + request_of[line][0]);
-            gc_write(ir, (uint8_t)(gc_read(ir) & ~request_of[line][1]));
+            gc_write(ir, (uint8_t)(gc_ram[ir] & ~mask));
             return;
         }
         sm8500_push_interrupt();
         cpu.pc = gc_vector(vector_of[line]);
-        uint16_t ir = (uint16_t)(0x12 + request_of[line][0]);
-        gc_write(ir, (uint8_t)(gc_read(ir) & ~request_of[line][1]));
+        gc_write(ir, (uint8_t)(gc_ram[ir] & ~mask));
         return;
     }
 }
 
-void sm8500_reset_state(void) {
+__attribute__((section(".romcode"))) void sm8500_reset_state(void) {
     for (unsigned i = 0; i < sizeof cpu; ++i) ((uint8_t *)&cpu)[i] = 0;
 }
 
@@ -293,16 +293,359 @@ void sm8500_reset_state(void) {
 void sm8500_profile(uint16_t pc);
 #endif
 
+#if !defined(SM8500_REFERENCE) && !defined(SM8500_PROFILE)
+/* A ROM delay of NOP; NOP; NOP; DBNZ rn,-5. DBNZ leaves PS1 intact.
+ * Stop at the ordinary instruction boundary whenever the slice is too short. */
+static int run_delay(uint16_t at) {
+    if (at < 0x2000 || at >= 0xa000 || (at & 0x1fff) > 0x1ffb || cpu.cycles < 12) return 0;
+    const uint8_t *code = gc_rom_windows[(at >> 13) - 1] + (at & 0x1fff);
+    if (code[1] != 0xff || code[2] != 0xff || (code[3] & 0xf8) != 0x70 || code[4] != 0xfb) return 0;
+    uint8_t *counter = &cpu.reg[(cpu.ps0 & 0xf8) + (code[3] & 7)];
+    unsigned remaining = *counter ? *counter : 256;
+    unsigned cost = remaining * 16 - 4;  /* 6 NOP cycles + 10 taken / 6 untaken DBNZ */
+    if ((unsigned)cpu.cycles >= cost) {
+        *counter = 0;
+        cpu.pc = (uint16_t)(at + 5);
+        cpu.last_cycles = 6;
+    } else {
+        unsigned iterations = (unsigned)cpu.cycles / 16;
+        if (!iterations) return 0;
+        cost = iterations * 16;
+        *counter = (uint8_t)(remaining - iterations);
+        cpu.pc = at;
+        cpu.last_cycles = 10;
+    }
+    cpu.cycles -= (int)cost;
+    return 1;
+}
+
+static inline uint16_t get_pair(const uint8_t *reg) {
+    return (uint16_t)(reg[0] << 8 | reg[1]);
+}
+
+static inline void set_pair(uint8_t *reg, uint16_t value) {
+    reg[0] = (uint8_t)(value >> 8);
+    reg[1] = (uint8_t)value;
+}
+
+static inline int ram_stack(unsigned count) {
+    return (cpu.sys & 0x40) && cpu.sp >= 0x80 && (unsigned)cpu.sp + count <= 0x1000;
+}
+
+/* BIOS service 2F when no keyboard scan or queued event is due. A whole
+ * polling pass can be charged at once, including the scratch return address
+ * left behind by CALL 441A. Key scans and non-empty queues use the interpreter. */
+static int run_bios_wait(void) {
+    enum { POLL_CYCLES = 62, EMPTY_RETURN_CYCLES = 86 };
+    uint8_t events = gc_ram[0xbd];
+    if ((events & 8) || cpu.sp < 0x82 || !ram_stack(4) ||
+        get_pair(gc_ram + 0xb8) != get_pair(gc_ram + 0xba)) return 0;
+    int returns = (events & 4) != 0;
+    int cycles = returns ? EMPTY_RETURN_CYCLES : POLL_CYCLES;
+    if (cpu.cycles < cycles || (!returns && (!(gc_ram[0xa8] & 1) || gc_idle_hints))) return 0;
+    set_pair(gc_ram + cpu.sp - 2, 0x43d1);
+    cpu.ps1 = (cpu.ps1 & (SM_FD | SM_FH | SM_FB | SM_FI)) | SM_FZ;
+    if (returns) {
+        uint8_t *reg = cpu.reg + (cpu.ps0 & 0xf8);
+        reg[0] = reg[1] = 0;
+        cpu.pc = get_pair(gc_ram + cpu.sp + 2);
+        cpu.sp += 4;
+    } else {
+        cycles *= cpu.cycles / POLL_CYCLES;
+    }
+    cpu.cycles -= cycles;
+    cpu.last_cycles = 10;
+    return 1;
+}
+
+/* The kernel ABI dispatcher is a native table lookup. Keep its scratch
+ * pointer and flags observable and stop at the same interrupt boundary. */
+static int run_bios_dispatch(void) {
+    enum { CLR_SHIFT = 12, LOOKUP_STORE = 28, POP_JUMP = 23 };
+    const int cycles = CLR_SHIFT + LOOKUP_STORE + POP_JUMP;
+    if (cpu.cycles < cycles || !ram_stack(2)) return 0;
+    uint8_t *reg = &cpu.reg[cpu.ps0 & 0xf8];
+    unsigned offset = 0x1da4 + 2 * reg[7];
+    if (offset >= 0x1fff) return 0;
+    const uint8_t *entry = gc_rom_windows[0] + offset;
+    shift8(6, reg[7]);
+    shift8(3, 0);
+    gc_ram[0x12a] = entry[0];
+    gc_ram[0x12b] = entry[1];
+    reg[6] = gc_ram[cpu.sp++];
+    reg[7] = gc_ram[cpu.sp++];
+    cpu.pc = get_pair(entry);
+    cpu.cycles -= cycles;
+    cpu.last_cycles = 15;
+    return 1;
+}
+
+/* Native entry and return for the external BIOS timer-1 callback. Its
+ * registers and stack remain visible to the original cartridge handlers. */
+static int run_bios_timer(uint16_t at) {
+    if (cpu.yield || gc_ram[0x25] != 2) return 0;
+    if (at == 0x2133) {
+        const int cycles = 35;
+        if (cpu.cycles < cycles) return 0;
+        gc_ram[0xa4] = cpu.ps0;
+        cpu.ps0 = 0x38;
+        cpu.reg[0x38 + 14] = gc_ram[0x26];
+        gc_write(0x26, gc_ram[0xa6]);
+        cpu.pc = get_pair(gc_ram + 0x102);
+        cpu.cycles -= cycles;
+        cpu.last_cycles = 15;
+        return 1;
+    }
+    const int cycles = 20;
+    if (cpu.cycles < cycles || !ram_stack(3)) return 0;
+    gc_write(0x26, cpu.reg[(cpu.ps0 & 0xf8) + 14]);
+    cpu.ps0 = gc_ram[0xa4];
+    cpu.ps1 = gc_ram[cpu.sp++];
+    cpu.pc = get_pair(gc_ram + cpu.sp);
+    cpu.sp += 2;
+    cpu.cycles -= cycles;
+    cpu.last_cycles = 8;
+    return 1;
+}
+
+/* Two SDK PCM decoders use the same operation: apply the signed
+ * differential nibble, refresh the codebook state, and saturate the DAC.
+ * The port clocks the actual DAC write in the preceding cartridge block. */
+static int run_pcm_delta(uint16_t join) {
+    if (cpu.yield || gc_ram[0x25] != 2 || cpu.cycles < 74) return 0;
+    uint8_t *reg = &cpu.reg[cpu.ps0 & 0xf8];
+    unsigned negative = reg[0] & 1;
+    uint8_t index = (uint8_t)((((reg[0] >> 1) & 7) | reg[1]) << 1);
+    const uint8_t *codebook = gc_rom_windows[0] + 0x16d4 + index;
+    reg[12] = 0;
+    reg[13] = index;
+    reg[0] = codebook[0];
+    reg[1] = codebook[1];
+    uint8_t old = gc_ram[0xb0];
+    uint8_t result = negative ? sub8(old, reg[0], 0, 1) : add8(old, reg[0], 0);
+    int clipped = (cpu.ps1 & SM_FC) != 0;
+    gc_ram[0xb0] = clipped ? (negative ? 0 : 255) : result;
+    /* SRL, MOVM, MOV, BR C, SLL, CLR, indexed MOVW, ADD/SUB, JMP NC. */
+    int cycles = negative ? 64 : 60;
+    if (clipped) cycles += negative ? 10 : 4;
+    cpu.pc = join;
+    cpu.cycles -= cycles;
+    cpu.last_cycles = !negative && clipped ? 4 : 6;
+    return 1;
+}
+
+static inline uint8_t *plain_byte(uint8_t *reg, uint8_t address) {
+    if (address < 0x10) return reg + address;
+    if (address >= 0x80) return gc_ram + address;
+    return 0;
+}
+
+/* Execute common ROM instructions without fetching operands through the
+ * memory bus. All memory operands in a block must be ordinary RAM.
+ * Returning at the first I/O or unsupported instruction retains the
+ * interpreter's exact instruction boundaries and timing side effects. */
+static void run_rom_block(uint16_t at) {
+    uint16_t pc = at;
+    unsigned window = (pc >> 13) - 1;
+    const uint8_t *code = gc_rom_windows[window];
+    uint8_t *reg = &cpu.reg[cpu.ps0 & 0xf8];
+    uint16_t sp = cpu.sp;
+    int left = cpu.cycles;
+    unsigned cost = cpu.last_cycles;
+    for (;;) {
+        unsigned offset = pc & 0x1fff;
+        if (left <= 0 || (unsigned)((pc >> 13) - 1) != window || offset > 0x1ffc) break;
+        const uint8_t *op = code + offset;
+        unsigned kind = op[0];
+        if (kind >= 0xd0 && kind <= 0xdf) {
+            int taken = cond(kind & 15);
+            pc = (uint16_t)(pc + 2 + (taken ? (int8_t)op[1] : 0));
+            cost = taken ? 8 : 4;
+        } else if (kind >= 0x90 && kind <= 0x9f) {
+            pc = cond(kind & 15) ? get_pair(op + 1) : (uint16_t)(pc + 3);
+            cost = 6;
+        } else if (kind >= 0x80 && kind <= 0xaf) {
+            uint8_t *byte = plain_byte(reg, op[1]);
+            if (!byte) break;
+            unsigned mask = 1u << (kind & 7);
+            if (kind >= 0xa0) {
+                *byte = (uint8_t)(kind & 8 ? *byte | mask : *byte & ~mask);
+                pc += 2;
+                cost = 4;
+            } else {
+                if (pc == 0x43f3 && gc_idle_hints) break;
+                int taken = !!(kind & 8) == !!(*byte & mask);
+                pc = (uint16_t)(pc + 3 + (taken ? (int8_t)op[2] : 0));
+                cost = taken ? 10 : 6;
+            }
+        } else if (kind >= 0xb0 && kind <= 0xbf) {
+            uint8_t *byte = plain_byte(reg, op[1]);
+            if (!byte) break;
+            if (kind & 8) *byte = reg[kind & 7];
+            else reg[kind & 7] = *byte;
+            pc += 2;
+            cost = 4;
+        } else if (kind >= 0xc0 && kind <= 0xc7) {
+            reg[kind & 7] = op[1];
+            pc += 2;
+            cost = 2;
+        } else if (kind >= 0x78 && kind <= 0x7f) {
+            set_pair(reg + pair_reg[kind & 7], get_pair(op + 1));
+            pc += 3;
+            cost = 6;
+        } else if (kind >= 0x70 && kind <= 0x77) {
+            int taken = --reg[kind & 7] != 0;
+            pc = (uint16_t)(pc + 2 + (taken ? (int8_t)op[1] : 0));
+            cost = taken ? 10 : 6;
+        } else if (kind == 0x49) {
+            if (!(cpu.sys & 0x40) || sp < 0x82 || sp > 0x1000) break;
+            uint16_t return_pc = (uint16_t)(pc + 3);
+            gc_ram[--sp] = (uint8_t)return_pc;
+            gc_ram[--sp] = (uint8_t)(return_pc >> 8);
+            pc = get_pair(op + 1);
+            cost = 12;
+        } else if (kind == 0xf8) {
+            if (!(cpu.sys & 0x40) || sp < 0x80 || sp > 0x0ffe) break;
+            pc = get_pair(gc_ram + sp);
+            sp += 2;
+            cost = 10;
+        } else if (kind < 0x0e) {
+            uint8_t *byte = plain_byte(reg, op[1]);
+            if (!byte) break;
+            *byte = unary(kind, *byte);
+            pc += 2;
+            cost = 4;
+        } else if (kind == 0x48 || kind == 0x58 || kind == 0x50) {
+            uint8_t *destination = plain_byte(reg, op[2]);
+            if (!destination) break;
+            if (kind == 0x48) {
+                const uint8_t *source = plain_byte(reg, op[1]);
+                if (!source) break;
+                *destination = *source;
+            } else if (kind == 0x58) {
+                *destination = op[1];
+            } else {
+                sub8(*destination, op[1], 0, 0);
+            }
+            pc += 3;
+            cost = kind == 0x48 ? 6 : 4;
+        } else if (kind >= 0xfa && kind <= 0xfe) {
+            if (kind == 0xfd && cpu.pending) break;
+            if (kind == 0xfa) cpu.ps1 &= (uint8_t)~SM_FC;
+            else if (kind == 0xfb) cpu.ps1 ^= SM_FC;
+            else if (kind == 0xfc) cpu.ps1 |= SM_FC;
+            else if (kind == 0xfd) cpu.ps1 |= SM_FI;
+            else cpu.ps1 &= (uint8_t)~SM_FI;
+            ++pc;
+            cost = 2;
+        } else {
+            break;
+        }
+        left -= (int)cost;
+    }
+    if (left == cpu.cycles) return;
+    cpu.pc = pc;
+    cpu.sp = sp;
+    cpu.cycles = left;
+    cpu.last_cycles = (uint8_t)cost;
+}
+
+static inline uint8_t read_rle_byte(uint8_t *reg) {
+    uint16_t source = get_pair(reg);
+    set_pair(reg, (uint16_t)(source + 1));
+    return rb(source);
+}
+
+/* External BIOS page 5, 5BEE–5C1A. Translate the inner RLE loop one
+ * output byte at a time. Each iteration charges the executed path's
+ * cycles, leaving interrupts and I/O to the scheduler. */
+static void run_bios_rle(void) {
+    uint8_t *reg = &cpu.reg[cpu.ps0 & 0xf8];
+    do {
+        uint16_t destination = get_pair(reg + 2);
+        if (destination < 0xfc00) return;
+        uint16_t run = get_pair(reg + 6);
+        int cycles = 8; /* CMPW RR06,#0 */
+        sub16(run, 0, 0, 0);
+        if (run) {
+            set_pair(reg + 6, sub16(run, 1, 0, 1));
+            cycles += 4 + 8 + 8; /* BR Z, DECW, BR T */
+        } else {
+            reg[4] = read_rle_byte(reg);
+            cycles += 8 + 12; /* BR Z, MOV R4,@RR0+ */
+            if (reg[10] & 8) {
+                cycles += 10; /* BBS taken, literal */
+            } else {
+                cycles += 6 + 4; /* BBS untaken, CMP R4,#C0 */
+                sub8(reg[4], 0xc0, 0, 0);
+                if (reg[4] == 0xc0) {
+                    reg[7] = read_rle_byte(reg);
+                    reg[6] = read_rle_byte(reg);
+                    reg[4] = read_rle_byte(reg);
+                    set_pair(reg + 6, sub16(get_pair(reg + 6), 1, 0, 1));
+                    cycles += 8 + 3 * 12 + 8; /* BR Z, long run, DECW */
+                } else if (reg[4] < 0xc0) {
+                    cycles += 4 + 8; /* BR Z untaken, BR C taken */
+                } else {
+                    reg[4] = logic8((uint8_t)(reg[4] & 0x3f));
+                    reg[7] = unary(9, reg[4]);
+                    reg[4] = read_rle_byte(reg);
+                    cycles += 4 + 4 + 6 + 4 + 4 + 12 + 8; /* short run */
+                }
+            }
+        }
+        gc_ext[destination - 0xe000] = reg[4];
+        set_pair(reg + 2, (uint16_t)(destination + 1));
+        --reg[5];
+        cpu.last_cycles = reg[5] ? 10 : 6;
+        cpu.cycles -= cycles + 12 + cpu.last_cycles; /* MOV @RR2+,R4, DBNZ */
+        if (!reg[5]) {
+            cpu.pc = 0x5c1b;
+            return;
+        }
+    } while (cpu.cycles >= 112);
+}
+#endif
+
 IWRAM_CODE void sm8500_run(void) {
     cpu.yield = 0;
+    unsigned interrupt_state = 16;
     while (cpu.cycles > 0 && !cpu.trapped && !cpu.yield) {
-        if (cpu.pending) take_interrupts();
+        if (cpu.pending) {
+            /* Request/enable writes end the slice. Within it only the
+             * interrupt mask and priority can make a pending line eligible. */
+            unsigned state = (cpu.ps0 & 7) | ((cpu.ps1 & SM_FI) << 3);
+            if (state != interrupt_state) {
+                interrupt_state = state;
+                take_interrupts();
+            }
+        }
         if (cpu.halted || cpu.stopped) return;
         uint16_t at = cpu.pc;
+#if !defined(SM8500_REFERENCE) && !defined(SM8500_PROFILE)
+        if (at == 0x3d90 && gc_ram[0x25] == 2 && !cpu.yield && run_bios_dispatch()) continue;
+        if ((at == 0x2133 || at == 0x2142) && run_bios_timer(at)) continue;
+        if (at == 0x35a8 && run_pcm_delta(0x35c3)) continue;
+        if (at == 0x5ca9 && gc_ram[0x26] == 0x80 && run_pcm_delta(0x5cc4)) continue;
+        if (at == 0x43ce && gc_ram[0x26] == 5 && !cpu.yield && run_bios_wait()) continue;
+        if (at == 0x5bee && gc_ram[0x26] == 5 && !cpu.yield && cpu.cycles >= 112) {
+            run_bios_rle();
+            if (cpu.pc != at || cpu.cycles < 112) continue;
+        }
+#endif
 #ifdef SM8500_PROFILE
         sm8500_profile(at);
 #endif
         uint8_t op = fetch(), m, d, a1, a2;
+#if !defined(SM8500_REFERENCE) && !defined(SM8500_PROFILE)
+        /* The pending lines were serviced above. Plain RAM operations
+         * leave their eligibility unchanged until the next instruction slice. */
+        if ((op < 0x0e || op >= 0x48) && op != 0xff && !cpu.yield && at >= 0x2000 && at < 0xa000) {
+            int before = cpu.cycles;
+            run_rom_block(at);
+            if (cpu.cycles != before) continue;
+        }
+#endif
         uint16_t p, t;
         int cyc = -1;   /* fixed timing; otherwise two cycles per operand or data access */
         bus = 0;
@@ -487,7 +830,11 @@ IWRAM_CODE void sm8500_run(void) {
                 case 0xfc: cpu.ps1 |= SM_FC; break;
                 case 0xfd: cpu.ps1 |= SM_FI; break;
                 case 0xfe: cpu.ps1 &= (uint8_t)~SM_FI; break;
-                case 0xff: break;
+                case 0xff:
+#if !defined(SM8500_REFERENCE) && !defined(SM8500_PROFILE)
+                    if (!cpu.yield && run_delay(at)) continue;
+#endif
+                    break;
                 default: cpu.trapped = 1; cpu.trap_pc = at; return;
             }
         }

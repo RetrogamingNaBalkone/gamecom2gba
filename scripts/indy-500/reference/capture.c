@@ -15,6 +15,104 @@
 
 static gcsystem_t machine;
 static int current_frame;
+#ifdef INDY_TRAFFIC
+static FILE *traffic;
+static int traffic_start;
+static FILE *contacts;
+static int contact_start;
+
+static void trace_contacts(uint16_t pc) {
+    static int scan_open;
+    if (!contacts || current_frame < contact_start) return;
+    const uint8_t *r = machine.bus.ram;
+    if (pc < 0x4000 || pc >= 0x8000) return;
+    unsigned bank = r[pc < 0x6000 ? 0x26 : 0x27];
+    switch (pc) {
+    case 0x42de:
+        if (bank != 0x80) return;
+        scan_open = 1;
+        break;
+    case 0x42e3: case 0x42e9: case 0x42fe:
+    case 0x40db: case 0x43e1: case 0x43fc: case 0x4418:
+        if (bank != 0x80 || !scan_open) return;
+        break;
+    case 0x5183: case 0x51d3:
+    case 0x584b: case 0x5853: case 0x58a6:
+    case 0x58d1: case 0x58d9: case 0x592c: case 0x596f:
+        if (bank != 0x80) return;
+        break;
+    case 0x6079: case 0x60af: case 0x60c0: case 0x60f8: case 0x6128:
+    case 0x6144: case 0x6147: case 0x6181: case 0x6184: case 0x61be: case 0x61c1:
+    case 0x6314: case 0x632a: case 0x6390: case 0x645d: case 0x655d: case 0x65b7:
+    case 0x6689: case 0x66d3: case 0x6836: case 0x6846: case 0x6927: case 0x6ae7:
+    case 0x69ef: case 0x6a63:
+    case 0x751f: case 0x754c: case 0x78e2:
+        if (bank != 0x81) return;
+        break;
+    default:
+        return;
+    }
+    const uint8_t *registers = machine.cpu.reg + (machine.cpu.ps0 & 0xf8);
+    fprintf(contacts, "%d,%d,%04x,%u,%u,%u,%u,%u,%u,%u,", current_frame, machine.bus.cur_cycle,
+            pc, (r[0xc6] >> 6) & 1, r[0xca], (r[0xc8] << 8) | r[0xc9],
+            r[0xce], registers[0], r[0xcc], r[0xd0]);
+    for (unsigned address = 0x220; address < 0x230; ++address) fprintf(contacts, "%02x", r[address]);
+    fputc(',', contacts);
+    for (unsigned address = 0x25c; address < 0x26b; ++address) fprintf(contacts, "%02x", r[address]);
+    fprintf(contacts, ",%02x,%u,%u,%04x,%02x%02x%02x%02x,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u\n",
+            bank, r[0x278], r[0x276], (registers[2] << 8) | registers[3],
+            registers[8], registers[9], registers[12], registers[13], registers[1], r[0xcf],
+            r[0xc6], r[0xc7], r[0xe7], r[0x255], r[0x25b], r[0x28], r[0x25a], r[0xe6],
+            r[0xe8], r[0xe9], registers[7], registers[15], r[0xd9]);
+    if (pc == 0x40db) scan_open = 0;
+}
+
+static void trace_traffic(uint16_t pc) {
+    if (!traffic || current_frame < traffic_start || pc < 0x4000 || pc >= 0x8000) return;
+    const uint8_t *r = machine.bus.ram;
+    unsigned bank;
+    switch (pc) {
+    case 0x40fa: case 0x4188: case 0x41a0: case 0x41d2:
+    case 0x4221: case 0x4224: case 0x4227:
+    case 0x42c7: case 0x42ca: case 0x42cd: case 0x42d0: case 0x42ef:
+    case 0x4ad5: case 0x4e1c:
+    case 0x5098: case 0x50d7: case 0x50d9:
+    case 0x42fe: case 0x431e: case 0x4348: case 0x4369: case 0x4418:
+    case 0x488d: case 0x4892: case 0x48a4: case 0x55d0:
+    case 0x4a40: case 0x4f95: case 0x4fb2:
+        bank = r[0x26];
+        if (bank != 0x80) return;
+        break;
+    case 0x768e: case 0x7696: case 0x76aa: case 0x76b0: case 0x76c4:
+        bank = r[0x27];
+        if (bank != 0x83) return;
+        break;
+    case 0x6046: case 0x605b: case 0x60c9: case 0x6bbc: case 0x6bd8: case 0x6dcc: case 0x6e62:
+    case 0x6df1: case 0x6e45: case 0x6e50: case 0x6e54: case 0x6e5b: case 0x6e5f:
+    case 0x6e8d: case 0x6e9c: case 0x6e9e: case 0x6ea5: case 0x6eb1: case 0x6ebb:
+    case 0x6efa: case 0x6f24: case 0x6f26: case 0x6f38: case 0x6f80: case 0x6f95:
+    case 0x6f96: case 0x6fa1: case 0x6fab: case 0x6fbc:
+    case 0x6fc2: case 0x6fcc: case 0x6fd4: case 0x6fd6:
+    case 0x7006: case 0x701d: case 0x7023: case 0x7033: case 0x7039: case 0x703f: case 0x708d:
+    case 0x709e: case 0x70a3:
+    case 0x70b9: case 0x7161: case 0x717b:
+    case 0x73fe: case 0x745e: case 0x7460: case 0x7491: case 0x7497:
+    case 0x74e1: case 0x7505:
+        bank = r[0x27];
+        if (bank != 0x81) return;
+        break;
+    default:
+        return;
+    }
+    const uint8_t *registers = machine.cpu.reg + (machine.cpu.ps0 & 0xf8);
+    fprintf(traffic, "%d,%d,%02x,%04x,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u\n", current_frame,
+            machine.bus.cur_cycle, bank, pc, r[0xca], (r[0xc8] << 8) | r[0xc9],
+            r[0xce], r[0xf0], r[0xf1], r[0x128], r[0x129], machine.cpu.ps1 >> 7,
+            r[0xd1], r[0x279], r[0x156], (r[0x157] << 8) | r[0x158], registers[1], r[0xd0], r[0x272],
+            registers[2], r[0xea], registers[0], r[0xcf], r[0xe7], r[0xcc],
+            r[0xf6], r[0xf7], r[0xde], r[0xdf], r[0xc6], r[0xcd], machine.bus.timer[1].reload, r[0xd5], r[0x270]);
+}
+#endif
 #ifdef INDY_COVERAGE
 static uint8_t executed[0x100000];
 static int dumped;
@@ -52,7 +150,7 @@ static void dump_entry_state(uint16_t pc) {
 }
 static FILE *pclog;
 static long pclog_left;
-void capture_pc(uint16_t pc) {
+static void trace_coverage(uint16_t pc) {
     dump_entry_state(pc);
     if (dumped && !pclog && getenv("INDY_PCLOG")) {
         pclog = fopen(getenv("INDY_PCLOG"), "w");
@@ -66,6 +164,17 @@ void capture_pc(uint16_t pc) {
     uint8_t page = machine.bus.ram[0x25 + ((pc - 0x2000) >> 13)];
     if (page < 0x20) return;
     executed[(((uint32_t)page << 13) | (pc & 0x1fff)) & 0xfffff] = 1;
+}
+#endif
+#if defined(INDY_TRAFFIC) || defined(INDY_COVERAGE)
+void capture_pc(uint16_t pc) {
+#ifdef INDY_TRAFFIC
+    trace_traffic(pc);
+    trace_contacts(pc);
+#endif
+#ifdef INDY_COVERAGE
+    trace_coverage(pc);
+#endif
 }
 #endif
 static FILE *dma;
@@ -90,8 +199,8 @@ static void capture_write(void *ctx, uint16_t address, uint8_t value) {
     if (dma && (address == 0x30 || address == 0x31)) record_bus("lcd", address, value);
     if (watchlog && address >= watch0 && address <= watch1) {
         const uint8_t *r = machine.bus.ram;
-        fprintf(watchlog, "%d,%04x,%02x,%02x,%04x,%02x\n", current_frame, machine.cpu.pc,
-                r[0x26], r[0x27], address, value);
+        fprintf(watchlog, "%d,%04x,%02x,%02x,%04x,%02x,%d\n", current_frame, machine.cpu.pc,
+                r[0x26], r[0x27], address, value, machine.bus.cur_cycle);
     }
 }
 
@@ -104,13 +213,36 @@ int main(int argc, char **argv) {
     FILE *trace = argv[4][0] != '-' ? fopen(argv[4], "w") : NULL;
     FILE *audio = argv[6][0] != '-' ? fopen(argv[6], "wb") : NULL;
     gcsystem_reset(&machine);
+#ifdef INDY_TRAFFIC
+    const char *traffic_path = getenv("INDY_TRAFFIC");
+    const char *traffic_from = getenv("INDY_TRAFFIC_FROM");
+    if (traffic_path) {
+        if (!traffic_from || (traffic_start = atoi(traffic_from)) < 1) return 2;
+        traffic = fopen(traffic_path, "w");
+        if (!traffic) return 1;
+        fputs("frame,cycle,bank,pc,lap,distance,speed,f0,f1,clock1,clock2,carry,place,front_lap_attempts,"
+              "timer_state,timer_ticks,r1,damage,rear_checks,r2,ea,r0,lateral,curvature,impact_mode,"
+              "car,weather,steering_input,brake_input,race_flags,impact_count,timer1_reload,race_phase,rear_delay\n", traffic);
+    }
+    const char *contact_path = getenv("INDY_CONTACTS");
+    const char *contact_from = getenv("INDY_CONTACT_FROM");
+    if (contact_path) {
+        if (!contact_from || (contact_start = atoi(contact_from)) < 1) return 2;
+        contacts = fopen(contact_path, "w");
+        if (!contacts) return 1;
+        fputs("frame,cycle,pc,chase,lap,distance,speed,r0,impact_mode,damage,rectangles,records,"
+              "bank,draw_phase,draw_type,draw_slot,draw_candidate,r1,lateral_byte,race_flags,traffic_flags,"
+              "curvature,shape_lane,shape_y_bias,shape_page,shape_index_base,road_phase,road_e8,road_e9,r7,r15,player_pose\n",
+              contacts);
+    }
+#endif
     const char *wspec = getenv("INDY_WATCH");   /* start-end:path */
     if (wspec) {
         char path[1024];
         if (sscanf(wspec, "%x-%x:%1023s", &watch0, &watch1, path) != 3) return 2;
         watchlog = fopen(path, "w");
         if (!watchlog) return 1;
-        fprintf(watchlog, "frame,pc,mmu2,mmu3,address,value\n");
+        fprintf(watchlog, "frame,pc,mmu2,mmu3,address,value,cycle\n");
         machine.cpu.wr = capture_write;
     }
     if (argv[5][0] != '-') {
@@ -169,6 +301,10 @@ int main(int argc, char **argv) {
     if (audio) fclose(audio);
     if (dma) fclose(dma);
     if (watchlog) fclose(watchlog);
+#ifdef INDY_TRAFFIC
+    if (traffic) fclose(traffic);
+    if (contacts) fclose(contacts);
+#endif
     fflush(stdout);
     return 0;
 }
