@@ -1,0 +1,257 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+
+// Renders each level into three GBA background layers that share a tile
+// dictionary. The runtime streams the visible tiles into VRAM.
+// Far: 20:4D76 scenery. Back: 24:601E terrain, 24:61E4 extra terrain, 20:4E0D scenery.
+// Front, drawn after the player by 20:4CB9: 24:6216 terrain and 20:4FBD scenery.
+internal static class SonicLevels
+{
+    const int Levels = 12;
+    static int B(int bank, int pc) { return SonicConversion.B(bank, pc); }
+    static int W(int bank, int pc) { return SonicConversion.W(bank, pc); }
+
+    // 24:603A: header (width, height, section count), then six-byte section records.
+    static void Terrain(byte[,] canvas, int bank, int page, int header)
+    {
+        int sections = B(bank, header + 4);
+        for (int s = 0, p = header + 5; s < sections; s++, p += 6) {
+            int section = W(bank, p), ox = W(bank, p + 2), oy = W(bank, p + 4);
+            int placements = B(bank, section + 4);
+            for (int k = 0, q = section + 5; k < placements; k++, q += 5) {
+                int metatile = W(bank, 0x8000 + 2 * B(bank, q));
+                int x = ox + W(bank, q + 1), y = oy + W(bank, q + 3);
+                int width = B(bank, metatile), height = B(bank, metatile + 1);
+                for (int c = 0; c < width * height; c++) {
+                    int cell = B(bank, metatile + 2 + c);
+                    SonicConversion.Blit(canvas, page, (cell & 15) * 16, cell & 0xf0, 16, 16,
+                                         x + c % width * 16, y + c / width * 16, true);
+                }
+            }
+        }
+    }
+
+    // 20:4533 draws one scenery record from bank 21.
+    static void Record(byte[,] canvas, int pointer, int x, int y, List<string> notes)
+    {
+        bool flipX = (pointer & 0x4000) != 0, flipY = (pointer & 0x8000) != 0;
+        int record = 0x8000 | (pointer & 0x1fff);
+        int word = W(0x21, record);
+        if ((word & 0x8000) != 0) {
+            int desc = 0x8000 | (word & 0x1fff);
+            if ((word & 0x2000) != 0) notes.Add(String.Format("palette override at 21:{0:x4}", record));
+            SonicConversion.Descriptor(canvas, desc, x, y, (word & 0x4000) != 0, flipX, flipY);
+        } else if ((word & 0x4000) != 0) {
+            // 20:45BB: solid rectangle of width r9 and height from the next byte.
+            int w = word & 0xff, h = B(0x21, record + 2);
+            int ch = canvas.GetLength(0), cw = canvas.GetLength(1);
+            for (int ty = Math.Max(0, y); ty < Math.Min(ch, y + h); ty++)
+                for (int tx = Math.Max(0, x); tx < Math.Min(cw, x + w); tx++)
+                    canvas[ty, tx] = (byte)(1 + (word >> 8 & 3));
+        } else {
+            // 20:45C4: a descriptor source clipped to the record's width and height.
+            int desc = 0x8000 | (word & 0x1fff), w = B(0x21, record + 2), h = B(0x21, record + 3);
+            SonicConversion.Blit(canvas, B(0x22, desc + 4), B(0x22, desc + 2), B(0x22, desc + 3),
+                                 Math.Min(w, B(0x22, desc)), Math.Min(h, B(0x22, desc + 1)), x, y,
+                                 (word & 0x2000) != 0, flipX, flipY);
+        }
+    }
+
+    // 20:4466 walks groups in bank 24. Groups gated by a RAM flag (bit 15 of
+    // the group word) are excluded and listed in the conversion notes.
+    static void Scenery(byte[,] canvas, int list, List<string> notes)
+    {
+        if (list == 0) return;
+        int groups = B(0x24, list + 4);
+        for (int g = 0, p = list + 5; g < groups; g++) {
+            int pointer = W(0x24, p), gx = W(0x24, p + 2), gy = W(0x24, p + 4);
+            p += 6;
+            if ((pointer & 0x8000) != 0) {
+                notes.Add(String.Format("gated group 24:{0:x4} flag 0227+{1:x2}&{2:x2}", p - 6, B(0x24, p + 1), B(0x24, p)));
+                p += 2;
+                continue;
+            }
+            int group = 0x6000 | (pointer & 0x1fff);
+            int head = B(0x24, group);
+            bool words = (head & 0x80) != 0;
+            int q = group + (words ? 5 : 3);
+            for (int e = 0; e < (head & 0x3f); e++) {
+                int x, y;
+                if (words) { x = (short)W(0x24, q); y = (short)W(0x24, q + 2); q += 4; }
+                else { x = B(0x24, q); y = B(0x24, q + 1); q += 2; }
+                Record(canvas, W(0x24, q), gx + x, gy + y, notes);
+                q += 2;
+            }
+        }
+    }
+
+    sealed class Dictionary
+    {
+        readonly Dictionary<string, int> tiles = new Dictionary<string, int>();
+        internal readonly List<byte[]> Tiles = new List<byte[]>();
+        readonly Dictionary<ulong, int> blocks = new Dictionary<ulong, int>();
+        internal readonly List<ulong> Blocks = new List<ulong>();
+
+        internal Dictionary()
+        {
+            Tiles.Add(new byte[32]);
+            tiles.Add(Convert.ToBase64String(new byte[32]), 0);
+            Blocks.Add(0);
+            blocks.Add(0, 0);
+        }
+
+        static byte[] Orient(byte[] tile, bool h, bool v)
+        {
+            var result = new byte[32];
+            for (int y = 0; y < 8; y++)
+                for (int x = 0; x < 8; x++) {
+                    int sx = h ? 7 - x : x, sy = v ? 7 - y : y;
+                    int p = tile[sy * 4 + sx / 2] >> (sx % 2 * 4) & 15;
+                    result[y * 4 + x / 2] |= (byte)(p << (x % 2 * 4));
+                }
+            return result;
+        }
+
+        // Tile ID in bits 0-13 and horizontal/vertical flip in bits 14/15.
+        // Flipped copies share a tile.
+        internal int Tile(byte[] tile)
+        {
+            for (int o = 0; o < 4; o++) {
+                int id;
+                if (tiles.TryGetValue(Convert.ToBase64String(Orient(tile, (o & 1) != 0, (o & 2) != 0)), out id))
+                    return id | o << 14;
+            }
+            if (Tiles.Count == 16384) throw new InvalidDataException("Too many terrain tiles.");
+            tiles.Add(Convert.ToBase64String(tile), Tiles.Count);
+            Tiles.Add(tile);
+            return Tiles.Count - 1;
+        }
+
+        internal int Block(ulong entries)
+        {
+            int id;
+            if (!blocks.TryGetValue(entries, out id)) {
+                id = Blocks.Count;
+                blocks.Add(entries, id);
+                Blocks.Add(entries);
+            }
+            return id;
+        }
+    }
+
+    static ushort[] Blocks(byte[,] canvas, Dictionary dictionary, int columns, int rows)
+    {
+        var map = new ushort[columns * rows];
+        int height = canvas.GetLength(0), width = canvas.GetLength(1);
+        var tile = new byte[32];
+        for (int by = 0; by < rows; by++)
+            for (int bx = 0; bx < columns; bx++) {
+                ulong entries = 0;
+                for (int t = 0; t < 4; t++) {
+                    Array.Clear(tile, 0, 32);
+                    bool empty = true;
+                    int left = bx * 16 + t % 2 * 8, top = by * 16 + t / 2 * 8;
+                    for (int y = 0; y < 8; y++)
+                        for (int x = 0; x < 8; x++) {
+                            int px = left + x, py = top + y;
+                            int p = px < width && py < height ? canvas[py, px] : 0;
+                            if (p != 0) empty = false;
+                            tile[y * 4 + x / 2] |= (byte)(p << (x % 2 * 4));
+                        }
+                    ulong entry = empty ? 0u : (ulong)dictionary.Tile((byte[])tile.Clone());
+                    entries |= entry << (16 * t);
+                }
+                int id = dictionary.Block(entries);
+                if (id > 65535) throw new InvalidDataException("Too many terrain blocks.");
+                map[by * columns + bx] = (ushort)id;
+            }
+        return map;
+    }
+
+    static void Dump(string path, byte[,] canvas)
+    {
+        int h = canvas.GetLength(0), w = canvas.GetLength(1);
+        using (var file = new BinaryWriter(File.Create(path))) {
+            file.Write(System.Text.Encoding.ASCII.GetBytes(String.Format("P5 {0} {1} 255\n", w, h)));
+            var shade = new byte[] { 128, 255, 170, 85, 0 };
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) file.Write(shade[canvas[y, x]]);
+        }
+    }
+
+    internal static void Write(BinaryWriter output)
+    {
+        var file = output.BaseStream;
+        long start = file.Position;
+        output.Write(Levels);
+        for (int i = 0; i < Levels; i++) output.Write(0);
+        for (int level = 0; level < Levels; level++) {
+            SonicConversion.Align(output);
+            long here = file.Position;
+            file.Position = start + 4 + 4 * level;
+            output.Write((uint)(here - start));
+            file.Position = here;
+
+            int pair = (level >> 1) & ~1;
+            int bank = B(0x24, 0x6018 + pair), page = B(0x24, 0x6019 + pair);
+            int main = W(0x24, 0x6000 + 2 * level), front = W(0x24, 0x61fe + 2 * level);
+            int width = Math.Max(W(bank, main), W(bank, front)), height = Math.Max(W(bank, main + 2), W(bank, front + 2));
+            int extra = level >= 8 ? W(0x24, 0x61dc + 2 * (level - 8)) : 0;
+            if (extra != 0) { width = Math.Max(width, W(0x2a, extra)); height = Math.Max(height, W(0x2a, extra + 2)); }
+            var notes = new List<string>();
+            var far = new byte[height, width];
+            if ((level & 0xc) == 0) {
+                // 20:4D76: level 00 uses 24:7512; 01 has none; 02 and 03 use 20:4DD5.
+                // 02 and 03 scroll this list by 0258, which advances 4 per update.
+                if (level == 0) Scenery(far, 0x7512, notes);
+                else if (level != 1) Scenery(far, W(0x20, 0x4dd5 + 2 * level), notes);
+            }
+            var back = new byte[height, width];
+            Terrain(back, bank, page, main);
+            if (extra != 0) Terrain(back, 0x2a, 0x4e, extra);
+            Scenery(back, W(0x20, 0x4ddd + 2 * level), notes);
+            // 20:4E35 offsets this list by 02B2/30, which advances every update. Drawn at rest.
+            Scenery(back, W(0x20, 0x4df5 + 2 * level), notes);
+            var fore = new byte[height, width];
+            Terrain(fore, bank, page, front);
+            Scenery(fore, W(0x20, 0x4fa5 + 2 * level), notes);
+
+            int columns = (width + 15) / 16, rows = (height + 15) / 16;
+            var dictionary = new Dictionary();
+            ushort[] backMap = Blocks(back, dictionary, columns, rows);
+            ushort[] foreMap = Blocks(fore, dictionary, columns, rows);
+            ushort[] farMap = Blocks(far, dictionary, columns, rows);
+            if (dictionary.Tiles.Count > 16384)
+                throw new InvalidDataException(String.Format("Level {0:x2} needs {1} tiles.", level, dictionary.Tiles.Count));
+            string dump = Environment.GetEnvironmentVariable("GAMECOM2GBA_DUMP");
+            if (dump != null) {
+                Dump(Path.Combine(dump, String.Format("level{0:x2}-far.pgm", level)), far);
+                Dump(Path.Combine(dump, String.Format("level{0:x2}-back.pgm", level)), back);
+                Dump(Path.Combine(dump, String.Format("level{0:x2}-front.pgm", level)), fore);
+            }
+            if (Environment.GetEnvironmentVariable("GAMECOM2GBA_NOTES") != null)
+                Console.Error.WriteLine("level {0:x2}: {1}x{2}, {3} blocks, {4} tiles{5}", level, width, height,
+                    dictionary.Blocks.Count, dictionary.Tiles.Count, notes.Count == 0 ? "" : "; " + String.Join("; ", notes));
+
+            // Header: pixel size, block columns/rows, then offsets from the level start.
+            output.Write((ushort)width); output.Write((ushort)height);
+            output.Write((ushort)columns); output.Write((ushort)rows);
+            output.Write((ushort)dictionary.Blocks.Count); output.Write((ushort)dictionary.Tiles.Count);
+            long table = file.Position;
+            var parts = new long[5];
+            foreach (var part in parts) output.Write(0);
+            var maps = new[] { backMap, foreMap, farMap };
+            for (int m = 0; m < 3; m++) {
+                parts[m] = file.Position;
+                foreach (var b in maps[m]) output.Write(b);
+                SonicConversion.Align(output);
+            }
+            parts[3] = file.Position; foreach (var b in dictionary.Blocks) output.Write(b);
+            parts[4] = file.Position; foreach (var t in dictionary.Tiles) output.Write(t);
+            long end = file.Position;
+            file.Position = table;
+            foreach (var part in parts) output.Write((uint)(part - here));
+            file.Position = end;
+        }
+    }
+}

@@ -10,6 +10,8 @@ internal static class Program
         "80d449b89d02ba07ec386c54724e02033eb5373cb6621d5762f7184029ff2cac");
     static readonly Cartridge Indy500 = new Cartridge("Indy 500 (USA)", 1048576,
         "58cc3a3a4c33fec49bb9260ae83650a6d22b1004b4767a61307d197f6e423d5a");
+    static readonly Cartridge SonicJam = new Cartridge("Sonic Jam (USA)", 2097152,
+        "72ec035f7225ad962639dbc07a9ad712d1e94a07c30ea7714fc5d772b3f06abe");
     static readonly Cartridge SystemFontBios = new Cartridge("game.com US external BIOS",262144,
         "4cade226b44f09ebf5897b137d5564e5579b4d11b23dcabacd308fb0d18e7077");
 
@@ -46,13 +48,20 @@ internal static class Program
             string input = Path.GetFullPath(args[0]);
             string directory = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
             Cartridge identified;
-            byte[] cart = Cartridge.Open(input, out identified, Duke, ResidentEvil, Indy500);
+            byte[] cart = Cartridge.Open(input, out identified, Duke, ResidentEvil, Indy500, SonicJam);
             if (identified == Indy500) {
                 if (args.Length != 2) throw new ArgumentException("Indy 500 needs the US external BIOS as the second input.");
                 string biosPath = Path.GetFullPath(args[1]);
                 Cartridge matched;
                 byte[] bios = Cartridge.Open(biosPath, out matched, SystemFontBios);
                 IndyConversion.Write(cart, bios, directory, input, biosPath);
+            } else if (identified == SonicJam) {
+#if SONIC_JAM
+                if (args.Length!=1) throw new ArgumentException("Sonic Jam takes only a cartridge dump.");
+                SonicConversion.Write(cart, directory, input);
+#else
+                throw new InvalidOperationException("This converter was built without Sonic Jam.");
+#endif
             } else if (identified == Duke) {
                 if (args.Length!=1) throw new ArgumentException("Duke Nukem 3D takes only a cartridge dump.");
                 DukeConversion.Write(cart, directory, input);

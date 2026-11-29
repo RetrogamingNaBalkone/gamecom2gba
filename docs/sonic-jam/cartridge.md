@@ -26,9 +26,14 @@ foreach ($route in $routes) {
 $captures = $routes | ForEach-Object { "build/sonic-jam/replay-$_" }
 py analysis/sonic-jam/import-cartridge.py @captures --project SonicJamReplay
 py analysis/sonic-jam/inspect-assets.py @captures
+# Same import, also following untraced branches and jump tables from the traced code:
+py analysis/sonic-jam/import-cartridge.py @captures --project SonicJamFlow --follow-flow
 ```
 
 `coverage.bin` records executed instruction starts in four planes, one per CPU window.
+`updates.csv` holds the internal RAM at each entry into the level update `23:6053`.
+With `CAPTURE_TRACE=path` and `CAPTURE_TRACE_UPDATE=n` the capture also lists
+the cartridge instruction addresses executed in level update `n`.
 `functions.csv` records the first observed call into each function entry.
 `reads.bin` covers CPU reads, including instruction fetches. `dma.csv` records
 blits at execution, with the ROM page, rectangle, palette and destination.
@@ -150,6 +155,35 @@ Knuckles respectively. `24:63CE` maps all 12 level IDs to music IDs
 `01–04`. The captures show wavetable and DAC writes. They do not yet
 identify every command in the channel sequences or every sound's trigger.
 
+## Engine data used by the port
+
+The [GBA port](sonic-jam.md) reads these structures. Addresses are relative to their bank.
+
+| Structure | Format |
+|---|---|
+| Action tables `27:8000` (Sonic), `27:8A0C` (Knuckles, `00E0` bit 0), `27:86F0` (Tails, bit 1) | Word per action ID. A record holds the last frame index, flags (`00ED`), then words for frames, velocities and transitions (`23:65AC`). |
+| Frames | Five bytes: bank 22 descriptor, hot-spot X/Y (bit 7 flips), duration in updates (`23:6028`, `25:6069`). |
+| Velocities | One X/Y byte pair per frame: sign-magnitude, bit 6 for "first tick only", bit 5 forces the value. `FE` takes the jump pair from `29:68B2` by the ground segment class, and `FF` keeps the current velocity (`29:676A`). |
+| Transitions | Count, then mask/action pairs. Bit 6 tests new presses, bit 5 inverts, mask `00` means no input, bit 4 of the pressed byte is the end of the animation (`23:60D7`). Input bits: 0 up, 1 down, 2 left, 3 right, 7 A (`23:6000`). |
+| Metatile collision | Descriptor `+0B` points to a bank 2E word per metatile. Each list has a count and seven-byte segments: class, X, Y, width and signed rise. Class bits 0–2 give the ground class (`00EE`), bit 3 marks a wall, bit 4 a ceiling (`23:6C38`, `23:71EE`, `23:7390`). |
+| Start positions | `29:6B0E` per level: count, then X/Y words. The camera starts 120/50 pixels before them (`29:6AC5`). |
+| Rings | `24:647C` per level, bank 2C: count, then X/Y words. Bits from `025E` mark collected rings. A hit lies within 16h pixels of one of three points on the last step (`24:6245`). |
+| HUD | Labels `22:9054`, `905E`, `9059` and the colon `8F7D`. Digits from `20:4982`, icons from `24:68AA`. The score is BCD in `020B–020D`, most significant byte at `020D` (`20:4941`). |
+| Scenery | `20:4466` lists in bank 24: groups with byte or word coordinates and bank 21 records. A record either points to a bank 22 descriptor or fills a rectangle. Bit 15 of a group word makes it depend on a RAM flag. |
+| Descriptors | `22:801E–9301`: 967 five-byte rectangles (width, height, source X/Y, page). Sprites and menus use the page pair, with the odd page as a white mask. |
+
+| Enemy lists | `2B:94AA` per level: count, then type, Y and X words. `2B:94C2` maps the type (00–0B) to a script. Bitmaps of one bit per entry: `00CC` pending in this pass, `02A5` gone, `02AD` alive (`26:69E6`). |
+| Enemy scripts | A word per script frame (`027C+channel`), each leading to nine-byte steps closed by `FF`: timer, `029C` flags, `00D2`, `00D3`, sprite index into `2B:8F4C`, hot-spot X/Y, X/Y speed (`26:6B03`). The channel is the entry number mod 3. Dead enemies take the second script of the pair list at `2B:9E0C`. |
+| Enemy parts | Attached sprites by `00D2`/`00D3` in `2E:861D` and `2E:8238`, further parts in `2E:84C3` and `2E:801D`. Second sprites (projectiles) start by sprite and distance from `2E:8000`, with programs at `2E:87DB` (`26:7774`, `26:7823`). |
+| Damage | `20:5055` marks enemy contact (`00DD` bit 1) unless `00ED` bit 5 (attack) is set. `20:4FE6` checks it with the level's hazard list (record +9, via `20:4E72`) or the fixed box of level 00. `20:506C` scatters up to 24 rings (`0277–0279`, paths at `24:63DA`). |
+| Objects | Record +5 groups: box pointer and origin, then type/X/Y per object. One state byte per object at `02C8`, initial values at `29:6BB6`. Contact sizes at `27:9538`, handlers at `29:71F5`, animation limits at `29:72EC`. Sprites: a word per type in the four tables `25:6F5B`, `25:6FBB`, `25:6FEB` and `25:6F8B`, each leading to a count and seven-byte records (flags, X, Y, descriptor); `25:6FEB` selects the frame by the state. |
+| Blocks | Record +9: count, then flags and X/Y words. `((flags - 1) × 8) & FF` selects an eight-byte shape at `27:9243` (`27:92BB` when bit 4 of flags−1 is set): descriptor, drawing offset, collision offset, width, height. Bit 7 of the width or height marks a breakable block, flag bit 7 a spike (`20:4FE6`), bit 5 a rock with debris (`24:6764`), bit 6 a monitor whose low bits choose the reward (`29:79AB`). `02B8–02BF` keep one bit per block present, counted from the end of the list. |
+| Checkpoints | `29:6B0E` after the start position: X/Y words. `02C4` keeps one bit per checkpoint passed (`29:6F94`). |
+
+`BTST r,#m` tests a mask: `23:7095` and `23:7327` test the ground class (`00EE & 7`), not bit 7.
+
+The level update is CPU and DMA bound. It takes five or six display periods on flat ground and up to 11 in some jumps. BIOS menu timers count ticks of three display periods. The level clock adds a second every 16 ticks (`20:4C4B`).
+
 ## Hidden content and reachability
 
 | Category | Search and result |
@@ -157,6 +191,7 @@ identify every command in the channel sequences or every sound's trigger.
 | Menus | The dispatcher at `20:402D` references seven scene entries. The pause handler at `20:5321` matches the table at `20:5471` and calls through the three pointers at `20:546B`. The literal `PASSWORD` at file offset `052576` was unread in the six replays. No call or menu path to it was established. Use unconfirmed. |
 | Levels | `27:8630` and `24:6000` provide matching sets of 12 indexed entries. IDs `00`, `04`, `08` ran through the normal menu. The other nine have code-backed references and distinct terrain pointers. Their normal progression and any additional level data remain to be checked by a full playthrough. |
 | Graphics | Compared the terrain table references, mask-page code and recorded ROM-to-VRAM source pages. The six replays used 56 pages after game launch. In particular, `4E/4F` at `138000/13C000` appeared later in Sonic & Knuckles after being absent from the short replay. Individual images on unobserved pages have unconfirmed use. The DMA inventory counts source pages and does not establish reachability of every tile on those pages. |
+| Enemies and objects | The enemy scripts `2B:94C2` cover types 00–0B; every type appears in a level list (00–04 in Sonic 3, 09–0B in Sonic 2, 05–08 in Sonic & Knuckles). Object handlers exist for types 00–17h. Types 0Dh, 0Eh and 10h–14h have no contact handler (`29:791A` returns) and act as scenery. Their reachability on the recorded routes was not checked. Use unconfirmed for types not met in a replay. |
 | Sounds | The sample and music tables provide addresses for unobserved entries. For example, effect `81` at `20:529D` points to `85:7364` and has unconfirmed use. Music `04` has a level-table reference despite being absent on the recorded routes. Music IDs `06` and `07` have pointer entries and unconfirmed use. |
 
 The [earlier pause-code audit](../gamecom-unlock-codes.md#other-cartridges)
