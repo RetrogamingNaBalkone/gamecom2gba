@@ -23,6 +23,17 @@ def lcd(pixels,x,y,w,h):
     return hashlib.sha256(shades).hexdigest()
 
 
+def patch_record(memory,signature,values):
+    base=memory[0x02000000]
+    image=ctypes.string_at(base,262144)
+    signature=struct.pack("<"+"I"*len(signature),*signature)
+    assert image.count(signature)==1
+    raw=struct.pack("<"+"I"*len(values),*(value&0xffffffff for value in values))
+    address=base+image.index(signature)
+    ctypes.memmove(address,raw,len(raw))
+    return address
+
+
 def depth_walk(core,rom):
     # SHA-256 prefixes of Tigerbyte LCD crops around Leon on the first street.
     # Each group follows the two intermediate poses and the landing pose.
@@ -58,7 +69,11 @@ def actor_poses(core,rom):
         ("hurt back",30,6,(DOWN,),[(0x16,1,100,155),(0x16,0,100,155),(0x67,1,108,155),(0x67,2,111,155)]),
         ("knife",100,2,(R,),[(0x3a,1,100,155),(0x3a,2,100,155),(0x22,0,100,155)]),
         ("zombie out",100,4,(),[(15,1,60,123),(15,2,60,123),(15,3,56,155),(9,0,56,155)]),
-        ("zombie in",100,4,(),[(14,1,60,155),(14,2,60,155),(14,3,64,123)])]
+        ("zombie in",100,4,(),[(14,1,60,155),(14,2,60,155),(14,3,64,123)]),
+        ("licker in",100,4,(),[(14,1,119,123),(14,2,119,123),
+            (19,0,119,123),(19,1,119,123),(19,2,119,123),(19,3,117,97)]),
+        ("licker out",100,4,(),[(16,1,100,97),(28,0,100,97),
+            (28,1,100,97),(28,2,100,97),(28,3,100,123)])]
     # LCD crop hashes from the same Tigerbyte states.
     crops={
         "back right":{(0x62,1):"72dbac0e4fd6c47a"},
@@ -70,6 +85,7 @@ def actor_poses(core,rom):
         "zombie in":{(14,1):"1f64040f5d305d86",(14,2):"dda672abfc3758f6",(14,3):"a2120552deeed6e6"}}
     for name,hp,facing,buttons,expected in cases:
         zombie=name.startswith("zombie")
+        licker=name.startswith("licker")
         progress=Progress(bytes.fromhex("01 03 07 00 00 00 01"))
         observed=[]
         remaining=dict(crops.get(name,{}))
@@ -85,23 +101,20 @@ def actor_poses(core,rom):
         def probe(frame,memory):
             if frame<2244:return
             if frame==2244:
-                base=memory[0x02000000]
-                image=ctypes.string_at(base,262144)
-                def patch_record(signature,values):
-                    signature=struct.pack("<"+"I"*len(signature),*signature)
-                    assert image.count(signature)==1
-                    raw=struct.pack("<"+"I"*len(values),*values)
-                    ctypes.memmove(base+image.index(signature),raw,len(raw))
-                patch_record((2,4,0,4,0,100,155,100),(2,facing,0,facing,0,100,155,hp))
+                plane=int(licker)+int(name=="licker in")
+                y=(155,123,97)
+                patch_record(memory,(2,4,0,4,0,100,155,100),(2,facing,plane,facing,0,117 if licker else 100,y[plane],hp))
                 enemy=(0,)
                 if zombie:
                     inward=name=="zombie in"
                     enemy=(1,0 if inward else 4,int(inward),14 if inward else 15,0,60,155 if inward else 123,25)
-                patch_record((1,0,0,16),enemy)
-                if name=="knife":patch_record((18,45,0),(0,63,1))
+                if licker:
+                    enemy=(10,2,3-plane,8,4,100,y[3-plane],110)
+                patch_record(memory,(1,0,0,16),enemy)
+                if name=="knife":patch_record(memory,(18,45,0),(0,63,1))
             ram=progress.read(memory)
             if ram is None or frame<2247:return
-            offset=0x219 if zombie else 0x234
+            offset=0x219 if zombie or licker else 0x234
             x,y,action,phase=ram[offset:offset+4]
             pose=(action,phase,x,y)
             if not observed or observed[-1]!=pose:observed.append(pose)
@@ -109,7 +122,7 @@ def actor_poses(core,rom):
         render(core,rom,walk=tape,final_frame=2360,video_probe=probe,pixel_probe=pixels)
         assert not remaining,(name,remaining)
         assert any(observed[i:i+len(expected)]==expected for i in range(len(observed))), (name,observed)
-    print("Matched cartridge poses and coordinates for backing up, injuries, the knife and zombie steps")
+    print("Checked backing up, injuries, knife stances, zombie steps and Licker jumps")
 
 
 def menus(core,rom,bios_font=False):
@@ -201,6 +214,100 @@ class Progress:
             if image.find(self.signature,pos+1)>=0:return None
             self.address=address+pos-0x262
         return ctypes.string_at(self.address,0x29c)
+
+
+def zombie_combat(core,rom):
+    start=[(2092,2100,A),(2197,2200,A)]
+    for case in ("rise","edge","offscreen","grab","shot"):
+        progress=Progress(bytes.fromhex("01 03 07 00 00 00 01"))
+        states=[]
+        right=set()
+        injected=False
+
+        def probe(frame,memory):
+            nonlocal injected
+            if frame<2244:return
+            ram=progress.read(memory)
+            assert ram is not None
+            if frame==2244:
+                enemy=(1,2,0,0x19,0,60,155,7,0,0)
+                if case=="edge":enemy=(1,2,0,0x26,0,5,155,7,0,8)
+                if case=="offscreen":enemy=(1,2,0,0x19,0,-4,155,0,0,0)
+                if case in ("grab","shot"):enemy=(0,)
+                patch_record(memory,(1,0,0,16),enemy)
+                if case in ("rise","offscreen"):
+                    ctypes.c_uint8.from_address(progress.address+0xc3).value=ram[0xc3]|0x20
+                if case in ("edge","grab","shot"):
+                    patch_record(memory,(2,4,0,4,0,100,155,100),(2,6,0,6,0,100,155,100))
+                return
+            if case in ("grab","shot") and not injected and ram[0x236:0x238]==bytes([0x4e,1]):
+                patch_record(memory,(0,0,0,16),
+                             (1,2,0,0x15,0,75 if case=="grab" else 45,155,25,0,0))
+                injected=True
+            state=tuple(ram[i] for i in (0x219,0x21b,0x21c,0x21d,0x236,0x237,0x295))
+            if not states or states[-1][1]!=state:states.append((frame,state))
+
+        def pixels(frame,ptr,pitch,step):
+            if (case in ("edge","offscreen") and 2260<=frame<=2520) or frame==2243:
+                right.add(b"".join(ctypes.string_at(ptr+row*pitch+190*step,30*step)
+                                   for row in range(70,156)))
+
+        tape=start+([(2250,2254,R),(2330,2338,A)] if case in ("edge","grab","shot") else [])
+        render(core,rom,walk=tape,final_frame=3700 if case=="rise" else 2520,
+               video_probe=probe,pixel_probe=pixels)
+        if case=="rise":
+            poses=[state[1:3] for _,state in states]
+            first=poses.index((0x3b,0))
+            rise=[]
+            for action,phase in poses[first:]:
+                if action!=0x3b:break
+                if not rise or rise[-1]!=phase:rise.append(phase)
+            assert rise==[0,1,2,3,4],rise
+        elif case in ("edge","offscreen"):
+            assert len(right)==1,(case,len(right))
+            if case=="edge":
+                pushed=list(dict.fromkeys(state[0] for _,state in states if state[1]==0x26))
+                assert pushed==[5,1,0],states
+                assert any(state[:4]==(0,0x46,0,0) for _,state in states),states
+        elif case=="grab":
+            attack=next(f for f,s in states if s[1]==0x24 and s[4:6]==(0x4e,1))
+            grabbed=next(f for f,s in states if s[4:6]==(0x6f,1))
+            assert attack<grabbed and not any(s[4:6]==(0x4e,2) for _,s in states),states
+            assert states[-1][1][-1]==18,states
+        else:
+            phases=list(dict.fromkeys(s[5] for _,s in states if s[4]==0x4e))
+            assert phases==[1,2,3],states
+            assert states[-1][1][-1]==17 and min(s[3] for _,s in states[1:])==19,states
+    print("Checked zombie recovery, push and death at the left edge, and handgun shots with and without a grab")
+
+
+def combine_navigation(core,rom):
+    tape=NEW_GAME+[(1000,1006,START)]
+    buttons=[DOWN,UP,DOWN,A,A,DOWN,A,UP,DOWN,RIGHT,UP,LEFT,A,START]
+    for index,key in enumerate(buttons):
+        frame=1040+20*index
+        tape.append((frame,frame+5,key))
+    expected={0:(158,79),1:(158,48),6:(158,79),7:(158,48),
+              8:(158,79),9:(188,79),10:(188,48),11:(158,48)}
+    checks={1047+20*index:position for index,position in expected.items()}
+    seen={}
+    ammunition=None
+    counts=None
+
+    def probe(frame,memory):
+        nonlocal ammunition,counts
+        if frame==980:
+            ammunition=patch_record(memory,(18,45,0),(12,45,0))
+        if frame in checks:
+            y,x,tile=struct.unpack("<3H",ctypes.string_at(memory[0x07000000],6))
+            seen[frame]=(x&511,y&255,tile&1023)
+        if frame==1340:
+            counts=struct.unpack("<2I",ctypes.string_at(ammunition,8))
+
+    render(core,rom,walk=tape,final_frame=1340,video_probe=probe)
+    assert seen=={frame:(*position,768) for frame,position in checks.items()},(seen,checks)
+    assert counts==(18,39),counts
+    print("Checked matching item grid navigation and handgun reload via Combine")
 
 
 def inventory_pause(core,rom):
@@ -416,7 +523,9 @@ def main():
     rom=args.rom.read_bytes()
     depth_walk(core,rom)
     actor_poses(core,rom)
+    zombie_combat(core,rom)
     menus(core,rom,args.bios_font)
+    combine_navigation(core,rom)
     inventory_pause(core,rom)
     save,state=first_checkpoint(core,rom)
     reload_checkpoint(core,rom,save,state)

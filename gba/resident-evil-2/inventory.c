@@ -434,6 +434,15 @@ static void equip(void)
     re2_inventory_store();
 }
 
+static unsigned navigate_bag(unsigned slot,unsigned dir)
+{
+    if(dir&UP && slot>=2) return slot-2;
+    if(dir&DOWN && slot<4) return slot+2;
+    if(dir&LEFT && (slot&1)) return slot-1;
+    if(dir&RIGHT && !(slot&1)) return slot+1;
+    return slot;
+}
+
 static void navigate_items(unsigned dir)
 {
     if(focus<4) {
@@ -444,10 +453,8 @@ static void navigate_items(unsigned dir)
         if(dir&UP) focus=3;
         else if(dir&LEFT) focus=2;
         else if(dir&DOWN) focus=5;
-    } else if(dir&UP) focus=focus>=6?focus-2:focus==5?10:2;
-    else if(dir&DOWN && focus<8) focus+=2;
-    else if(dir&LEFT && (focus&1)) --focus;
-    else if(dir&RIGHT && !(focus&1)) ++focus;
+    } else if((dir&UP) && focus<6) focus=focus==5?10:2;
+    else focus=4+navigate_bag(focus-4,dir);
 }
 
 static int storage_tick(unsigned pressed)
@@ -470,10 +477,7 @@ static int storage_tick(unsigned pressed)
         }
         if(pressed&(A|B)) selected_side=0;
     } else {
-        if(pressed&UP && bag_slot>=2) bag_slot-=2;
-        if(pressed&DOWN && bag_slot<4) bag_slot+=2;
-        if(pressed&LEFT && (bag_slot&1)) --bag_slot;
-        if(pressed&RIGHT && !(bag_slot&1)) ++bag_slot;
+        bag_slot=navigate_bag(bag_slot,pressed);
         if(pressed&A) selected_side=1;
     }
     if (box_slot!=old_box || bag_slot!=old_bag || selected_side!=old_side)
@@ -564,8 +568,7 @@ int re2_inventory_tick(unsigned held,unsigned pressed)
             screen=ITEMS; focus=4+item;
         }
     } else if(screen==COMBINE) {
-        if(pressed&(LEFT|UP) && focus) --focus;
-        if(pressed&(RIGHT|DOWN) && focus<5) ++focus;
+        focus=navigate_bag(focus,pressed);
         if(pressed&A) {
             unsigned a=slot_item(item),b=slot_item(focus);
             if((a==1&&b==7)||(a==7&&b==1)) { if(equipped()==1) re2_inventory_reload(1); }

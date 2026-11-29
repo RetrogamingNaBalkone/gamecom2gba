@@ -31,6 +31,8 @@ R works like C on the US cartridge. Press it once to raise the weapon, then pres
 
 The GBA inventory also serves as the pause screen. Opening it freezes the room and the game clock. Use the D-pad and A to select FILE, MAP, ITEM or QUIT. The Files list shows the titles of all twelve documents and highlights the selected row. Use Up and Down to select a document and A to read it. Use Left and Right or Up and Down to turn pages, and B or A to return to the list.
 
+The D-pad moves through the bag grid the same way in the inventory and in Combine. From the handgun ammunition, press Up to select the handgun.
+
 ### Unlimited ammunition
 
 Open the inventory with Start. On the main inventory screen, hold L and tap B five times, then Select, then B. A sound confirms the code. Release L and press Start to resume. The gun keeps one round loaded after each completed shot and stops consuming reserve ammunition. On the original game.com cartridge, enter B five times, then D and B in the separate Pause screen.
@@ -43,9 +45,11 @@ The port centers the original 200 × 160 picture between the shared game.com and
 
 Tigerbyte and mGBA both reached the first police-station typewriter from a new game. Leon picked up handgun ammunition on the street, collected four ink ribbons in the station and spent one to save. After a cold restart, Load Game restored the room, the remaining ribbons and the ammunition from each run. The two runs used different tactics. A separate matched street fight checked six shots and the magazine and reserve counts after switching to the knife and back.
 
-The mGBA campaign replay continues from that save, solves the police-station puzzles, uses the two stones, visits all seven areas and defeats both bosses. Leon lures the alligator to the gas cylinder, fires a single shot, then reaches the final arena and wins with the handgun. The ending displays 00:23:00 followed by THE END and returns to the title. The replay uses controller input and observes progress in memory. To reproduce it on the build with the BIOS font, run `python scripts/resident-evil-2/reference/test_gameplay.py --campaign --bios-font`.
+The mGBA campaign replay continues from that save, solves the police-station puzzles, uses the two stones, visits all seven areas and defeats both bosses. Leon lures the alligator to the gas cylinder, fires a single shot, then reaches the final arena and wins with the handgun. The ending displays 00:23:03 followed by THE END and restarts the opening. The replay uses controller input and observes progress in memory. To reproduce it on the build with the BIOS font, run `python scripts/resident-evil-2/reference/test_gameplay.py --campaign --bios-font`.
 
 The original cartridge replay starts at BIOS power-on and uses the game.com buttons and touchscreen. It also defeats both bosses, displays 00:51:00 and returns to the title after 236,588 display periods. Both endings have the same 32,000-pixel THE END picture. The routes use different inputs and spend different amounts of time in rooms. The matched camera traversals below compare gameplay pace.
+
+The campaign replay covers one route through the game. A separate graphics audit compared the backgrounds and foregrounds for all 415 camera records reachable through the transition tables. The camera directories contain 420 slots in total, including five records outside that graph. [Cartridge camera catalog](cartridge.md#campaign-and-saves)
 
 The scene tests replayed both complete opening sequences against the cartridge, compared every picture change and checked all 38 subsequent scene timelines. Four opening pictures and the first page of each of the twelve FILE documents matched across all 32,000 LCD pixels in mGBA. Separate comparisons checked the crane behind an actor, the death overlay above the street, the ending time and the final picture.
 

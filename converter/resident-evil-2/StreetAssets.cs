@@ -53,11 +53,22 @@ internal sealed class StreetAssets
                 case 3: palette=0x24; break;
                 default: palette=0xe4; break;
             }
-            for (int y=0; y<h && dy+y<160; ++y)
-                for (int x=0; x<w && dx+x<200; ++x) {
-                    int u=sx+((flags&64)!=0?w-1-x:x), v=sy+((flags&128)!=0?h-1-y:y);
-                    int raw=Tiles.Pixel(cart,cart[g+5],u&255,v&255)-1;
-                    if (raw!=0 || (flags&1)==0) pixels[dy+y,dx+x]=(byte)(1+((palette>>(2*raw))&3));
+            int mirrorX=(flags&64)!=0?w-1:0, mirrorY=(flags&128)!=0?h-1:0;
+            int stepX=(flags&64)!=0?-1:1, stepY=(flags&128)!=0?-1:1;
+            int source=256*((sx+mirrorX)&255)+((sy+mirrorY)&255);
+            // The DMA streams within each column. A placement that crosses
+            // the bottom of the LCD continues at the top of the next column.
+            // The BIOS writes each dimension minus one to an eight-bit register.
+            if (w==0) w=256;
+            if (h==0) h=256;
+            for (int x=0; x<w; ++x)
+                for (int y=0; y<h; ++y) {
+                    int destination=((dx+x)*160+dy+y)&32767;
+                    if (destination>=32000) continue;
+                    int sample=(source+256*x*stepX+y*stepY)&65535;
+                    int raw=Tiles.Pixel(cart,cart[g+5],sample>>8,sample&255)-1;
+                    if (raw!=0 || (flags&1)==0)
+                        pixels[destination%160,destination/160]=(byte)(1+((palette>>(2*raw))&3));
                 }
         }
         Align();

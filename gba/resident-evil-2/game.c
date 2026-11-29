@@ -201,9 +201,11 @@ void play(void)
                         mode=OPENING;
                         movie=1;
                         next=last_slot=0;
-                        time=301*ticks_per_frame;
+                        /* Scene 28 ends on black. On the cartridge the next
+                         * opening stays black through slots 2 and 3. */
+                        time=(active_scene==0x28 ? 302 : 301)*ticks_per_frame;
                         re2_cinema_start(movie);
-                        title(3);
+                        if (active_scene!=0x28) title(3);
                     } else {
                         mode=STREET;
                         re2_street_resume();

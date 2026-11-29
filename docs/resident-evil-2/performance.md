@@ -25,7 +25,11 @@ GBA Direct Sound reads the original decoded samples in order. At each VBlank Tim
 
 In the sound-placement audit, the BIOS-font image grew from 7,177,704 to 7,178,220 bytes. The same 0:01 movement probe took 119 display periods before and after the changes. Visible updates went from 94 to 97 (47.58 to 49.10 per second) with the corrected cue order.
 
+The room and enemy graphics audit grew the BIOS-font image from 7,164,720 to 7,173,804 bytes. With the same saved start and buttons in camera 0:07, both builds took 119 display periods and produced 94 visible changes (47.58 per second) while Leon ran past the two enemies in mGBA.
+
 ## Combat timing checks
+
+The zombie combat and item navigation changes grew the BIOS-font ROM from 7,173,804 to 7,173,884 bytes. In the matched mGBA traverse of camera 0:07 with two enemies, both builds took 119 display periods and showed 94 visible changes (47.58 per second).
 
 An original typewriter save provided diagnostic starting points in rooms adjacent to encounters. Holding Forward entered each target through an actual camera transition. Type 7 crossed the screen from the edge and dealt five damage. In the type 8 encounter, Leon reached pose 6F, then 73, and lost 15 HP per bite. Type 9 crossed Leon's lane, knocked him into pose 75 and dealt 15 damage. Type 10's tongue preceded its sustained grasp. These samples cover one entry to each encounter. Other starts, enemy combinations and random branches can produce different timings.
 

@@ -32,7 +32,9 @@ def check_scenes(mgba,core,rom):
         (25,2242,2343,"a911716f7c440020b86d0f1302916447b5d9a461f8023724d0640750d89375d2"),
         (26,2242,2250,"b14a1ff802ed66190c0373b5734da37aca8f0e9380917cec5a5decbe7c5e4acb"),
         (40,2250,2614,"ca7dfd426ef85fc777f50cf3a2e9d2131734a9897607accd514dd39d1d75b44a"),
-        (40,2250,3094,"84ac973156d3f3169e420eaae99511607d3a879292acecf68d8adda3600b1b3c")):
+        (40,2250,3094,"84ac973156d3f3169e420eaae99511607d3a879292acecf68d8adda3600b1b3c"),
+        (40,2250,3395,"0c92bddb4e96f3ea9ec9f0f64a668255a6c15527ac09f6f119cafde60c7c4a39"),
+        (40,2250,3451,"429f50e294e7f6893bf3e10933caa952375afcb72ef67d1faf17bfa17ea7438a")):
         def trigger_event(frame,memory):
             if frame!=trigger:
                 return
@@ -48,7 +50,7 @@ def check_scenes(mgba,core,rom):
         pixels=mgba.render(core,rom,walk=[(2092,2100,8),(2197,2202,8)],
                            final_frame=snapshot,video_probe=trigger_event)
         assert lcd_hash(pixels)==expected,(scene,snapshot,lcd_hash(pixels))
-    print("Death and crane overlays, ending time and final picture matched the original diagnostics")
+    print("Death and crane overlays, clear time, THE END and the opening restart matched Tigerbyte")
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
