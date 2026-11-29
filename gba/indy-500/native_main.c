@@ -150,13 +150,15 @@ static unsigned ranked_hud_seconds(uint32_t clock) {
 }
 
 static unsigned finish_duration(void) {
-    return INDY_FINISH_DELAY + (native_cockpit ? INDY_FINISH_COCKPIT_ENTRY : 0);
+    return INDY_FINISH_DELAY + (native_ranked_mode && native_cockpit ? INDY_FINISH_COCKPIT_ENTRY : 0);
 }
 
 static void finish_race(void) {
     native_finished = 1;
     native_finish_frames = native_timed_out ? INDY_TIMEOUT_BANNER : finish_duration();
 }
+
+enum { PAUSE_CONTINUE, PAUSE_RESTART, PAUSE_EXIT, PAUSE_ITEMS };
 
 static void trial_start(int retry) {
     roll_profile = retry ? &qualifying_retry : native_manual ? &manual_roll : &automatic_roll;
@@ -254,15 +256,17 @@ static void introduction_step(unsigned age) {
 }
 
 #ifdef INDY_ORDERED_MIXER
-enum { RAIL_RECOVERY_PERIODS = 1111, RAIL_RECOVERY_STOP = 386, RAIL_RECOVERY_RESTART = 678 };
+enum { RAIL_RECOVERY_STOP = 386, RAIL_RECOVERY_RESTART = 678 };
 
 static int ranked_rail_recovery(unsigned keys) {
     if (native_race.rail_recovery) {
         unsigned remaining = --native_race.rail_recovery;
-        if (remaining == RAIL_RECOVERY_PERIODS - RAIL_RECOVERY_STOP) native_race.speed_q8 = 0;
-        if (remaining == RAIL_RECOVERY_PERIODS - RAIL_RECOVERY_RESTART) {
+        if (remaining == INDY_PIT_PERIODS - RAIL_RECOVERY_STOP) native_race.speed_q8 = 0;
+        if (remaining == INDY_PIT_PERIODS - RAIL_RECOVERY_RESTART) {
             native_race.speed_q8 = 160 * 256;
             native_gear = 3;
+            native_race.steering_left = native_race.steering_right = 0;
+            native_race.steering_pose = 0;
             native_grid.traffic_ea = 2;
         }
         return remaining != 0;
@@ -277,7 +281,7 @@ static int ranked_rail_recovery(unsigned keys) {
         native_race.lateral_q4 < 0 ||
         (page - 5 > 0x1e && page - 0x80 > 0x1e)) return 0;
 
-    native_race.rail_recovery = RAIL_RECOVERY_PERIODS;
+    native_race.rail_recovery = INDY_PIT_PERIODS;
     native_race.brake_hold = 0;
     native_damage = 0;
     return 1;
@@ -499,7 +503,7 @@ static int options_step(unsigned pressed) {
         }
         moved |= row != INDY_OPTION_EXIT;
     }
-    if ((pressed & (INDY_BRAKE | INDY_SELECT)) ||
+    if ((pressed & INDY_BRAKE) ||
         (row == INDY_OPTION_EXIT && (pressed & INDY_ACCELERATE))) {
         indy_audio_event(INDY_SFX_CONFIRM);
         native_screen = INDY_TITLE;
@@ -533,6 +537,7 @@ void play(void) {
     unsigned startup_age = 0, startup_phase = 0;
     unsigned setup_age = 0;
     unsigned winner_age = 0;
+    unsigned pause_choice = PAUSE_CONTINUE;
     for (;;) {
 #ifdef INDY_ORDERED_MIXER
         uint32_t frame = wait_for_race_frame(previous_frame);
@@ -557,6 +562,8 @@ void play(void) {
         int moved_options = 0;
         int changed_startup = 0;
         int changed_winner = 0;
+        int moved_pause = 0;
+        int restarting = 0;
         unsigned old_setup_phase = screen == INDY_CARS ? (setup_age + 11) / 12 : setup_age / 12 % 21;
         switch (screen) {
         case INDY_STARTUP:
@@ -615,12 +622,13 @@ void play(void) {
             break;
         case INDY_INTRO:
             if (pressed & INDY_BRAKE) native_screen = INDY_TRANSMISSION;
-            else if (pressed & INDY_SELECT) native_screen = INDY_TITLE;
             else introduction_step(++introduction_age);
             break;
         case INDY_RACING:
-            if (pressed & INDY_SELECT) native_screen = INDY_TITLE;
-            else if (pressed & INDY_START) native_screen = INDY_PAUSED;
+            if (pressed & INDY_START) {
+                pause_choice = PAUSE_CONTINUE;
+                native_screen = INDY_PAUSED;
+            }
             else if (native_finished) {
                 if (!native_finish_frames) {
                     if (results_wait) {
@@ -653,7 +661,7 @@ void play(void) {
             break;
         }
         case INDY_RESULTS:
-            if (pressed & (INDY_BRAKE | INDY_SELECT)) {
+            if (pressed & INDY_BRAKE) {
                 results_wait = 0;
                 native_screen = INDY_TITLE;
             } else if (results_wait) {
@@ -691,7 +699,7 @@ void play(void) {
                 indy_audio_event(INDY_SFX_CONFIRM);
                 if (native_timed_out) standings_exit();
                 else results_wait = INDY_RESULTS_DELAY;
-            } else if (pressed & (INDY_BRAKE | INDY_SELECT)) {
+            } else if (pressed & INDY_BRAKE) {
                 indy_audio_event(INDY_SFX_CONFIRM);
                 standings_exit();
                 native_screen = INDY_TITLE;
@@ -706,7 +714,7 @@ void play(void) {
                         trial_start(1);
                     }
                 }
-            } else if (pressed & (INDY_BRAKE | INDY_SELECT)) {
+            } else if (pressed & INDY_BRAKE) {
                 indy_audio_event(INDY_SFX_CONFIRM);
                 native_screen = INDY_TITLE;
             } else {
@@ -719,11 +727,24 @@ void play(void) {
             }
             break;
         case INDY_PAUSED:
-            if (pressed & INDY_SELECT) native_screen = INDY_TITLE;
-            else if (pressed & INDY_START) native_screen = INDY_RACING;
+            if (pressed & INDY_START) native_screen = INDY_RACING;
+            else if (pressed & INDY_ACCELERATE) {
+                if (pause_choice == PAUSE_EXIT) native_screen = INDY_TITLE;
+                else if (pause_choice == PAUSE_CONTINUE) native_screen = INDY_RACING;
+                else {
+                    /* 80:46A0 returns to qualifying even from the ranked race. */
+                    trial_start(1);
+                    restarting = 1;
+                }
+            } else {
+                unsigned vertical = pressed & (INDY_VIEW | INDY_DOWN);
+                moved_pause = vertical == INDY_VIEW || vertical == INDY_DOWN;
+                if (moved_pause)
+                    pause_choice = (pause_choice + (vertical == INDY_VIEW ? PAUSE_ITEMS - 1 : 1)) % PAUSE_ITEMS;
+            }
             break;
         }
-        if (native_screen == INDY_RACING && (screen == INDY_INTRO || screen == INDY_RETRY)) {
+        if (native_screen == INDY_RACING && (screen == INDY_INTRO || screen == INDY_RETRY || restarting)) {
             results_wait = 0;
             driving = 0;
         }
@@ -744,7 +765,7 @@ void play(void) {
             indy_audio_event(INDY_SFX_MOVE);
         else if (screen <= INDY_TRANSMISSION && screen != native_screen)
             indy_audio_event(INDY_SFX_CONFIRM);
-        else if (changed_car || (changed_choice && !(pressed & INDY_ACCELERATE)))
+        else if (changed_car || moved_pause || (changed_choice && !(pressed & INDY_ACCELERATE)))
             indy_audio_event(INDY_SFX_MOVE);
         if (native_screen != INDY_RACING) {
             indy_engine_speed(0, 0, 0);
@@ -752,7 +773,9 @@ void play(void) {
             if (screen != native_screen && (screen == INDY_PAUSED || native_screen == INDY_PAUSED)) {
                 int paused = native_screen == INDY_PAUSED;
                 indy_race_pause_overlay(paused);
-                indy_pause_hud(paused);
+                indy_pause_hud(paused, pause_choice);
+            } else if (moved_pause) {
+                indy_pause_hud(1, pause_choice);
             }
             if (native_screen != INDY_PAUSED) indy_menu_publish();
             if (screen == INDY_RACING || screen == INDY_PAUSED) indy_race_pause();
@@ -798,7 +821,7 @@ void play(void) {
         }
         /* The resume frame shows the frozen race. A new race starts with
          * one entry step. Otherwise retain one older sample for input edges. */
-        unsigned steps = screen == INDY_RACING ? elapsed_frames : screen != INDY_PAUSED;
+        unsigned steps = screen == INDY_RACING ? elapsed_frames : screen != INDY_PAUSED || restarting;
         if (steps >= INDY_FRAME_HISTORY) steps = INDY_FRAME_HISTORY - 1;
 #ifdef INDY_ORDERED_MIXER
         indy_trial_clock_step_t trial_clock_steps[INDY_FRAME_HISTORY - 1];
@@ -817,6 +840,9 @@ void play(void) {
                         native_cockpit ^= 1;
                 }
                 unsigned shift = manual && !native_roll ? edges & (INDY_SHIFT_UP | INDY_SHIFT_DOWN) : 0;
+#ifdef INDY_ORDERED_MIXER
+                if (native_race.rail_recovery) shift = 0;
+#endif
                 if (shift == INDY_SHIFT_UP && native_gear < 6) ++native_gear;
                 if (shift == INDY_SHIFT_DOWN && native_gear > 1) --native_gear;
             }
@@ -899,6 +925,9 @@ void play(void) {
             if (native_race.camera_hold) --native_race.camera_hold;
             else
 #endif
+#ifdef INDY_ORDERED_MIXER
+                if (!native_race.rail_recovery)
+#endif
                 if (!native_roll && !native_finished) indy_steering_pose_step(&native_race, held);
             ++native_steps;
         }
@@ -917,9 +946,9 @@ void play(void) {
 
         if (screen == INDY_PAUSED) {
             indy_race_pause_overlay(0);
-            indy_pause_hud(0);
+            indy_pause_hud(0, pause_choice);
         }
-        if (screen != INDY_RACING && screen != INDY_PAUSED) {
+        if (screen != INDY_RACING && (screen != INDY_PAUSED || restarting)) {
             indy_race_show(native_race.rain);
             if (!native_ranked_mode) indy_grid_hud(0, 0);
         }
@@ -936,7 +965,8 @@ void play(void) {
             if (native_timed_out) finish_overlay = retirement_pose();
             else {
                 finish_age = finish_duration() - native_finish_frames;
-                if (native_cockpit && finish_age >= 5 && finish_age < INDY_FINISH_COCKPIT_ENTRY)
+                if (native_ranked_mode && native_cockpit &&
+                    finish_age >= 5 && finish_age < INDY_FINISH_COCKPIT_ENTRY)
                     finish_overlay = finish_age < 11 ? 12 : 13;
             }
         }
@@ -951,7 +981,7 @@ void play(void) {
         native_grid.impact_bounds = 0;
 #endif
         if (native_finished && !native_timed_out && !finish_overlay)
-            indy_finish_present(&native_race, native_cockpit, road_phase, finish_age);
+            indy_finish_present(&native_race, native_cockpit, road_phase, finish_age, native_ranked_mode);
         unsigned banner = race_banner();
         if (shown_banner != banner) {
             indy_race_banner(banner);

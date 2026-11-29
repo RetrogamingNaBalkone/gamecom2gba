@@ -9,7 +9,7 @@ Build the shared Windows converter and give it your US game.com cartridge dump t
 
 The converter accepts the ZIP or the extracted 2 MiB ROM. It verifies the cartridge SHA-256 before reading the asset catalog and writes `dist/resident-evil-2.gba` when run from the build shown above.
 
-To include the original FILE and PAUSE fonts, pass your US external BIOS as the second input. The converter verifies its SHA-256 before reading the font. With the cartridge alone, these screens use the built-in replacement font.
+To use the original font in the Files menu and document reader, pass your US external BIOS as the second input. The converter verifies its SHA-256 before reading the font. A cartridge-only build uses the built-in replacement font.
 
 ```powershell
 .\dist\gamecom2gba.exe ".\originals\resident-evil-2\Resident Evil 2 (USA).zip" ".\originals\[BIOS] Tiger Game.com (USA) (External).zip"
@@ -23,16 +23,17 @@ To include the original FILE and PAUSE fonts, pass your US external BIOS as the 
 | A | Confirm, interact or use the drawn weapon |
 | B + forward | Run above 60 HP. At 60 HP or below, Leon walks with a limp. |
 | R | Raise or lower the equipped weapon, or push away an enemy that grabbed Leon |
-| Select | Open or close the inventory |
-| Start | Pause or resume the game |
+| Start or Select | Open the inventory and pause play, or close it and resume |
 
 Down makes Leon back up while keeping his facing. Holding B during a backstep keeps the same gait.
 
 R works like C on the US cartridge. Press it once to raise the weapon, then press A to fire or swing the knife. The weapon stays raised after you release R. Press R again to lower it.
 
-The cartridge has separate inventory and pause screens. Pause freezes the current view and asks you to press Pause again. The inventory contains FILE, MAP, ITEM and QUIT. The GBA uses directional focus and A for touch controls.
+The GBA inventory also serves as the pause screen. Opening it freezes the room and the game clock. Use the D-pad and A to select FILE, MAP, ITEM or QUIT. The Files list shows the titles of all twelve documents and highlights the selected row. Use Up and Down to select a document and A to read it. Use Left and Right or Up and Down to turn pages, and B or A to return to the list.
 
-To enter the cartridge's hidden ammunition code, press Start to pause, tap B five times, then Select and B. Press Start to resume.
+### Unlimited ammunition
+
+Open the inventory with Start. On the main inventory screen, hold L and tap B five times, then Select, then B. A sound confirms the code. Release L and press Start to resume. The gun keeps one round loaded after each completed shot and stops consuming reserve ammunition. On the original game.com cartridge, enter B five times, then D and B in the separate Pause screen.
 
 ## Development
 
@@ -42,7 +43,7 @@ The port centers the original 200 × 160 picture between the shared game.com and
 
 Tigerbyte and mGBA both reached the first police-station typewriter from a new game. Leon picked up handgun ammunition on the street, collected four ink ribbons in the station and spent one to save. After a cold restart, Load Game restored the room, the remaining ribbons and the ammunition from each run. The two runs used different tactics. A separate matched street fight checked six shots and the magazine and reserve counts after switching to the knife and back.
 
-The mGBA campaign replay continues from that save, solves the police-station puzzles, uses the two stones, visits all seven areas and defeats both bosses. Leon lures the alligator to the gas cylinder, fires a single shot, then reaches the final arena and wins with the handgun. The ending displays 00:23:31 followed by THE END and returns to the title. The replay uses controller input and observes progress in memory. To reproduce it on the build with the BIOS font, run `python scripts/resident-evil-2/reference/test_gameplay.py --campaign --bios-font`.
+The mGBA campaign replay continues from that save, solves the police-station puzzles, uses the two stones, visits all seven areas and defeats both bosses. Leon lures the alligator to the gas cylinder, fires a single shot, then reaches the final arena and wins with the handgun. The ending displays 00:23:00 followed by THE END and returns to the title. The replay uses controller input and observes progress in memory. To reproduce it on the build with the BIOS font, run `python scripts/resident-evil-2/reference/test_gameplay.py --campaign --bios-font`.
 
 The original cartridge replay starts at BIOS power-on and uses the game.com buttons and touchscreen. It also defeats both bosses, displays 00:51:00 and returns to the title after 236,588 display periods. Both endings have the same 32,000-pixel THE END picture. The routes use different inputs and spend different amounts of time in rooms. The matched camera traversals below compare gameplay pace.
 

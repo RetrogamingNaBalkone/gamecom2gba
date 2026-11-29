@@ -265,6 +265,7 @@ static inline int indy_rival_gap(const indy_race_t *race) {
 void indy_display_init(const uint8_t *assets);
 int indy_prepare_race_view(const uint8_t *assets);
 void indy_prepare_wall_crash(void);
+enum { INDY_PIT_PERIODS = 1111 };
 void indy_race_show(unsigned rain);
 void indy_race_pause(void);
 void indy_race_pause_overlay(int visible);
@@ -274,7 +275,8 @@ void indy_race_present(const indy_race_t *race, unsigned cockpit, const indy_gri
                        , unsigned road_distance
 #endif
                        );
-void indy_finish_present(const indy_race_t *race, unsigned cockpit, unsigned phase, unsigned age);
+void indy_finish_present(const indy_race_t *race, unsigned cockpit, unsigned phase, unsigned age,
+                         unsigned ranked);
 void indy_engine_init(const uint8_t *assets);
 void indy_engine_speed(unsigned mph, unsigned gear, int short_impact);
 void indy_audio_screen(unsigned screen);
@@ -289,7 +291,7 @@ void indy_menu_show(unsigned screen, unsigned car, unsigned manual, unsigned cho
                     const indy_standings_t *standings);
 void indy_race_hud(unsigned speed, unsigned lap, unsigned gear, unsigned car, unsigned manual);
 void indy_grid_hud(unsigned place, unsigned seconds);
-void indy_pause_hud(int visible);
+void indy_pause_hud(int visible, unsigned choice);
 void indy_turn_hud(unsigned bend);
 void indy_race_banner(unsigned banner);
 void indy_damage_hud(unsigned damage, unsigned page);

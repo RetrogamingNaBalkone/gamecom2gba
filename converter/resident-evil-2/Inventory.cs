@@ -98,7 +98,7 @@ internal static class Inventory
         }
     }
 
-    // File reader and PAUSE use the system font on game.com. These small
+    // The file reader uses the system font on game.com. These small
     // original glyphs allow the GBA converter to work from the cartridge alone.
     static byte[] Font(byte[] bios)
     {
@@ -136,37 +136,6 @@ internal static class Inventory
         return rows;
     }
 
-    static byte[] Pause(byte[] cart, byte[] font, byte[] bios)
-    {
-        var image=new byte[96,192];
-        for (int y=0;y<85;++y)
-            for (int x=0;x<177;++x)
-                image[y,x]=(byte)(x<4 || x>=173 || y<4 || y>=81 ? 4 : 1);
-        for (int line=0;line<2;++line) {
-            int p=line==0?0x4323f:0x4324e, left=line==0?32:56;
-            for (int i=0;cart[p+i]>=32 && cart[p+i]<127;++i)
-                for (int y=0;y<16;++y) for (int x=0;x<8;++x) {
-                    int c=cart[p+i];
-                    int shade=bios==null ? ((font[c*8+y/2]&(128>>x))!=0 ? 4 : 1)
-                                         : Tiles.Pixel(bios,6,64+(c>>4)*8+x,(c&15)*16+y);
-                    image[25+16*line+y,left+i*8+x]=(byte)shade;
-                }
-        }
-        var cells=new TileAtlas();
-        var ids=new byte[18]; int count=0;
-        for (int i=0;i<18;++i) {
-            var cell=new byte[32,32];
-            for (int y=0;y<32;++y) for (int x=0;x<32;++x)
-                cell[y,x]=image[i/6*32+y,i%6*32+x];
-            ids[i]=(byte)cells.Add(TileImage(cell));
-            count=Math.Max(count,ids[i]+1);
-        }
-        if (count>16) throw new InvalidDataException("Pause OBJ capacity");
-        using (var s=new MemoryStream()) using (var w=new BinaryWriter(s)) {
-            w.Write((ushort)count); w.Write(ids); cells.Write(w); return s.ToArray();
-        }
-    }
-
     static byte[] Documents(byte[] cart)
     {
         int[] files={0x6bb54,0x6e000,0x6e117,0x6e26d,0x6ee21,0x6f041,
@@ -189,6 +158,36 @@ internal static class Inventory
             }
             return s.ToArray();
         }
+    }
+
+    static void FileLabel(byte[,] image, byte[] font, string text, int left, int top, int advance, byte shade)
+    {
+        for(int i=0;i<text.Length;++i)
+            for(int y=0;y<8;++y)
+                for(int x=0;x<8;++x)
+                    if((font[text[i]*8+y]&(128>>x))!=0) image[top+y,left+advance*i+x]=shade;
+    }
+
+    static byte[] FileList(byte[] documents, byte[] font)
+    {
+        var image=Solid(160,200,4);
+        Stamp(image,Solid(154,196,2),2,2);
+        Stamp(image,Solid(137,192,4),4,17);
+        Stamp(image,Solid(1,192,2),4,139);
+        FileLabel(image,font,"FILES",11,6,8,4);
+        for(int i=0;i<12;++i) {
+            int doc=BitConverter.ToInt32(documents,4*i);
+            int start=doc+3, end=start+documents[doc+1]+256*documents[doc+2];
+            // The eighth document puts "INSTRUCTIONS FOR" on its own line.
+            if(i==7) while(start<end && documents[start++]!=255) {}
+            int stop=start;
+            while(stop<end && stop-start<25 && documents[stop]<128) ++stop;
+            int y=19+10*i;
+            FileLabel(image,font,(i+1).ToString("00",System.Globalization.CultureInfo.InvariantCulture),5,y,7,1);
+            FileLabel(image,font,System.Text.Encoding.ASCII.GetString(documents,start,stop-start),20,y,7,1);
+        }
+        FileLabel(image,font,"EXIT",20,139,7,1);
+        return TileImage(image);
     }
 
     // 34:8CB6 indexes item icons. At 34:912C each description record also
@@ -216,9 +215,9 @@ internal static class Inventory
         var parts=new List<byte[]>();
         parts.Add(TileImage(Cut(cart,0x31,0,0,200,160,0xe4,true)));
         parts.Add(Maps(cart));
-        var files=Solid(160,200,1);
-        Stamp(files,Cut(cart,0x30,200,0,38,146,0xe4,true),82,8);
-        parts.Add(TileImage(files));
+        var font=Font(systemBios);
+        var documents=Documents(cart);
+        parts.Add(FileList(documents,font));
         // Keep this order in sync with the asset ids in inventory.c.
         int[,] patches={
             {0x32,114,236,22,19,0xe0,0}, {0x31,200,34,30,30,0x24,0},
@@ -229,17 +228,7 @@ internal static class Inventory
         for(int i=0;i<patches.GetLength(0);++i)
             parts.Add(Patch(cart,patches[i,0],patches[i,1],patches[i,2],patches[i,3],
                             patches[i,4],patches[i,5],patches[i,6]!=0));
-        int[,] focus={{0,158},{0,150},{174,142},{116,142},{58,142},{0,142},{158,130},
-                     {190,106},{188,88},{174,150},{116,150},{58,150},{0,202}};
-        using (var s=new MemoryStream()) {
-            for(int i=0;i<13;++i) {
-                byte[] data=Patch(cart,0x33,focus[i,0],focus[i,1],58,8,0xe4,true);
-                s.Write(data,0,data.Length);
-            }
-            parts.Add(s.ToArray());
-        }
-        var font=Font(systemBios);
-        parts.Add(font); parts.Add(Documents(cart)); parts.Add(Pause(cart,font,systemBios));
+        parts.Add(font); parts.Add(documents);
         using (var s=new MemoryStream()) {
             for(int i=0;i<10;++i) {
                 int x=i==0?206:i==1?252:256-5*i;

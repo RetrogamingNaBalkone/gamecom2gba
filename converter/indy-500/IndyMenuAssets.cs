@@ -453,16 +453,12 @@ internal sealed class IndyMenuAssets
             Tiles.Write(output, digit);
         }
 
-        // 80:472D–4751 and 83:7A66 draw the pause labels and the Continue outline.
+        // 80:472D–4751 and 83:7A66 draw the pause labels and the selected outline.
         Fill(0, 0, Width, Height, 0);
         Text(80, 16, "PAUSE");
         Text(72, 48, "CONTINUE");
         Text(72, 64, "RESTART");
         Text(72, 80, "EXIT");
-        Fill(67, 48, 73, 1, 4);
-        Fill(67, 63, 73, 1, 4);
-        Fill(67, 48, 1, 16, 4);
-        Fill(139, 48, 1, 16, 4);
         WriteHudTiles(output, 80, 16, 32, 16);
         WriteHudTiles(output, 112, 16, 8, 16);
         Fill(0, 0, 32, 16, 0);
@@ -476,6 +472,14 @@ internal sealed class IndyMenuAssets
                 arrow[y, x] = FontPixel(192 + x, 64 + y);
         Tiles.Write(output, arrow);
         WriteHudTiles(output, 60, 48, 88, 48);
+        for (int y = 48; y <= 80; y += 16)
+        {
+            Fill(67, y, 73, 1, 4);
+            Fill(67, y + 15, 73, 1, 4);
+            Fill(67, y, 1, 16, 4);
+            Fill(139, y, 1, 16, 4);
+            WriteHudTiles(output, 60, y, 88, 16);
+        }
         WriteStartBanner(output, 0x80, 3);
         WriteStartBanner(output, 0x7f, 2);
         WriteStartBanner(output, 0x58, 1);

@@ -26,9 +26,11 @@ static uint32_t menu_tiles[MENU_TILES * 8] __attribute__((section(".ewram_scratc
 static unsigned menu_pending;
 
 static const char hud_letters[] = " /:ABCDEFGHILMNOPRSTVY";
+static const uint32_t *pause_panel;
 enum { HUD_LETTERS = HUD_FONT + 20, HUD_END = HUD_LETTERS + 2 * (sizeof(hud_letters) - 1),
        HUD_MAP = 30, HUD_EMPTY_TILE = 512, HUD_BG_TILE = 256, MPH_TILE = HUD_BG_TILE, LAP_TILE = MPH_TILE + 8,
-       PAUSE_TILE = LAP_TILE + 8, CLOCK_TILE = PAUSE_TILE + 66, CLOCK_WIDTH = 11, CLOCK_HEIGHT = 3,
+       PAUSE_TILE = LAP_TILE + 8, PAUSE_ITEM_TILES = 22, PAUSE_PANEL_TILES = 3 * PAUSE_ITEM_TILES,
+       CLOCK_TILE = PAUSE_TILE + PAUSE_PANEL_TILES, CLOCK_WIDTH = 11, CLOCK_HEIGHT = 3,
        GEAR_OBJ_TILE = INDY_PAUSE_OBJ_TILE + 10, TURN_OBJ_TILE = GEAR_OBJ_TILE + 8, HUD_OBJ_END = TURN_OBJ_TILE + 8,
        START_BANNER_TILES = 32, START_BANNER_TILE = INDY_PAUSE_OBJ_TILE + 64,
        GO_BANNER_TILE = START_BANNER_TILE + 2 * START_BANNER_TILES, DAMAGE_OBJ_TILE = HUD_OBJ_END,
@@ -48,8 +50,8 @@ void indy_text_init(void) {
     const uint32_t *hud_bg = hud + (HUD_END - HUD_FONT) * 8;
     clock_font = hud_bg + (PAUSE_TILE - HUD_BG_TILE) * 8;
     const uint32_t *pause = clock_font + 11 * 6 * 8;
-    const uint32_t *panel = pause + (HUD_OBJ_END - INDY_PAUSE_OBJ_TILE) * 8;
-    start_banners = panel + (CLOCK_TILE - PAUSE_TILE) * 8;
+    pause_panel = pause + (HUD_OBJ_END - INDY_PAUSE_OBJ_TILE) * 8;
+    start_banners = pause_panel + 2 * PAUSE_PANEL_TILES * 8;
     const uint32_t *damage_art = start_banners + 6 * START_BANNER_TILES * 8;
     menu_atlas = (const uint16_t *)(damage_art + DAMAGE_PIT_TILE_COUNT * 8);
     volatile uint16_t *map = (volatile uint16_t *)(0x06000000 + MENU_MAP * 2048);
@@ -69,9 +71,6 @@ void indy_text_init(void) {
     IO32(0x040000d4) = (uintptr_t)damage_art;
     IO32(0x040000d8) = 0x06010000 + DAMAGE_OBJ_TILE * 32;
     IO32(0x040000dc) = 0x84000000u | (DAMAGE_PIT_TILE_COUNT * 8);
-    IO32(0x040000d4) = (uintptr_t)panel;
-    IO32(0x040000d8) = 0x06000000 + PAUSE_TILE * 32;
-    IO32(0x040000dc) = 0x84000000u | ((CLOCK_TILE - PAUSE_TILE) * 8);
     for (unsigned y = 0; y < 2; ++y)
         for (unsigned x = 0; x < 4; ++x)
             hud_map[y * 32 + 23 + x] = (uint16_t)(MPH_TILE + 4 * y + x);
@@ -279,8 +278,8 @@ void indy_damage_hud(unsigned damage, unsigned page) {
         IO16(0x07000000 + 42 * 8) = 0x200;
     }
     if (pit) {
+        /* Descriptor 75 is drawn over the right rail. Match its BG priority. */
         hud_obj(43, 0x80b4, 32, PIT_OBJ_TILE, 0x4000);
-        IO16(0x07000004 + 43 * 8) |= 0x0400;
     } else {
         IO16(0x07000000 + 43 * 8) = 0x200;
     }
@@ -296,7 +295,16 @@ static inline void hud_two_digits(unsigned first, unsigned x, unsigned y, unsign
     hud_digit(first + 1, x + 8, y, value - tens * 10);
 }
 
-void indy_pause_hud(int visible) {
+void indy_pause_hud(int visible, unsigned choice) {
+    if (visible) {
+        for (unsigned item = 0; item < 3; ++item) {
+            unsigned offset = item * PAUSE_ITEM_TILES;
+            unsigned source = offset + (item == choice ? PAUSE_PANEL_TILES : 0);
+            IO32(0x040000d4) = (uintptr_t)(pause_panel + source * 8);
+            IO32(0x040000d8) = 0x06000000 + (PAUSE_TILE + offset) * 32;
+            IO32(0x040000dc) = 0x84000000u | (PAUSE_ITEM_TILES * 8);
+        }
+    }
     uintptr_t heading = 0x07000000 + 16 * 8;
     IO16(heading) = visible ? 0x4010 : 0x200;
     IO16(heading + 2) = 0x8000 | 100;

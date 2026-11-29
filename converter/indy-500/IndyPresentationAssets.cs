@@ -201,11 +201,14 @@ internal static class IndyPresentationAssets
         long rivalOffset = output.BaseStream.Position;
         output.Write(0u);
         output.Write(0u);
+        output.Write(0u);
         WriteRails(output, cart);
         long rivals = output.BaseStream.Position;
         WriteRivals(output, cart);
         long marks = output.BaseStream.Position;
         WriteRoadMarks(output, cart);
+        long pit = output.BaseStream.Position;
+        IndyPitAssets.Write(output, cart);
         long menus = output.BaseStream.Position;
         IndyMenuAssets.Write(output, cart);
         long end = output.BaseStream.Position;
@@ -214,6 +217,7 @@ internal static class IndyPresentationAssets
         output.BaseStream.Position = rivalOffset;
         output.Write((uint)(rivals - rivalOffset));
         output.Write((uint)(marks - rivalOffset));
+        output.Write((uint)(pit - rivalOffset));
         output.BaseStream.Position = end;
     }
 

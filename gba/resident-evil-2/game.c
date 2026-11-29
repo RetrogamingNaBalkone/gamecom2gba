@@ -30,22 +30,7 @@ static void clear_objects(void)
     for (unsigned i=0;i<128;++i) re2_video_hide(i);
 }
 
-static unsigned pause_code(unsigned step,unsigned keys)
-{
-    /* Bank 21:7152 selects sequence 1 on the first B. The other two
-       pointer-table entries have no selection path in the US cartridge. */
-    static const unsigned sequence[]={2,2,2,2,2,4,2};
-    if (!keys) return step;
-    if (keys!=sequence[step]) return 0;
-    if (++step==COUNT(sequence)) {
-        re2_progress[0xd6]|=4;
-        re2_sound(16);
-        return 0;
-    }
-    return step;
-}
-
-enum Mode { OPENING, TITLE, TITLE_WAIT, STREET, INVENTORY, PAUSE, SCENE, ENDING_FADE };
+enum Mode { OPENING, TITLE, TITLE_WAIT, STREET, INVENTORY, SCENE, ENDING_FADE };
 void play(void)
 {
     const uint8_t *video = section(0);
@@ -57,7 +42,7 @@ void play(void)
     re2_progress_new();
     enum Mode mode = OPENING;
     unsigned movie=1, next=0, time=0, last_slot=0, selected=0, previous=0;
-    unsigned active_scene=0, code_step=0, fade_step=0, scene_hold=0;
+    unsigned active_scene=0, manual_inventory=0, fade_step=0, scene_hold=0;
     unsigned inherited_audio=0;
     unsigned blink_time=0, title_layout=1;
     const unsigned ticks_per_frame=4389;
@@ -69,7 +54,8 @@ void play(void)
         unsigned clock=REG16(0x04000108);
         unsigned elapsed=(uint16_t)(clock-last_clock);
         time += elapsed;
-        if (mode!=PAUSE && mode!=TITLE_WAIT && !(mode==OPENING && movie==1 && time<299*ticks_per_frame) &&
+        if (!(mode==INVENTORY && manual_inventory) && mode!=TITLE_WAIT &&
+            !(mode==OPENING && movie==1 && time<299*ticks_per_frame) &&
             !(mode==ENDING_FADE && fade_step==0))
             re2_progress_time(elapsed,re2_audio_active() ? 19400u : 14410u);
         last_clock=clock;
@@ -134,14 +120,11 @@ void play(void)
         } else if (mode == STREET) {
             unsigned action=re2_progress[0x236];
             /* 20:4194 gates the inventory during recoil, death and scene changes. */
-            if ((pressed&4) && re2_progress[0x238] && !(re2_progress[0x20b]&2) &&
+            if ((pressed&RE2_INVENTORY_BUTTONS) && re2_progress[0x238] && !(re2_progress[0x20b]&2) &&
                 !(action>=0x48 && action<0x60)) {
                 mode=INVENTORY;
+                manual_inventory=1;
                 re2_inventory_enter(section(7));
-            } else if (pressed & 8) {
-                mode=PAUSE;
-                code_step=0;
-                re2_pause_enter(section(7));
             } else {
                 re2_street_tick(held,pressed);
                 if (re2_progress[0xc2]&1) {
@@ -150,6 +133,7 @@ void play(void)
                     time=fade_step=0;
                 } else if (re2_inventory_pending()) {
                     mode=INVENTORY;
+                    manual_inventory=0;
                     re2_inventory_enter(section(7));
                 }
                 unsigned id=re2_progress[0xcc];
@@ -230,9 +214,8 @@ void play(void)
                         (active_scene==0x19 && re2_cinema_position()==4)) clear_objects();
                 }
             }
-        } else if (mode==INVENTORY || mode==PAUSE) {
-            if (mode==PAUSE && !(pressed&8)) code_step=pause_code(code_step,pressed);
-            int result=mode==INVENTORY ? re2_inventory_tick(held,pressed) : !(pressed&8);
+        } else if (mode==INVENTORY) {
+            int result=re2_inventory_tick(held,pressed);
             if (result==2) {
                 re2_progress_new();
                 mode=OPENING;

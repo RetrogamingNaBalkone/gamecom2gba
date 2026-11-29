@@ -1149,8 +1149,16 @@ void indy_grid_step(indy_grid_t *grid, indy_race_t *race, unsigned previous,
 #else
     const int traffic_pass = 1;
 #endif
-    if (traffic_pass && !damaged && speed >= 129) spawn_front_rival(grid, race, review_now, clock);
-    if (traffic_pass && review_now && lap >= 2 && !race->wall_hold && !race->rival_hold)
+    if (traffic_pass && !damaged && speed >= 129
+#ifdef INDY_ORDERED_MIXER
+        && !race->rail_recovery
+#endif
+        ) spawn_front_rival(grid, race, review_now, clock);
+    if (traffic_pass && review_now && lap >= 2 && !race->wall_hold && !race->rival_hold
+#ifdef INDY_ORDERED_MIXER
+        && !race->rail_recovery
+#endif
+        )
         spawn_track_hazard(grid, race, clock);
 #ifdef INDY_ORDERED_MIXER
     if (traffic_enabled) {

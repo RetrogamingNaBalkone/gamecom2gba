@@ -13,7 +13,9 @@ from test_preview import render,unpack_colors
 sys.path.insert(0,str(ROOT/"scripts/resident-evil-2"))
 from test_port import PALETTE
 
-A,B,SELECT,UP,DOWN,LEFT,RIGHT,R=8,0,2,4,5,6,7,11  # libretro ids
+A,B,SELECT,START,UP,DOWN,LEFT,RIGHT,L,R=8,0,2,3,4,5,6,7,10,11  # libretro ids
+
+NEW_GAME=[(900,906,A),(940,946,A)]
 
 
 def lcd(pixels,x,y,w,h):
@@ -114,13 +116,31 @@ def menus(core,rom,bios_font=False):
     # Tigerbyte LCD crops, with the GBA underline in the two confirmation crops.
     checks=[
         ("map", [UP,LEFT,A], (0,21,200,139), "9bd7c123f917f52fc0d4134851dc890272e0fa90ecdd03a14cae9b671d389955"),
-        ("file list", [UP,LEFT,LEFT,A], (0,0,200,160), "806a5630dbeaad4e721b70664f126e4797260da565baf947ba79696be589907c"),
         ("handgun check", [A,DOWN,A], (2,101,130,44), "5904b8977b7db3f83775ba7a2a71b6231f4ad269cf9494226ea55ec764040b14"),
         ("equipment confirmation YES", [RIGHT,A,A,A], (87,146,42,9), "aa320117b98e8cd664d86f52ed2f7768c410ad5f09e67a0df6ffed2a8eb3ae88"),
         ("equipment confirmation NO", [RIGHT,A,A,A,RIGHT], (87,146,42,9), "543169338d98267f5fb634893d15f3848fffd2043e885dbd673e690d144d62ad"),
         ("equipped knife", [RIGHT,A,A,A,A], (106,15,45,27), "a870b409490d7350523fc9b0fac518b0b3307554960117ad6a215f55b4b89eb3"),
         ("ammunition", [DOWN,A], (31,51,74,40), "d9d7a54224a7482ed3ceda99ea327421bee4c697faa5c3040604171eeec6e8a2"),
     ]
+    files=[UP,LEFT,LEFT,A]
+    # The framed list is new to the GBA port. Check both fonts and selection at
+    # each end of the list, or after returning from a document.
+    file_list,file12,exit_row=(
+        ("2c5cf15da4b61ab41a45200b5949e2f1623edd069204687d420db7abdfbdc9e8",
+         "9e445ea6069bbe3183bacdc17620e2b3623d4531ac8c88a414eba44015eab1ff",
+         "914b2a2527276a7b00359c0cd017d6cbb590374986190f40f4a79f27f6b9620e")
+        if bios_font else
+        ("21b4ad7ee1be33c9af7d8043cbff78358a52126fd7fe7910f6da2ae44b2b7487",
+         "2ef00855eae2b5adfe38c56074846f13e0b1ed9fe1dd722f45d7264cf7fffb1a",
+         "99c5043fefb121f8c7dd51092f99c2337e0a968582734579b6b1319943fa7154"))
+    checks.extend([
+        ("file list", files, (0,0,200,160), file_list),
+        ("file 12 selected", files+[DOWN]*11, (0,0,200,160), file12),
+        ("file 12 after reading", files+[DOWN]*11+[A,B], (0,0,200,160), file12),
+        ("file exit selected", files+[DOWN]*12, (0,0,200,160), exit_row),
+        ("return to inventory", files+[DOWN]*12+[A], (69,0,31,14),
+         "7c051d5980dd052695b3463e461aa8e4127cc5c6dda7fd6905c80af2e27e4ac7"),
+    ])
     if bios_font:
         document_hashes = (
             "eb14f06513db9d11488475af9f985851a94034f0fa2b9e411564384a7d584e82",
@@ -137,15 +157,15 @@ def menus(core,rom,bios_font=False):
             "d2cfbf3a73b5998bb48cf9c5bde7ad60fc5424d3f5f75579895beba29b6200f4",
         )
         for i,digest in enumerate(document_hashes):
-            checks.append((f"file {i+1} first page",[UP,LEFT,LEFT,A]+[DOWN]*i+[A],(0,0,200,160),digest))
-        pause=render(core,rom,walk=[(900,906,A),(940,946,A),(1000,1006,3)],final_frame=1040)
-        assert lcd(pause,8,39,177,85)=="72f6a8b9a832a79bd9a45365f047b4b9ab27f4b0aba9709f19e89e9b4d2c0233"
-        print("Original LCD matched: pause panel")
+            checks.append((f"file {i+1} first page",files+[DOWN]*i+[A],(0,0,200,160),digest))
     for name,buttons,crop,expected in checks:
-        tape=[(900,906,A),(940,946,A),(1000,1006,SELECT)]
+        tape=NEW_GAME+[(1000,1006,START)]
         f=1040
         for button in buttons:
             tape.append((f,f+5,button));f+=20
+        # Opening the list and moving the highlight must respond promptly.
+        if name in ("file list","file 12 selected","file exit selected"):
+            f=tape[-1][0]+2
         got=lcd(render(core,rom,walk=tape,final_frame=f),*crop)
         assert got==expected,(name,got,expected)
         print("LCD crop matched:",name)
@@ -181,6 +201,31 @@ class Progress:
             if image.find(self.signature,pos+1)>=0:return None
             self.address=address+pos-0x262
         return ctypes.string_at(self.address,0x29c)
+
+
+def inventory_pause(core,rom):
+    progress=Progress(bytes.fromhex("01 03 07 00 00 00 01"))
+    states={}
+    firing=set()
+    def observe(frame,memory):
+        if frame in (1020,1200,1375,1470):
+            states[frame]=progress.read(memory)
+        if 1300<=frame<=1470 and 0x48<=progress.read(memory)[0x236]<0x50:
+            firing.add(1300 if frame<1390 else 1390)
+
+    tape=NEW_GAME+[(1000,1006,START),(1040,1150,L),(1220,1226,START),
+                   (1250,1255,R),(1300,1310,A),(1390,1400,A)]
+    for i,key in enumerate([B]*5+[SELECT,B]):
+        tape.append((1050+12*i,1055+12*i,key))
+    render(core,rom,walk=tape,final_frame=1470,video_probe=observe)
+    opened,waiting,first,second=(states[f] for f in (1020,1200,1375,1470))
+    assert opened[0xd7:0xdb]==waiting[0xd7:0xdb]
+    assert opened[0x208:0x241]==waiting[0x208:0x241]
+    assert not opened[0xd6]&4 and waiting[0xd6]&4
+    assert second[0xd7:0xdb]!=waiting[0xd7:0xdb]
+    assert firing=={1300,1390} and all(0x18<=state[0x236]<0x20 for state in (first,second))
+    assert first[0x295:0x297]==second[0x295:0x297]==bytes([1,45])
+    print("Start froze and resumed play; the ammunition code kept one loaded round and all 45 in reserve")
 
 
 def first_checkpoint(core,rom):
@@ -372,6 +417,7 @@ def main():
     depth_walk(core,rom)
     actor_poses(core,rom)
     menus(core,rom,args.bios_font)
+    inventory_pause(core,rom)
     save,state=first_checkpoint(core,rom)
     reload_checkpoint(core,rom,save,state)
     if args.campaign:

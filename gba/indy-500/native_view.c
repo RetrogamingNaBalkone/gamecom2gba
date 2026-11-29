@@ -6,6 +6,7 @@
 enum { BG_TILES = 0x06000000, OBJ_TILES = 0x06010000, OBJ_ATTR = 0x07000000 };
 enum { RIGHT_RAIL_MAP = 22, LEFT_RAIL_MAP = 24, GROUND_MAP = 28, ROAD_MAP_FORWARD = 29,
        BEZEL_MAP = 30, ROAD_MAP_REVERSE = 31 };
+enum { PIT_MAP = 23, PIT_MAP_WORDS = 20 * 16 };
 static const uint8_t road_maps[] = {GROUND_MAP, ROAD_MAP_FORWARD, ROAD_MAP_REVERSE};
 enum { ROAD_TILE = 641, ROAD_TEXTURE_TOP = 56 };
 enum { RIVAL_OBJ = 20, RIVAL_TILE = 256, SPRAY_OBJ = 46, WALL_CRASH_OBJ = 50 };
@@ -41,6 +42,7 @@ static const uint8_t *course;
 static const uint8_t *road;
 static const uint32_t *road_tiles;
 static const uint32_t *rail_assets;
+static const uint32_t *pit_assets, *pit_picture;
 static const uint32_t *chase_tiles;
 static unsigned chase_in_vram;
 static const uint8_t *wall_crash;
@@ -241,8 +243,9 @@ int indy_prepare_race_view(const uint8_t *source) {
         road_tiles = (const uint32_t *)(road + 3 * (VISIBLE_LINES - ROAD_TEXTURE_TOP) / 8 * 64);
         chase_tiles = road_tiles + 1 + *road_tiles * 8;
         const uint32_t *rival_offset = chase_tiles + 4 * INDY_CAR_TILES * 8;
-        rail_assets = rival_offset + 2;
+        rail_assets = rival_offset + 3;
         road_marks_assets = (const uint32_t *)((const uint8_t *)rival_offset + rival_offset[1]);
+        pit_assets = rival_offset + rival_offset[2] / 4;
 #ifdef INDY_STORED_CONTACTS
         rival_art = (const uint8_t *)rival_offset + *rival_offset;
         for (unsigned i = 0; i < INDY_VISIBLE_RIVALS; ++i) rival_in_vram[i] = UINT32_MAX;
@@ -369,6 +372,10 @@ void indy_race_show(unsigned rain) {
     copy(road_tiles + 1, BG_TILES + ROAD_TILE * 32, *road_tiles * 8);
     road_draw_wait = 0;
     rail_variant = UINT32_MAX;
+    if (pit_picture) {
+        clear_tiles((uintptr_t)map(PIT_MAP), PIT_MAP_WORDS);
+        pit_picture = 0;
+    }
     IO16(0x04000048) = 0x1f;
     hide_spray();
     for (unsigned slot = 0; slot < INDY_VISIBLE_RIVALS; ++slot) {
@@ -684,9 +691,10 @@ static void present_spray(const indy_race_t *race, unsigned cockpit) {
     IO16(left + 4) = IO16(right + 4) = SPRAY_TILE;
 }
 
-void indy_finish_present(const indy_race_t *race, unsigned cockpit, unsigned phase, unsigned age) {
+void indy_finish_present(const indy_race_t *race, unsigned cockpit, unsigned phase, unsigned age,
+                         unsigned ranked) {
     leave_wall_crash();
-    unsigned cockpit_hold = cockpit ? INDY_FINISH_COCKPIT_ENTRY : 0;
+    unsigned cockpit_hold = ranked && cockpit ? INDY_FINISH_COCKPIT_ENTRY : 0;
     if (age >= cockpit_hold)
         for (unsigned part = 0; part < 4; ++part) IO16(OBJ_ATTR + part * 8) = 0x200;
     IO16(OBJ_ATTR + RIVAL_OBJ * 8) = 0x200;
@@ -694,17 +702,20 @@ void indy_finish_present(const indy_race_t *race, unsigned cockpit, unsigned pha
     IO16(OBJ_ATTR + 35 * 8) = 0x200;
     hide_spray();
     if (age < cockpit_hold || age >= cockpit_hold + 60) return;
-    /* 81:7302 draws the departing player with the type-zero art family. */
     unsigned step = (age - cockpit_hold) / 6;
     unsigned depth = step < 5 ? 5 - step : 0;
     unsigned bend = indy_bend_at(course, race->distance);
     int lane = race->lateral_q4 / 16;
 #ifdef INDY_STORED_CONTACTS
+    /* 81:7302 preserves 0276. The qualifying pace car leaves it at A0,
+     * selecting the ordinary car family in the full-size projection. */
+    unsigned type = ranked ? 0 : 0xa0;
     const uint8_t *data = course + INDY_COLLISION_DATA - INDY_COURSE;
     indy_collision_view_t view = { .lateral = (uint8_t)lane, .curvature = bend, .phase = phase, .full_size = 1 };
     indy_collision_road(data, &view);
-    uint32_t bounds = indy_rival_bounds(data, &view, depth, (uint8_t)lane, 0, 0);
-    unsigned sprite = (23 + depth) | (unsigned)(uint8_t)lane << 8 |
+    uint32_t bounds = indy_rival_bounds(data, &view, depth, (uint8_t)lane, type, 0);
+    unsigned shape = ranked ? 0x17 + depth : depth;
+    unsigned sprite = shape | (unsigned)(uint8_t)lane << 8 |
                       (unsigned)view.lateral << 16 | bend << 24;
     present_stored_rival(0, bounds, rival_appearance(sprite, bounds));
 #else
@@ -817,12 +828,55 @@ static void upload_cockpit(unsigned pose, unsigned tread, unsigned tile) {
     if (!tread) cockpit_backup_valid = 0;
 }
 
+#ifdef INDY_ORDERED_MIXER
+static void present_pit(unsigned remaining) {
+    // Each of the original 23 countdown stages lasts about 48 display periods.
+    unsigned elapsed = INDY_PIT_PERIODS - remaining;
+    unsigned count = 23 - elapsed / 48;
+    if (!count) count = 1;
+    const uint32_t *picture = pit_assets + pit_assets[count - 1] / 4;
+    if (pit_picture == picture) return;
+    if (!pit_picture) {
+        leave_wall_crash();
+        leave_finish_art();
+        hide_spray();
+        indy_turn_hud(0);
+        for (unsigned i = 0; i < 4; ++i) IO16(OBJ_ATTR + i * 8) = 0x200;
+        IO16(OBJ_ATTR + RIVAL_OBJ * 8) = 0x200;
+        IO16(OBJ_ATTR + 34 * 8) = IO16(OBJ_ATTR + 35 * 8) = 0x200;
+        for (unsigned i = 0; i < road_mark_count; ++i)
+            IO16(OBJ_ATTR + road_mark_slots[i] * 8) = 0x200;
+        road_mark_frame = ROAD_MARK_FRAMES;
+        road_mark_count = 0;
+        IO16(0x0400000c) = (PIT_MAP << 8) | (2 << 2) | 3;
+        IO16(0x04000018) = 512 - 20;
+        IO16(0x0400001a) = 0;
+        IO16(0x04000048) = 0x16;
+    }
+    copy(picture, (uintptr_t)map(PIT_MAP), PIT_MAP_WORDS);
+    copy(picture + PIT_MAP_WORDS + 1, BG_TILES + 0x8000, picture[PIT_MAP_WORDS] * 8);
+    pit_picture = picture;
+}
+#endif
+
 void indy_race_present(const indy_race_t *race, unsigned cockpit, const indy_grid_t *grid,
                        unsigned phase, unsigned steps, unsigned rolling, unsigned finish_overlay
 #ifdef INDY_SCHEDULED_MOTION
                        , unsigned road_distance
 #endif
                        ) {
+#ifdef INDY_ORDERED_MIXER
+    if (race->rail_recovery && !finish_overlay) {
+        present_pit(race->rail_recovery);
+        return;
+    }
+#endif
+    if (pit_picture) {
+        clear_tiles((uintptr_t)map(PIT_MAP), PIT_MAP_WORDS);
+        IO16(0x0400000c) = (1 << 14) | (LEFT_RAIL_MAP << 8) | (2 << 2);
+        pit_picture = 0;
+        rail_variant = UINT32_MAX;
+    }
     int show_wall;
     unsigned crash_frame;
     int rival_stop = race->rival_impact == INDY_IMPACT_STOP;

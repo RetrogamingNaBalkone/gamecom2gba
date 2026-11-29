@@ -5,10 +5,10 @@
 #include "audio.h"
 
 #define EWRAM __attribute__((section(".ewram"), aligned(4)))
-enum { A=1,B=2,SELECT=4,RIGHT=16,LEFT=32,UP=64,DOWN=128 };
+enum { A=1,B=2,SELECT=4,START=8,RIGHT=16,LEFT=32,UP=64,DOWN=128,L=512 };
 enum Screen { ITEMS, COMMAND, CHECK, CONFIRM, COMBINE, MAP, FILES, DOCUMENT, STORAGE, PICKUP, FULL, REWARD };
 enum Asset { STATUS_BG, MAP_BG, FILE_BG, LIGHTER, OUTLINE, PANEL, COMMANDS, DISABLED,
-             USE_QUESTION, YES_NO, FILE_SELECTION, FONT, TEXT, PAUSE_PANEL, DIGITS, PULSE,
+             USE_QUESTION, YES_NO, FONT, TEXT, DIGITS, PULSE,
              ICONS, DESCRIPTIONS, BOX_BG, TAKE_QUESTION, CLOCK, DOCUMENT_ARROW };
 enum { YES_X=96, NO_X=117, CHOICE_UNDERLINE_TILE=786 };
 struct Re2InventoryState re2_inventory_state EWRAM;
@@ -18,6 +18,7 @@ static uint16_t tilemap[500] EWRAM;
 static enum Screen screen EWRAM;
 static unsigned focus EWRAM, item EWRAM, file_id EWRAM, page EWRAM, ticks EWRAM;
 static unsigned box_slot EWRAM,box_top EWRAM,bag_slot EWRAM,selected_side EWRAM;
+static unsigned code_step EWRAM;
 
 static uint8_t cursor_tiles[32] EWRAM;
 static int last_pulse EWRAM;
@@ -106,15 +107,36 @@ static void number(unsigned n,unsigned right,unsigned y)
     }
 }
 
-static const uint8_t *document(void)
+static const uint8_t *document(unsigned id)
 {
     const uint8_t *texts=asset(TEXT);
-    return texts+((const uint32_t *)texts)[file_id];
+    return texts+((const uint32_t *)texts)[id];
+}
+
+static void file_list(void)
+{
+    const uint32_t *src=(const uint32_t *)asset(FILE_BG);
+    for(unsigned i=0;i<4000;++i) bg[i]=src[i];
+    /* Swap shades 1 and 4 across the selected row, inside the frame. */
+    unsigned top=18+10*file_id;
+    for(unsigned y=top;y<top+10;++y) {
+        uint32_t *line=bg+(y>>3)*200+(y&7);
+        for(unsigned tile=0;tile<25;++tile) {
+            uint32_t mask=tile==0?0x55550000:tile==24?0x00005555:0x55555555;
+            uint32_t word=line[8*tile];
+            if(y==139) {
+                /* The divider becomes part of the highlight on EXIT. */
+                uint32_t divider=word & ((mask<<1)&0x22222222);
+                word^=divider|(divider<<1);
+            }
+            line[8*tile]=word^mask;
+        }
+    }
 }
 
 static void file_page(void)
 {
-    const uint8_t *p=document()+1;
+    const uint8_t *doc=document(file_id),*p=doc+1;
     for(unsigned i=0;i<page;++i) p+=2+p[0]+256*p[1];
     unsigned size=p[0]+256*p[1], x=0,y=8;
     p+=2;
@@ -122,7 +144,7 @@ static void file_page(void)
         if(p[i]==255) { x=0; y+=8; }
         else { glyph(p[i],x,y,4); x+=8; }
     }
-    if(page+1<document()[0]) patch(DOCUMENT_ARROW,185,152);
+    if(page+1<doc[0]) patch(DOCUMENT_ARROW,185,152);
 }
 
 static unsigned equipped(void)
@@ -203,16 +225,15 @@ static void render(void)
         re2_video_room(map+1004,*(const uint32_t *)map,(const uint16_t *)(map+4));
         return;
     }
-    if(screen==DOCUMENT) {
+    if(screen==FILES) file_list();
+    else if(screen==DOCUMENT) {
         for(unsigned i=0;i<4000;++i) bg[i]=0x11111111;
         file_page();
     } else {
-        unsigned id=screen==FILES?FILE_BG:screen==STORAGE?BOX_BG:STATUS_BG;
+        unsigned id=screen==STORAGE?BOX_BG:STATUS_BG;
         const uint32_t *src=(const uint32_t *)asset(id);
         for(unsigned i=0;i<4000;++i) bg[i]=src[i];
-        if(screen==FILES) {
-            draw_patch(asset(FILE_SELECTION)+468*file_id,71,8+11*file_id+(file_id==12?7:0));
-        } else if(screen==STORAGE) storage();
+        if(screen==STORAGE) storage();
         else status();
     }
     re2_video_room((const uint8_t *)bg,500,tilemap);
@@ -326,7 +347,7 @@ void re2_inventory_store(void)
 
 void re2_inventory_enter(const uint8_t *assets)
 {
-    block=assets; screen=ITEMS; item=ticks=0; last_pulse=-1;
+    block=assets; screen=ITEMS; item=ticks=code_step=0; last_pulse=-1;
     focus=4;
     if((re2_progress[0xd6]&128) && re2_progress[0x270] && re2_progress[0x270]<=29) {
         screen=REWARD; focus=0;
@@ -360,17 +381,6 @@ void re2_inventory_enter(const uint8_t *assets)
     cursor();
     pulse();
     if (screen==PICKUP || screen==REWARD) re2_sound(15);
-}
-
-void re2_pause_enter(const uint8_t *assets)
-{
-    block=assets;
-    const uint8_t *p=asset(PAUSE_PANEL);
-    re2_video_obj_tiles(768,p+20,16*p[0]);
-    for(unsigned y=0;y<3;++y) for(unsigned x=0;x<6;++x) {
-        unsigned i=y*6+x;
-        re2_video_ui_sprite(i,8+32*x,39+32*y,768+16*p[2+i],0,2,0);
-    }
 }
 
 static void remove_item(unsigned slot)
@@ -442,7 +452,7 @@ static void navigate_items(unsigned dir)
 
 static int storage_tick(unsigned pressed)
 {
-    if((pressed&SELECT) || ((pressed&B) && !selected_side)) {
+    if((pressed&RE2_INVENTORY_BUTTONS) || ((pressed&B) && !selected_side)) {
         re2_progress[0x270]=0; re2_progress[0x261]=2;
         re2_sound(15);
         re2_inventory_hide(); return 0;
@@ -472,9 +482,26 @@ static int storage_tick(unsigned pressed)
     return 1;
 }
 
+static void ammunition_code(unsigned pressed)
+{
+    /* The US cartridge's pause handler at 21:7152 accepts B x5, D, B. */
+    static const unsigned sequence[]={B,B,B,B,B,SELECT,B};
+    if(!pressed) return;
+    if(pressed!=sequence[code_step]) code_step=0;
+    else if(++code_step==sizeof(sequence)/sizeof(sequence[0])) {
+        re2_progress[0xd6]|=4;
+        re2_sound(16);
+        code_step=0;
+    }
+}
+
 int re2_inventory_tick(unsigned held,unsigned pressed)
 {
-    (void)held;
+    if(screen==ITEMS && (held&L) && !(pressed&START)) {
+        /* B and Select act as code inputs while L is held. */
+        ammunition_code(pressed&~L);
+        pressed=0;
+    } else code_step=0;
     if(++ticks>=131) ticks=0;
     if(screen==STORAGE) return storage_tick(pressed);
     if(screen>=PICKUP) {
@@ -482,7 +509,7 @@ int re2_inventory_tick(unsigned held,unsigned pressed)
             focus^=1;
             re2_sound(15);
         }
-        if(pressed&(A|B|SELECT)) {
+        if(pressed&(A|B|RE2_INVENTORY_BUTTONS)) {
             re2_inventory_store();
             if(screen==REWARD) {
                 re2_progress[0x270]=0;
@@ -494,7 +521,7 @@ int re2_inventory_tick(unsigned held,unsigned pressed)
         }
         cursor(); pulse(); return 1;
     }
-    if(pressed&SELECT || (pressed&B && screen==ITEMS)) {
+    if(pressed&RE2_INVENTORY_BUTTONS || (pressed&B && screen==ITEMS)) {
         if (screen!=ITEMS || focus!=4 || item) re2_sound(15);
         re2_inventory_hide(); return 0;
     }
@@ -502,6 +529,7 @@ int re2_inventory_tick(unsigned held,unsigned pressed)
     unsigned old_item=item,old_page=page,old_file=file_id,old_focus=focus;
     if(pressed&B) {
         if(screen==DOCUMENT) screen=FILES;
+        else if(screen==FILES) { screen=ITEMS; focus=0; }
         else { screen=ITEMS; focus=4+item; }
     } else if(screen==ITEMS) {
         navigate_items(pressed);
@@ -557,7 +585,7 @@ int re2_inventory_tick(unsigned held,unsigned pressed)
         }
     } else if(screen==DOCUMENT) {
         if(pressed&A) screen=FILES;
-        else if(pressed&(DOWN|RIGHT) && page+1<document()[0]) ++page;
+        else if(pressed&(DOWN|RIGHT) && page+1<document(file_id)[0]) ++page;
         else if(pressed&(UP|LEFT) && page) --page;
     }
     /* 23:7492 compares the screen and selection fields. The cartridge

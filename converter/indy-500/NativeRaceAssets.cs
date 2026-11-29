@@ -104,15 +104,17 @@ internal static class NativeRaceAssets
             }
     }
 
-    internal static void DrawDescriptor(byte[,] image, byte[] cart, int id, int destination, bool reverse, int top = 0)
+    internal static void DrawDescriptor(byte[,] image, byte[] cart, int id, int destination, bool reverse,
+                                        int top = 0, int skip = 0, int widthOverride = 0)
     {
         // Five-byte records read by 80:4BE6. The destination words use LCD coordinates.
         int descriptor = 0x515c + id * 5;
         int width = cart[descriptor], height = cart[descriptor + 1];
         int sourceX = cart[descriptor + 2] + (reverse ? width - 1 : 0);
         int sourceY = cart[descriptor + 3];
-        MaskedPiece(image, cart, cart[descriptor + 4] - 0x40, sourceX, sourceY,
-                     destination >> 8, (destination & 255) - top, width, height, reverse ? -1 : 1);
+        MaskedPiece(image, cart, cart[descriptor + 4] - 0x40, sourceX + (reverse ? -skip : skip), sourceY,
+                     destination >> 8, (destination & 255) - top,
+                     widthOverride == 0 ? width : widthOverride, height, reverse ? -1 : 1);
     }
 
     private static int TableWord(byte[] cart, int table, int index)

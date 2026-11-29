@@ -1070,13 +1070,37 @@ def test_damaged_rail_guard(image, elf):
 def test_ranked_rail_recovery(image, elf):
     if "advance_traffic_mixes" not in elf:
         return
+    sign_cases = ((30, 0x12, False), (31, 0x04, False), (31, 0x05, True),
+                  (31, 0x23, True), (31, 0x24, False), (31, 0x7f, False),
+                  (31, 0x80, True), (31, 0x9e, True), (32, 0x9f, False))
+
+    def sign_probe(frame, memory):
+        stage = frame - RANKED_READY
+        if 1 <= stage <= len(sign_cases):
+            _, _, visible = sign_cases[stage - 1]
+            oam = memory[0x07000000]
+            shape, x, tiles = struct.unpack("<3H", ctypes.string_at(oam + 43 * 8, 6))
+            if visible:
+                assert (shape, x, tiles & 0x0c00) == (0x4020, 0x80b4, 0), (stage, shape, x, tiles)
+            else:
+                assert shape == 0x200, (stage, shape)
+        if 0 <= stage < len(sign_cases):
+            damage, page, _ = sign_cases[stage]
+            setup_traffic(memory, elf, 0x10080 | (page << 8), speed=60, lateral=32, damage=damage)
+
+    run(image, RANKED_LAUNCH + [f"{len(sign_cases)} input"], probe=sign_probe)
     player = 0x1126a
     checkpoints = {1: (1111, 60), 387: (725, 0), 679: (433, 160), 1111: (1, 160)}
+    pit_pictures = set()
     start_clock = 0
 
     def probe(frame, memory):
         nonlocal start_clock
         stage = frame - RANKED_READY
+        if 1 <= stage <= 1111:
+            picture, = read_symbol(memory, elf, "pit_picture", "<I")
+            assert picture
+            pit_pictures.add(picture)
         if stage == 0:
             setup_traffic(memory, elf, player, speed=60, lateral=32, damage=31)
             start_clock, = read_symbol(memory, elf, "native_ranked_clock", "<I")
@@ -1089,10 +1113,12 @@ def test_ranked_rail_recovery(image, elf):
             assert read_symbol(memory, elf, "native_ranked_clock", "<I") == (start_clock - stage * 47,)
         elif stage == 1112:
             assert read_symbol(memory, elf, "native_race", "<28xH") == (0,)
+            assert read_symbol(memory, elf, "pit_picture", "<I") == (0,)
             assert traffic_state(memory, elf)[0] > player
 
     run(image, RANKED_LAUNCH + ["1 input RIGHT", "1111 input"], probe=probe)
-    print("Ranked rail recovery: damage clears, position holds through 60/0/160 mph, then driving resumes")
+    assert len(pit_pictures) >= 15, len(pit_pictures)
+    print(f"Pit stop: {len(pit_pictures)} poses, damage clears, position holds through 60/0/160 mph, then driving resumes")
 
     cases = ((True, False, 0, 2, (1, 2, 2)), (True, True, 1, 2, (1, 2, 2)),
              (True, False, 1, 2, (0, 0, 3)), (False, False, 1, 1, (0, 2, 2)))
@@ -1594,9 +1620,48 @@ def test_qualifying_presentation_independent(image, elf):
     print(f"Qualification: pause after finishing preserves the time, rivals and grid place {resumed[2][-1]}")
 
 
+def check_qualifying_departure(image, elf, memory, age):
+    oam = memory[0x07000000]
+    attr, _, tile = struct.unpack("<3H", ctypes.string_at(oam + 20 * 8, 6))
+    if attr & 0x300 != 0x300:
+        return None
+    depth = max(0, 5 - age // 6)
+    art, = read_symbol(memory, elf, "rival_art", "<I")
+    index = art - 0x08000000
+    loaded, = read_symbol(memory, elf, "rival_in_vram", "<I")
+    assert loaded in image[index + 3 * depth:index + 3 * depth + 3], (age, loaded)
+    start = index + 140 + 1028 * loaded + 4
+    vram = memory[0x06000000] + 0x10000 + 32 * tile
+    assert ctypes.string_at(vram, 1024) == image[start:start + 1024]
+    return depth
+
+
+def test_qualifying_cockpit_finish(image, elf):
+    if "rival_art" not in elf:
+        return
+    poses = set()
+
+    def probe(frame, memory):
+        wait, = read_symbol(memory, elf, "native_finish_frames", "<B")
+        if not wait:
+            return
+        assert read_symbol(memory, elf, "native_cockpit", "<B") == (1,)
+        assert 1 <= wait <= 120, (frame, wait)
+        assert read_symbol(memory, elf, "finish_art_on_screen", "<I") == (0xffffffff,)
+        if wait > 60:
+            depth = check_qualifying_departure(image, elf, memory, 120 - wait)
+            if depth is not None:
+                poses.add(depth)
+
+    run(image, AT_LAUNCH + ["1 input A UP", "7000 input A"], probe=probe)
+    assert len(poses) >= 4, poses
+    print("Qualifying cockpit finish: the ordinary car recedes without a ranked finish overlay")
+
+
 def test_finish(image, elf, output, expect_timeout=False, difficulty=0):
     state = None
     finished_at = None
+    departure_steps = set()
     wall_stops = []
     trial_clock = 0
     ranked_state = None
@@ -1646,6 +1711,11 @@ def test_finish(image, elf, output, expect_timeout=False, difficulty=0):
             assert trial_clock == clock_at, (frame, trial_clock, clock_at)
             assert wait == max(0, 120 - (frame - frame_at)), state
             assert banner == (0x8040 if wait else 0x200), state
+            age = frame - frame_at
+            if "rival_art" in elf and age < 60:
+                depth = check_qualifying_departure(image, elf, memory, age)
+                if depth is not None:
+                    departure_steps.add(depth)
 
     def tape():
         if difficulty:
@@ -1883,6 +1953,8 @@ def test_finish(image, elf, output, expect_timeout=False, difficulty=0):
         captures = output / ("timeout" if expect_timeout else ("championship", "easy", "hard")[difficulty])
         captures.mkdir(exist_ok=True)
     run(image, tape(), captures, probe=results_probe, video_probe=ranked_picture, audio_probe=ranked_sound)
+    if "rival_art" in elf:
+        assert len(departure_steps) >= 4, departure_steps
     assert len(wall_stops) == 14, wall_stops
     driving_periods = finished_at[1] - 141
     assert abs(driving_periods - 5377) <= 270, finished_at
@@ -2652,7 +2724,7 @@ def test_pause_resume(image, elf, scheduled=False):
         tape = launch + ["120 input A", "12 input START", "90 input", "1 input START LEFT A",
                          f"{resume_periods} input A"]
         if ranked:
-            tape += ["1 input SELECT", "1 input"] + RACE_SETUP + AT_ENTRY
+            tape += ["1 input START", "1 input DOWN", "1 input A", "1 input"]
         run(image, tape, probe=probe)
         before, paused, held, resumed = (samples[n] for n in (0, 1, 102, 103))
         assert before[:2] == (3, ranked) and paused[0] == 4, samples
@@ -2740,7 +2812,9 @@ def test_pause_during_wall_crash(image, elf):
         yield "7 input"
         yield "1 input START"
         yield "1 input"
-        yield "1 input SELECT"
+        yield "1 input START"
+        yield "1 input UP"
+        yield "1 input A"
         yield "1 input"
         restarted = True
         yield from RACE_SETUP
@@ -2757,6 +2831,31 @@ def test_pause_during_wall_crash(image, elf):
     assert 0 < resumed[3] < 10000, resumed
     print(f"Pause during wall crash: same pose on resume in {resumed[3]} GBA cycles, "
           "fresh race clears the crash sprites")
+
+
+def test_pause_navigation(image, elf):
+    start = READY_FRAME + 60
+    expected = {1: (3, None), 2: (4, 0), 3: (4, 0), 4: (4, 1), 6: (4, 2),
+                8: (4, 0), 9: (3, None), 11: (4, 0), 12: (4, 2), 13: (0, None)}
+
+    def probe(frame, memory):
+        stage = frame - start
+        if stage not in expected:
+            return
+        screen, choice = expected[stage]
+        assert read_symbol(memory, elf, "native_screen", "<B") == (screen,), stage
+        if choice is not None:
+            vram = memory[0x06000000]
+            # X=87 is the left edge drawn only on the selected row.
+            pixels = tuple(ctypes.c_uint8.from_address(vram + 32 * (272 + 22 * item) + 3).value >> 4
+                           for item in range(3))
+            assert pixels == tuple(4 if item == choice else 0 for item in range(3)), (stage, pixels)
+
+    run(image, AT_LAUNCH + ["60 input A", "1 input SELECT", "1 input START", "1 input SELECT",
+                            "1 input DOWN", "1 input", "1 input DOWN", "1 input",
+                            "1 input DOWN", "1 input A", "1 input", "1 input START",
+                            "1 input UP", "1 input A"], probe=probe)
+    print("Pause menu: Up/Down moves the outline, A continues or exits, and Select leaves the screen alone")
 
 
 def test_wet_manual_win(image, elf, require_clean=True):
@@ -2992,6 +3091,7 @@ def test(rom, elf_path, output):
     test_menu_audio(image, elf)
     test_unlatched_menu_cue(image, elf)
     test_pause_resume(image, elf, scheduled=scheduled_throttle)
+    test_pause_navigation(image, elf)
     test_pause_during_wall_crash(image, elf)
     test_first_entry(image, elf, output)
     test_sound_test(image, elf, output)
@@ -3003,6 +3103,7 @@ def test(rom, elf_path, output):
         test_qualifying_mixer_carry(image, elf)
         test_qualifying_mixer_catch_up(image, elf)
         test_qualifying_presentation_independent(image, elf)
+        test_qualifying_cockpit_finish(image, elf)
         test_ranked_rail_recovery(image, elf)
         test_ranked_finish_place(image, elf)
         test_disqualified(image, elf)
