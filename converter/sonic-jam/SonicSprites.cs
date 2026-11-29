@@ -31,6 +31,30 @@ internal static class SonicSprites
         else { Split(x, y, w, h / 2, pieces); Split(x, y + h / 2, w, h - h / 2, pieces); }
     }
 
+    // The fewest pieces: blocks of up to 8x8 tiles, each covered by the
+    // smallest GBA shape that holds it (with transparent padding).
+    static readonly int[,] Shapes = { {1,1},{2,2},{4,4},{8,8},{2,1},{4,1},{4,2},{8,4},{1,2},{1,4},{2,4},{4,8} };
+    static List<int[]> Cover(int columns, int rows)
+    {
+        var pieces = new List<int[]>();
+        for (int y = 0; y < rows; y += 8)
+            for (int x = 0; x < columns; x += 8) {
+                int w = Math.Min(8, columns - x), h = Math.Min(8, rows - y), best = -1;
+                for (int i = 0; i < Shapes.GetLength(0); i++)
+                    if (Shapes[i, 0] >= w && Shapes[i, 1] >= h &&
+                        (best < 0 || Shapes[i, 0] * Shapes[i, 1] < Shapes[best, 0] * Shapes[best, 1])) best = i;
+                pieces.Add(new[] { x, y, Shapes[best, 0], Shapes[best, 1] });
+            }
+        return pieces;
+    }
+
+    static int Tiles(List<int[]> pieces)
+    {
+        int tiles = 0;
+        foreach (var p in pieces) tiles += p[2] * p[3];
+        return tiles;
+    }
+
     static IEnumerable<int> Chunks(int tiles)
     {
         for (int at = 0; at < tiles;) {
@@ -50,15 +74,22 @@ internal static class SonicSprites
         for (int i = 0; i < Count; i++) {
             int desc = First + 5 * i;
             int w = SonicConversion.B(0x22, desc), h = SonicConversion.B(0x22, desc + 1);
-            var image = new byte[(h + 7) & ~7, (w + 7) & ~7];
-            SonicConversion.Descriptor(image, desc, 0, 0, true);
-            int columns = image.GetLength(1) / 8, rows = image.GetLength(0) / 8;
+            int columns = (w + 7) / 8, rows = (h + 7) / 8;
             var pieces = new List<int[]>();
             var cx = new List<int>(Chunks(columns));
             var cy = new List<int>(Chunks(rows));
             for (int a = 0; a < cy.Count; a += 2)
                 for (int b = 0; b < cx.Count; b += 2)
                     Split(cx[b], cy[a], cx[b + 1], cy[a + 1], pieces);
+            // OAM holds 128 pieces per frame and some scenes draw over a
+            // hundred sprites (the bosses' explosions), so a sprite takes the
+            // fewest pieces unless that more than doubles its tiles.
+            var cover = Cover(columns, rows);
+            if (cover.Count < pieces.Count && Tiles(cover) <= 2 * Tiles(pieces)) pieces = cover;
+            int padW = 0, padH = 0;
+            foreach (var p in pieces) { padW = Math.Max(padW, p[0] + p[2]); padH = Math.Max(padH, p[1] + p[3]); }
+            var image = new byte[padH * 8, padW * 8];
+            SonicConversion.Descriptor(image, desc, 0, 0, true);
             // Drop pieces without a visible pixel.
             pieces.RemoveAll(p => {
                 for (int y = p[1] * 8; y < (p[1] + p[3]) * 8; y++)

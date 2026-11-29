@@ -5,6 +5,8 @@
 #define REG16(a) (*(volatile uint16_t *)(a))
 #define REG32(a) (*(volatile uint32_t *)(a))
 #define EWRAM __attribute__((section(".ewram"), aligned(4)))
+/* Fast internal work RAM for data that the hot loops touch (zeroed at boot). */
+#define IWRAM __attribute__((section(".iwram"), aligned(4)))
 #define COUNT(x) (sizeof(x) / sizeof((x)[0]))
 
 /* Converter sections (converter/sonic-jam/SonicConversion.cs). */

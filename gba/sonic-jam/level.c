@@ -130,8 +130,85 @@ static void drawing_pass(void)
     objects_draw_front();
 }
 
-/* 23:7EBD: the player rises and falls off the LCD, one step per update. */
-enum { PLAYING, RISING, FALLING, GAME_OVER };
+/* 29:7A1B (20:4D1D): the level ends when the boss is beaten (029E bits 5
+ * and 7). 27:86CC could end it at an X instead; no level uses that. */
+static void level_end(void)
+{
+    if (ram[0x2b6] & 0x20) return;
+    unsigned p = 0x86cc + 3 * ram[0xde];
+    if (rb(0x27, p) & 1) {
+        if ((int16_t)(ram[0xfc] << 8 | ram[0xfd]) < (int16_t)rw(0x27, p + 1)) return;
+    } else if ((ram[0x29e] & 0xa0) != 0xa0) return;
+    if (ram[0xdf] == 0x0e || ram[0xdf] == 0x24) return;
+    player_set_action(0x0e);
+}
+
+/* 23:7E1F: the tally while the player poses (action 24). Each update after
+ * 02B7 reaches 0A moves one ring, then one of (9 - minutes) x 5 time steps,
+ * to the score as 100 points; a new A press moves the rest at once (0214
+ * bit 4). Returns 1 when the tally ends. The words of 25:6CE9 (TIME BONUS,
+ * RING BONUS) use the BIOS font and are not drawn yet. */
+static int tally(unsigned press)
+{
+    if (ram[0xdf] != 0x24) return 0;
+    ram[0xc8] &= ~1;
+    if (!(ram[0x239] & 0x80)) {
+        ram[0x239] |= 0x80;
+        ram[0x23a] = (uint8_t)((9 - ram[0x20f]) * 5);
+    }
+    if (ram[0x2b7] < 0x0a) return 0;
+    unsigned rings = ram[0x25a] << 8 | ram[0x25b];
+    if (rings) {
+        do { enemy_score(1); --rings; } while ((press & KEY_A) && rings);
+        ram[0x25a] = (uint8_t)(rings >> 8); ram[0x25b] = (uint8_t)rings;
+        return 0;
+    }
+    if (ram[0x23a]) {
+        do { enemy_score(1); --ram[0x23a]; } while ((press & KEY_A) && ram[0x23a]);
+        return 0;
+    }
+    /* 23:7F72 flashes the screen, 20:42BF keeps the high score. */
+    ram[0xde]++;
+    ram[0x2c4] = ram[0x2c7] = 0;
+    ram[0x2c6] |= 0x20;
+    return 1;
+}
+
+/* 25:6DB5: SONIC GOT THROUGH ACT n over the checkered picture. Each
+ * picture is a bank 22 descriptor at LCD (pos >> 8, pos & FF), 25:6E5F.
+ * Later pictures cover earlier ones; OAM shows its first entries on top,
+ * so they are drawn in reverse. */
+static void stage_clear(void)
+{
+    unsigned time = ram[0x2c7], c = ram[0xe0], n = 0;
+    uint16_t desc[4], pos[4];
+    desc[n] = 0x8ed3; pos[n++] = 0;
+    if (time > 0x1e) {
+        if (ram[0xde] & 3) {
+            desc[n] = (uint16_t)rw(0x25, 0x6e4d + 4 * c); pos[n++] = (uint16_t)rw(0x25, 0x6e4f + 4 * c);
+            if (time > 0x32) {
+                desc[n] = 0x90c7; pos[n++] = 0x1d3c;
+                desc[n] = (uint16_t)rw(0x25, 0x6e59 + 2 * ((ram[0xde] & 3) - 1)); pos[n++] = 0x9955;
+            }
+        } else {
+            /* After the fourth level of a game; 20:48E9 at 5A plays music,
+             * not implemented yet. */
+            desc[n] = (uint16_t)rw(0x25, 0x6e41 + 4 * c); pos[n++] = (uint16_t)rw(0x25, 0x6e43 + 4 * c);
+            if (time > 0x3c) { desc[n] = 0x91e9; pos[n++] = 0x120c; }
+        }
+    }
+    while (n--) draw(desc[n], pos[n] >> 8, pos[n] & 0xff, 0);
+}
+
+/* 23:7EBD: the player rises and falls off the LCD, one step per update.
+ * CLEAR runs the passes of 23:6062 while 02C6 bit 5 is set. */
+enum { PLAYING, RISING, FALLING, GAME_OVER, CLEAR };
+
+/* Display periods of the Tigerbyte capture (reference-stage-clear): the
+ * update that ends the tally lasts 94 (23:7F72), so does the pass that
+ * starts the next level (20:4D33, 23:7F39), and the 240 passes of the
+ * stage clear picture take 22, eleven per period. */
+enum { FLASH_PERIODS = 94, CLEAR_PASSES = 11 };
 
 static unsigned die_step(unsigned phase)
 {
@@ -194,7 +271,7 @@ void level_play(unsigned level, unsigned character, void (*frame)(void),
     /* The drawing pass of an update runs one display period after the
      * player part, so that the two never share a period. The position the
      * drawing pass sees (23:6220) is kept in `posed` meanwhile. */
-    unsigned pending = 0;
+    unsigned pending = 0, hold = 0, last_keys = 0, press = 0;
     uint8_t keep[6], posed[6];
     for (;;) {
         if (pending) {
@@ -206,19 +283,58 @@ void level_play(unsigned level, unsigned character, void (*frame)(void),
             shared.cycles[2] = cycles() - t2;
             for (unsigned i = 0; i < 4; ++i) ram[0xfc + i] = keep[i];
             ram[0xe8] = keep[4]; ram[0xe9] = keep[5];
+            /* 23:61D1 onwards */
+            level_end();
+            if (tally(press)) { phase = CLEAR; hold = FLASH_PERIODS - wait; }
+            player_arena();
             finish(from, to);
         }
         if (phase == PLAYING && (*pressed & KEY_START) && !(shared.feed & 0x100)) paused ^= 1;
-        if (!paused) {
+        if (!paused && hold) --hold;
+        else if (!paused && phase == CLEAR) {
+            /* 23:6062 */
+            for (unsigned k = 0; k < CLEAR_PASSES && phase == CLEAR; ++k) {
+                if (ram[0x2c7] != 0xff) ram[0x2c7]++;
+                if (ram[0x2c7] > 0xf0) {
+                    if (!(ram[0xde] & 3)) {
+                        /* After the fourth level: A returns to the menus
+                         * (0213/0214 bit 4, scene 8003). */
+                        if (*pressed & KEY_A) return;
+                        continue;
+                    }
+                    /* 20:4D33 starts the next level; 23:7F39 flashes. */
+                    player_start();
+                    video_level(ram[0xde]);
+                    drawing_pass();
+                    phase = PLAYING;
+                    hold = FLASH_PERIODS - wait;
+                    period = 0;
+                    timer = 0;
+                    snapshot(to);
+                    for (unsigned i = 0; i < 4; ++i) from[i] = to[i];
+                }
+                player_arena();
+                shared.updates++;
+                /* The pass that loads the next level gets a period of its
+                 * own, so that a finished pass is always counted. */
+                if (ram[0x2c7] == 0xf0) break;
+            }
+        } else if (!paused) {
             ++timer;
             if (++period >= wait) {
                 period = 0;
                 wait ^= 5 ^ 6;
-                if (phase == PLAYING && timer >= 16 * 3) { timer = 0; clock(); }
+                if (phase == PLAYING && (shared.feed & 0x200)) {
+                    ram[0x20e] = (uint8_t)(shared.feed >> 16);
+                    ram[0x20f] = (uint8_t)(shared.feed >> 24);
+                } else if (phase == PLAYING && timer >= 16 * 3) { timer = 0; clock(); }
                 if (phase == PLAYING) {
                     /* 23:6053 */
                     unsigned t0 = cycles();
-                    player_update(shared.feed & 0x100 ? fed_keys() : *held);
+                    unsigned keys = shared.feed & 0x100 ? fed_keys() : *held;
+                    press = keys & ~last_keys;
+                    last_keys = keys;
+                    player_update(keys);
                     unsigned t1 = cycles();
                     for (unsigned i = 0; i < 4; ++i) keep[i] = ram[0xfc + i];
                     keep[4] = ram[0xe8]; keep[5] = ram[0xe9];
@@ -255,6 +371,7 @@ void level_play(unsigned level, unsigned character, void (*frame)(void),
             }
         }
         if (phase == GAME_OVER) { frame(); continue; }
+        if (phase == CLEAR && !hold) { stage_clear(); frame(); continue; }
         int view[4];
         for (unsigned i = 0; i < 4; ++i)
             view[i] = to[i] + (from[i] - to[i]) * (int)(wait - period) / (int)wait;

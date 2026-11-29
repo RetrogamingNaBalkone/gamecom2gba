@@ -1963,6 +1963,27 @@ static void look(void)
     else if (ram[0x2c6] & 0x10) recenter(0x56);
 }
 
+/* 23:7D7D and 23:7DDA after the drawing pass: the arena camera of a boss
+ * (02D6 bit 0 moves it by 02CE, bit 1 the player's column by 02CF, bit 2
+ * keeps the view low while the player stands). */
+void player_arena(void)
+{
+    unsigned flags = ram[0x2d6];
+    if (flags & 1) {
+        SW(CAM_X, W(CAM_X) + S8(0x2ce));
+        if (flags & 2) {
+            int x = ram[SX] + S8(0x2cf);
+            if (x < 0x14) { ram[SX] = 0x14; SW(0x233, W(CAM_X)); }
+            else if (x > 0xb4) ram[SX] = 0xb4;
+            else ram[SX] = (uint8_t)x;
+        }
+    }
+    if (ram[STATE] & 8) return;
+    if (!(ram[0x2d6] & 4)) return;
+    recenter(0x8c);
+    ram[0x2c6] &= ~0x10;
+}
+
 void player_update(unsigned keys)
 {
     decode_input(keys);

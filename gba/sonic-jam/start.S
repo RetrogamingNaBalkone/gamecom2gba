@@ -21,6 +21,12 @@ clear_bss:
     cmp r0, r1
     strlo r2, [r0], #4
     blo clear_bss
+    ldr r0, =__iwram_start
+    ldr r1, =__iwram_end
+clear_iwram:
+    cmp r0, r1
+    strlo r2, [r0], #4
+    blo clear_iwram
     ldr r1, =play
     bx r1
 .ltorg

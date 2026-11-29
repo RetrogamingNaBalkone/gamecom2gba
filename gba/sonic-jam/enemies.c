@@ -36,17 +36,18 @@ static unsigned swap(unsigned v) { return (v << 4 | v >> 4) & 0xff; }
 static void sound(unsigned id) { (void)id; }
 
 /* Sprites of the current pass by layer. */
-struct Sprite { uint16_t desc; int16_t x, y; uint8_t flips; };
-static struct Sprite sprites[LAYERS][40];
-static unsigned sprite_count[LAYERS];
+struct Sprite { uint16_t desc; int16_t x, y; uint8_t flips, palette; };
+static struct Sprite sprites[LAYERS][128] IWRAM;
+static unsigned sprite_count[LAYERS] IWRAM;
 
 void world_clear(void)
 {
     for (unsigned i = 0; i < LAYERS; ++i) sprite_count[i] = 0;
 }
 
-/* 20:4ADA: bit 0 flips horizontally, bit 1 vertically. */
-void world_sprite(unsigned layer, unsigned desc, int x, int y, unsigned flips)
+/* 20:4ADA: bit 0 flips horizontally, bit 1 vertically. shade is the DMA
+ * palette (R0x003B); the bosses blink with 90h and 40h. */
+void world_sprite_shade(unsigned layer, unsigned desc, int x, int y, unsigned flips, unsigned shade)
 {
     /* 20:4AED draws nothing off the LCD; keep a margin for the camera
      * interpolation until the next update. */
@@ -55,6 +56,12 @@ void world_sprite(unsigned layer, unsigned desc, int x, int y, unsigned flips)
     if (sprite_count[layer] == COUNT(sprites[0])) return;
     struct Sprite *s = &sprites[layer][sprite_count[layer]++];
     s->desc = desc; s->x = x; s->y = y; s->flips = flips;
+    s->palette = shade == 0x90 ? 1 : shade == 0x40 ? 2 : 0;
+}
+
+void world_sprite(unsigned layer, unsigned desc, int x, int y, unsigned flips)
+{
+    world_sprite_shade(layer, desc, x, y, flips, 0xe4);
 }
 
 void world_draw(unsigned first, unsigned last, int camera_x, int camera_y)
@@ -66,13 +73,14 @@ void world_draw(unsigned first, unsigned last, int camera_x, int camera_y)
         for (unsigned i = sprite_count[layer]; i--;) {
             const struct Sprite *s = &sprites[layer][i];
             video_sprite(video_descriptor(s->desc), s->x - camera_x, s->y - camera_y,
-                         (s->flips & 1 ? SPRITE_HFLIP : 0) | (s->flips & 2 ? SPRITE_VFLIP : 0),
+                         (s->flips & 1 ? SPRITE_HFLIP : 0) | (s->flips & 2 ? SPRITE_VFLIP : 0) |
+                         SPRITE_PALETTE(s->palette),
                          priority[layer]);
         }
 }
 
 /* 20:49AF: add r0 to the BCD score from its hundreds digit (020C). */
-static void score(unsigned add)
+void enemy_score(unsigned add)
 {
     for (unsigned a = 0x20c; a != 0x20f; ++a, add = 1) {
         unsigned lo = (ram[a] & 15) + add, hi = ram[a] >> 4;
@@ -96,7 +104,7 @@ static int hit_box(unsigned w, unsigned h)
 }
 
 /* 20:5055: an enemy box marks contact for the next pass of 20:4FE6. */
-static void touch(unsigned w, unsigned h)
+void enemy_touch(unsigned w, unsigned h)
 {
     if (ram[0xed] & 0x20) return;
     if (w && hit_box(w, h)) ram[0xdd] |= 2;
@@ -171,8 +179,9 @@ void lost_rings(void)
     unsigned t = ram[0x272];
     if (!t) return;
     /* 24:6525 draws before 24:6307 advances. The table at 24:63DA ends
-     * at time 18; the cartridge draws time 20 from outside it (24:6476
-     * would read CPU F6CE), which the port leaves out. */
+     * at time 18. For time 20 both read the word after it, CPU F6CE in the
+     * external RAM, which holds 0 in the Tigerbyte captures (only FC00-FCF4
+     * is used): no ring is drawn or collected then. */
     unsigned list = t < 20 ? rw(0x24, 0x63da + (t & 0xfe)) : 0;
     for (unsigned i = 0; list && i < 0x18; ++i) {
         unsigned d = rw(0x24, list + 2 * i);
@@ -184,6 +193,7 @@ void lost_rings(void)
     if (++t > 0x14) { ram[0x272] = 0; return; }
     ram[0x272] = t;
     if ((ram[0xdf] == 0x0c || ram[0xdf] == 0x1d) && !(ram[0xed] & 0x10)) return;
+    if (t >= 20) return;
     list = rw(0x24, 0x63da + (t & 0xfe));
     for (unsigned i = 0; i < 0x18; ++i) {
         unsigned d = rw(0x24, list + 2 * i);
@@ -356,7 +366,7 @@ static void extra_parts(unsigned list)
         cycle();
         place(x, y);
         world_sprite(LAYER_ENEMIES, U(0xd6), x, y, f);
-        touch(ram[0xf2], ram[0xf3]);
+        enemy_touch(ram[0xf2], ram[0xf3]);
     }
 }
 
@@ -384,7 +394,7 @@ static int attachment(unsigned table)
         world_sprite(LAYER_ENEMIES, desc, x, y, f);
         unsigned key = ram[0xf0] & 1 ? ram[0xd3] : ram[0xd2];
         if (!(key & 0x80)) ram[0xf2] = 0;
-        touch(ram[0xf2], ram[0xf3]);
+        enemy_touch(ram[0xf2], ram[0xf3]);
         /* 26:7530 */
         if (!(ram[FLAGS] & 0x40)) {
             unsigned m = rb(0x2e, 0x84c3), r = 0x84c4;
@@ -457,7 +467,7 @@ static void sub_descriptor_parts(void)
             f = sub_flip();
             place(x, y);
             world_sprite(LAYER_ENEMIES, desc, x, y, f);
-            touch(ram[0xf2], ram[0xf3]);
+            enemy_touch(ram[0xf2], ram[0xf3]);
         }
         return;
     }
@@ -520,7 +530,7 @@ static void sub_run(void)
         place(x, y);
         if ((uint16_t)y > (uint16_t)(U(0xf6) + 0x64)) sub_end();
         else if (!(ram[SUB_MOTION] & 0x80) || c == 1) world_sprite(LAYER_ENEMIES, desc, x, y, f);
-        touch(ram[0xf2], ram[0xf3]);
+        enemy_touch(ram[0xf2], ram[0xf3]);
         if ((ram[SUB_FLAGS] & 0x40) && !(ram[SUB_MOTION] & 0x80)) {
             sub_level_parts(0x8d2f);
             sub_descriptor_parts();
@@ -531,7 +541,7 @@ static void sub_run(void)
                 unsigned px = U(0xf4) - ram[SUB_X] - 4, py = U(0xda);
                 place(px, py);
                 world_sprite(LAYER_ENEMIES, U(0xd6), px, py, 1);
-                touch(ram[0xf2], ram[0xf3]);
+                enemy_touch(ram[0xf2], ram[0xf3]);
             }
             return;
         }
@@ -590,7 +600,7 @@ static void stomp(void)
     unmark(ALIVE);
     channel_clear();
     sound(0x88);
-    score(1);
+    enemy_score(1);
 }
 
 /* 26:6B03: advance the enemy's script and draw it. */
@@ -640,7 +650,7 @@ static void enemy_step(void)
     world_sprite(LAYER_ENEMIES, desc, U(0xf4), U(0xf6), flip());
     if ((ram[0x29f] & (1 << c)) && !(ram[0x29f] & (8 << c))) ram[0xf2] = 0;
     if (!is(ALIVE)) ram[0xf2] = 0;
-    touch(ram[0xf2], ram[0xf3]);
+    enemy_touch(ram[0xf2], ram[0xf3]);
     if (is(GONE)) channel_reset();
 }
 
@@ -687,12 +697,9 @@ void enemies_start(void)
     for (unsigned i = 0; i < 0x36; ++i) ram[0x27c + i] = rb(0x2b, 0x8000 + i);
 }
 
-void enemies_update(void)
+/* 26:6083, after 26:602E has cleared 00F0 and 0282 (boss.c). */
+void enemies_normal(void)
 {
-    ram[0xf0] = 0;
-    ram[INDEX] = 0;
-    /* 26:6811: Hydrocity's slide locks the controls. */
-    if (ram[LEVEL] == 2 && U(0xf8) > 0x2000 && U(0xf8) < 0x2028) ram[0x20a] |= 2;
     for (unsigned i = 0; i < 5; ++i) ram[PENDING + i] = rb(0x2b, 0x8031 + i);
     /* 26:69E6: mark the entries near the camera. */
     unsigned p = rw(0x2b, 0x94aa + 2 * ram[LEVEL]), n = rb(0x2b, p++);

@@ -11,7 +11,9 @@ struct Shared {
     /* CPU cycles of the last update's parts (profiling, see level.c). */
     uint32_t cycles[4];
     /* Test input: with bit 8 set, the next update reads the game.com input
-     * bits in bits 0-7 (00EA) instead of the keys, and Start does not pause. */
+     * bits in bits 0-7 (00EA) instead of the keys, and Start does not pause.
+     * With bit 9 the clock 020E/020F comes from bits 16-31 instead of the
+     * port's timer. */
     uint32_t feed;
 };
 extern struct Shared shared;
@@ -22,6 +24,8 @@ void player_start(void);
 /* The player part of the level update at 23:6053 with GBA keys, up to
  * the camera (23:7DBB). */
 void player_update(unsigned keys);
+/* 23:7D7D and 23:7DDA: the arena camera after the drawing pass. */
+void player_arena(void);
 /* 23:6220: the LCD and world position moved by the ground class. The
  * level update keeps it for the contact tests and then restores it. */
 void player_pose(void);

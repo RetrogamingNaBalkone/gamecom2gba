@@ -45,6 +45,12 @@ void capture_pc(uint16_t pc, int interrupt_cycles) {
         for (int j = 0; j < 0x400; ++j) fprintf(updates, "%02x", r[j]);
         fputc('\n', updates);
         ++game_updates;
+        /* The traced update starts with the external RAM E000-FFFF. */
+        if (trace && game_updates == trace_update) {
+            fputs("ext ", trace);
+            for (int j = 0xe000; j < 0x10000; ++j) fprintf(trace, "%02x", r[j]);
+            fputc('\n', trace);
+        }
     }
     if (bank == 0x20 && pc == 0x488a)
         fprintf(events, "%u,effect,%02x\n", frame, regs[5]);
@@ -55,7 +61,8 @@ void capture_pc(uint16_t pc, int interrupt_cycles) {
     if (bank == 0x29 && pc == 0x69fe)
         fprintf(events, "%u,stage-init,%02x\n", frame, r[0xde]);
     /* CAPTURE_TRACE_UPDATE=n and CAPTURE_TRACE=path list the cartridge
-       instruction addresses of level update n, with RAM 00F0-00FF. */
+       instruction addresses of level update n, with RAM 00F0-00FF, after
+       a line "ext" with the external RAM E000-FFFF at its start. */
     if (trace && game_updates == trace_update && bank >= 0x20 && bank < 0x100) {
         fprintf(trace, "%02x:%04x ", bank, pc);
         for (int j = 0xf0; j < 0x100; ++j) fprintf(trace, "%02x", r[j]);

@@ -7,7 +7,7 @@ first holds RIGHT.
 
 With --feed, the port does not follow the tape after the stage entry.
 Before each of its level updates, the harness writes the input bits that the
-original read in the update with the same number (00EA). Both timelines are
+original read in the update with the same number (00EA) and its clock. Both timelines are
 then compared by update number, independent of the update pace.
 """
 import argparse
@@ -70,19 +70,27 @@ def snapshots(capture):
 
 
 def inputs(capture):
-    """00EA after each original level update, by update number."""
-    return {n: ram[0xea] for _, n, ram in snapshots(capture)}
+    """The feed word for each original level update, by update number: 00EA
+    in bits 0-7 and, with bit 9, the clock 020E/020F in bits 16-31. The
+    clock follows the update pace, which the feed decouples, and the stage
+    clear tally (23:7E1F) scores the minutes."""
+    return {n: ram[0xea] | 0x200 | ram[0x20e] << 16 | ram[0x20f] << 24 for _, n, ram in snapshots(capture)}
 
 
-def original(capture, tape):
+def original(capture, tape, memory=None):
     start = tape_start(tape.read_text().splitlines())
-    return [(frame - start,) + row(n, ram) for frame, n, ram in snapshots(capture)]
+    out = []
+    for frame, n, ram in snapshots(capture):
+        if memory is not None:
+            memory[n] = ram
+        out.append((frame - start,) + row(n, ram))
+    return out
 
 
 FEED = 16 + 4 + 0x400 + 16
 
 
-def port(rom, tape, feed=None):
+def port(rom, tape, feed=None, snapshot=None):
     lines = tape.read_text().splitlines()
     start = tape_start(lines)
     if feed is not None:
@@ -109,6 +117,8 @@ def port(rom, tape, feed=None):
         if updates != seen["last"]:
             seen["last"] = updates
             out.append((frame - start,) + row(updates, block[20:]))
+            if snapshot is not None:
+                snapshot[updates] = block[20:]
             if feed is not None:
                 bits = feed.get(updates + 1, 0)
                 ctypes.memmove(seen["base"] + FEED, (0x100 | bits).to_bytes(4, "little"), 4)
@@ -116,8 +126,11 @@ def port(rom, tape, feed=None):
     return out
 
 
-def compare(a, b):
-    """Rows with the same update number side by side; * marks a difference."""
+def compare(a, b, ram=None):
+    """Rows with the same update number side by side; * marks a difference.
+
+    ram = (first, end, original RAM, port RAM by update) adds a line with
+    the differing bytes of that range (address original/port)."""
     by_update = {r[1]: r for r in b}
     print("upd   " + " ".join(f"{f:>13}" for f in FIELDS[1:]))
     for r in a:
@@ -130,6 +143,12 @@ def compare(a, b):
             q = fmt(p[i]) if p else "-"
             cells.append(f"{o:>6}{'*' if p and p[i] != r[i] else ' '}{q:>6}")
         print(f"{r[1]:<5} " + " ".join(cells))
+        if ram and r[1] in ram[2] and r[1] in ram[3]:
+            first, end, o, q = ram
+            diff = [f"{i:04x} {o[r[1]][i]:02x}/{q[r[1]][i]:02x}" for i in range(first, end)
+                    if o[r[1]][i] != q[r[1]][i]]
+            if diff:
+                print("      ram: " + ", ".join(diff))
 
 
 def main():
@@ -142,11 +161,18 @@ def main():
     parser.add_argument("--to", dest="last", type=int, default=200)
     parser.add_argument("--feed", action="store_true",
                         help="give the port the original input per update; --from/--to select updates")
+    parser.add_argument("--ram", metavar="FIRST:END",
+                        help="with --feed, also list differing RAM bytes in FIRST..END-1 (hex)")
     args = parser.parse_args()
     if args.feed:
-        a = [r for r in original(args.capture, args.reference_tape) if args.first <= r[1] <= args.last]
-        b = [r for r in port(args.rom, args.tape, inputs(args.capture)) if args.first <= r[1] <= args.last]
-        compare(a, b)
+        o, q = {}, {}
+        a = [r for r in original(args.capture, args.reference_tape, o) if args.first <= r[1] <= args.last]
+        b = [r for r in port(args.rom, args.tape, inputs(args.capture), q) if args.first <= r[1] <= args.last]
+        ram = None
+        if args.ram:
+            first, end = (int(v, 16) for v in args.ram.split(":"))
+            ram = (first, end, o, q)
+        compare(a, b, ram)
         return
     a = [r for r in original(args.capture, args.reference_tape) if args.first <= r[0] <= args.last]
     b = [r for r in port(args.rom, args.tape) if args.first <= r[0] <= args.last]

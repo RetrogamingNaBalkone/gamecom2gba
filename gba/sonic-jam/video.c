@@ -27,8 +27,8 @@ static uint16_t free_stack[SLOTS] EWRAM, uploads[SLOTS] EWRAM;
 static uint8_t in_free[SLOTS] EWRAM;
 static unsigned free_count, upload_count, upload_all;
 static int window_x, window_y, window_valid;
-static uint16_t objects[128][4] EWRAM;
-static uint16_t slot[SPRITES] EWRAM;
+static uint16_t objects[128][4] IWRAM;
+static uint16_t slot[SPRITES] IWRAM;
 static unsigned next_tile, object_count, maps_dirty, display;
 static int camera_x, camera_y;
 
@@ -70,6 +70,12 @@ void video_init(void)
     const uint8_t *bezel = video + 32;
     copy16(video, 0x05000000, 16);
     copy16(video, 0x05000200, 16);
+    /* Shade p of a sprite pixel shows (DMPL >> 2p) & 3; index 1 + shade.
+     * Transparency follows the source pixel (Tigerbyte gcbus_dma). */
+    static const uint8_t remap[2][4] = {{1, 1, 2, 3}, {1, 1, 1, 2}};
+    volatile uint16_t *obj = (volatile uint16_t *)0x05000200;
+    for (unsigned b = 0; b < 2; ++b)
+        for (unsigned i = 0; i < 4; ++i) obj[16 * (b + 1) + 1 + i] = ((const uint16_t *)video)[1 + remap[b][i]];
     /* Terrain pixel zero is transparent; the LCD shows its lightest shade there. */
     REG16(0x05000000) = ((const uint16_t *)video)[1];
     fill16(0, VRAM + SB_BEZEL * 0x800, 4 * 1024);
@@ -248,7 +254,7 @@ void video_sprite(unsigned id, int x, int y, unsigned flags, unsigned priority)
             uint16_t *o = objects[object_count++];
             o[0] = (py & 0xff) | (code >> 2) << 14;
             o[1] = ((px + 20) & 0x1ff) | (flags & 3) << 12 | (code & 3) << 14;
-            o[2] = tile | priority << 10;
+            o[2] = tile | priority << 10 | (flags >> 4 & 15) << 12;
         }
         tile += piece[3];
     }
