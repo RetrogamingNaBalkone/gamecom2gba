@@ -2,7 +2,7 @@ param([string]$OutputDirectory, [string]$ZigExe = $env:ZIG_EXE, [string]$GbaFix 
       [switch]$IndyNative, [switch]$IndyCompatibility, [switch]$SkipSonicJam,
       [switch]$IndyOrderedTraffic, [switch]$IndyOrderedMixer, [switch]$IndyStoredContacts,
       [switch]$IndyProfileRanked, [switch]$IndyScheduledMotion, [switch]$IndyScheduledThrottle,
-      [switch]$IndyLegacyNative)
+      [switch]$IndyLegacyNative, [switch]$Re2WeaponTrace)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $explicitIndyTiming = $IndyOrderedTraffic -or $IndyOrderedMixer -or $IndyStoredContacts -or
@@ -25,7 +25,8 @@ $indyVariant = if ($IndyCompatibility) { 'compatibility' }
     else { 'native' }
 if ($IndyProfileRanked) { $indyVariant += '-profile' }
 if (!$OutputDirectory) {
-    $OutputDirectory = if ($IndyNative -or $IndyCompatibility -or $IndyLegacyNative -or
+    $OutputDirectory = if ($Re2WeaponTrace) { "$root/build/resident-evil-2/weapon-trace" }
+                       elseif ($IndyNative -or $IndyCompatibility -or $IndyLegacyNative -or
                            $explicitIndyTiming -or $IndyProfileRanked) { "$root/build/indy-500/$indyVariant" }
                        else { "$root/dist" }
 }
@@ -56,7 +57,9 @@ try {
     $objects = @("$stage/re2-start.o")
     foreach ($source in (Get-ChildItem "$root/gba/resident-evil-2/*.c")) {
         $object = "$stage/re2-$($source.BaseName).o"
-        Run $zig @('cc','-target','thumb-freestanding-eabi','-mcpu=arm7tdmi','-Oz','-ffreestanding','-fno-unwind-tables','-fno-exceptions','-Wall','-Werror','-c',$source.FullName,'-o',$object)
+        $re2Flags = @('cc','-target','thumb-freestanding-eabi','-mcpu=arm7tdmi','-Oz','-ffreestanding','-fno-unwind-tables','-fno-exceptions','-Wall','-Werror')
+        if ($Re2WeaponTrace) { $re2Flags += '-DRE2_TRACE_WEAPON' }
+        Run $zig ($re2Flags + @('-c',$source.FullName,'-o',$object))
         $objects += $object
     }
     Run $zig (@('ld.lld','--oformat=binary','-T',"$root/gba/resident-evil-2/rom.ld") + $objects + @('-o',"$stage/re2.bin"))

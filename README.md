@@ -13,14 +13,14 @@ No game data is included. You supply the ROM, and the converter checks that it i
 | Game | Status |
 |---|---|
 | **Duke Nukem 3D** | Playable, in development. Tested in mGBA and on real GBA hardware. → [How to play](docs/duke3d/duke-nukem-3d.md) |
-| **Resident Evil 2** | Launch confirmed on physical GBA during partial manual testing. The full campaign was completed in mGBA. → [Port status and controls](docs/resident-evil-2/resident-evil-2.md) |
+| **Resident Evil 2** | Launch confirmed on physical GBA during partial manual testing. The full campaign was completed in mGBA. → [Port status and controls](docs/resident-evil-2/resident-evil-2.md) · [Enemy pursuit and collision verification](docs/resident-evil-2/enemy-pursuit.md) |
 | Batman & Robin | Planned |
 | Castlevania | Planned |
 | Fighters Megamix | Planned |
 | **Indy 500** | Complete. Launch confirmed and testing completed on physical GBA. Qualifying, the race and standings pass on all three difficulties in mGBA. → [Port status and controls](docs/indy-500/indy-500.md) |
 | Jurassic Park | Planned |
 | Mortal Kombat Trilogy | Planned |
-| **Sonic Jam** | Pre-alpha. Early gameplay, with sound and music still missing. [Port status and controls](docs/sonic-jam/sonic-jam.md) |
+| **Sonic Jam** | Playable, in development. All twelve acts completed in mGBA, with native opening, menus, sound and music. Physical GBA acceptance pending. [Port status and controls](docs/sonic-jam/sonic-jam.md) |
 
 ## Quick start
 
@@ -37,7 +37,7 @@ For Resident Evil 2, pass your US cartridge dump to the same converter. It write
 
 For Indy 500, pass your US cartridge dump and US external BIOS, in that order. The converter writes `indy-500.gba`. [Build and input details](docs/indy-500/indy-500.md#native-rewrite)
 
-For the Sonic Jam pre-alpha, pass your US cartridge dump. The converter writes `sonic-jam.gba`.
+For Sonic Jam, pass your US cartridge dump. No BIOS is required. The converter writes `sonic-jam.gba`; see the port guide for the isolated Sonic build and current verified ROM.
 
 ## Documentation
 

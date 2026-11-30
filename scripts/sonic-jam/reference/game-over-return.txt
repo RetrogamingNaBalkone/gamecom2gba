@@ -1,0 +1,21 @@
+1200 input
+8 input @2,2
+931 title
+8 input A
+90 game-select
+8 input LEFT
+70 sonic-knuckles
+8 input A
+120 character-select
+8 input A
+286 stage-entry
+60 run RIGHT
+480 further-right RIGHT
+960 first-retry RIGHT
+1440 second-retry RIGHT
+1920 defeat RIGHT
+
+8 input A
+90 returned-game-select
+8 input A
+90 returned-character-select

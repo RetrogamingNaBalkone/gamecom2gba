@@ -1,0 +1,274 @@
+{
+  "02": {
+    "route": "waterfall02.txt",
+    "capture": "reference-waterfall02",
+    "menu": "sonic3-tails.txt",
+    "periods": 31031,
+    "region": [
+      64,
+      56,
+      128,
+      112
+    ],
+    "samples": [
+      {
+        "update": 5153,
+        "frame": 30310,
+        "phase": 0,
+        "original": "030310-waterfall02-phase00.png"
+      },
+      {
+        "update": 5154,
+        "frame": 30319,
+        "phase": 1,
+        "original": "030319-waterfall02-phase01.png"
+      },
+      {
+        "update": 5155,
+        "frame": 30328,
+        "phase": 2,
+        "original": "030328-waterfall02-phase02.png"
+      },
+      {
+        "update": 5156,
+        "frame": 30337,
+        "phase": 3,
+        "original": "030337-waterfall02-phase03.png"
+      },
+      {
+        "update": 5157,
+        "frame": 30345,
+        "phase": 4,
+        "original": "030345-waterfall02-phase04.png"
+      },
+      {
+        "update": 5158,
+        "frame": 30354,
+        "phase": 5,
+        "original": "030354-waterfall02-phase05.png"
+      },
+      {
+        "update": 5159,
+        "frame": 30362,
+        "phase": 6,
+        "original": "030362-waterfall02-phase06.png"
+      },
+      {
+        "update": 5160,
+        "frame": 30370,
+        "phase": 7,
+        "original": "030370-waterfall02-phase07.png"
+      },
+      {
+        "update": 5161,
+        "frame": 30378,
+        "phase": 8,
+        "original": "030378-waterfall02-phase08.png"
+      },
+      {
+        "update": 5162,
+        "frame": 30386,
+        "phase": 9,
+        "original": "030386-waterfall02-phase09.png"
+      },
+      {
+        "update": 5163,
+        "frame": 30394,
+        "phase": 10,
+        "original": "030394-waterfall02-phase10.png"
+      },
+      {
+        "update": 5164,
+        "frame": 30401,
+        "phase": 11,
+        "original": "030401-waterfall02-phase11.png"
+      },
+      {
+        "update": 5165,
+        "frame": 30409,
+        "phase": 12,
+        "original": "030409-waterfall02-phase12.png"
+      },
+      {
+        "update": 5166,
+        "frame": 30416,
+        "phase": 13,
+        "original": "030416-waterfall02-phase13.png"
+      },
+      {
+        "update": 5167,
+        "frame": 30424,
+        "phase": 14,
+        "original": "030424-waterfall02-phase14.png"
+      },
+      {
+        "update": 5168,
+        "frame": 30432,
+        "phase": 15,
+        "original": "030432-waterfall02-phase15.png"
+      }
+    ],
+    "edges": [
+      {
+        "update": 5133,
+        "frame": 30155,
+        "phase": 12,
+        "original": "../reference-waterfall02-edges/030155-waterfall02-left-bottom-edge.png",
+        "region": [
+          184,
+          130,
+          194,
+          148
+        ]
+      },
+      {
+        "update": 5216,
+        "frame": 30818,
+        "phase": 15,
+        "original": "../reference-waterfall02-edges/030818-waterfall02-top-edge.png",
+        "region": [
+          40,
+          0,
+          56,
+          6
+        ]
+      }
+    ]
+  },
+  "03": {
+    "route": "sonic3-campaign.txt",
+    "capture": "reference-waterfall03",
+    "menu": "sonic3-tails.txt",
+    "periods": 53600,
+    "region": [
+      148,
+      32,
+      188,
+      112
+    ],
+    "samples": [
+      {
+        "update": 9073,
+        "frame": 53429,
+        "phase": 0,
+        "original": "053429-waterfall03-phase00.png"
+      },
+      {
+        "update": 9074,
+        "frame": 53435,
+        "phase": 1,
+        "original": "053435-waterfall03-phase01.png"
+      },
+      {
+        "update": 9075,
+        "frame": 53448,
+        "phase": 2,
+        "original": "053448-waterfall03-phase02.png"
+      },
+      {
+        "update": 9076,
+        "frame": 53459,
+        "phase": 3,
+        "original": "053459-waterfall03-phase03.png"
+      },
+      {
+        "update": 9077,
+        "frame": 53471,
+        "phase": 4,
+        "original": "053471-waterfall03-phase04.png"
+      },
+      {
+        "update": 9078,
+        "frame": 53484,
+        "phase": 5,
+        "original": "053484-waterfall03-phase05.png"
+      },
+      {
+        "update": 9079,
+        "frame": 53493,
+        "phase": 6,
+        "original": "053493-waterfall03-phase06.png"
+      },
+      {
+        "update": 9080,
+        "frame": 53499,
+        "phase": 7,
+        "original": "053499-waterfall03-phase07.png"
+      },
+      {
+        "update": 9081,
+        "frame": 53506,
+        "phase": 8,
+        "original": "053506-waterfall03-phase08.png"
+      },
+      {
+        "update": 9082,
+        "frame": 53513,
+        "phase": 9,
+        "original": "053513-waterfall03-phase09.png"
+      },
+      {
+        "update": 9083,
+        "frame": 53519,
+        "phase": 10,
+        "original": "053519-waterfall03-phase10.png"
+      },
+      {
+        "update": 9084,
+        "frame": 53531,
+        "phase": 11,
+        "original": "053531-waterfall03-phase11.png"
+      },
+      {
+        "update": 9085,
+        "frame": 53542,
+        "phase": 12,
+        "original": "053542-waterfall03-phase12.png"
+      },
+      {
+        "update": 9086,
+        "frame": 53549,
+        "phase": 13,
+        "original": "053549-waterfall03-phase13.png"
+      },
+      {
+        "update": 9087,
+        "frame": 53561,
+        "phase": 14,
+        "original": "053561-waterfall03-phase14.png"
+      },
+      {
+        "update": 9088,
+        "frame": 53574,
+        "phase": 15,
+        "original": "053574-waterfall03-phase15.png"
+      }
+    ],
+    "edges": [
+      {
+        "update": 8868,
+        "frame": 52046,
+        "phase": 3,
+        "original": "../reference-waterfall03-edges/052046-waterfall03-top-edge.png",
+        "region": [
+          0,
+          98,
+          20,
+          116
+        ]
+      },
+      {
+        "update": 9073,
+        "frame": 53429,
+        "phase": 0,
+        "original": "053429-waterfall03-phase00.png",
+        "region": [
+          112,
+          108,
+          124,
+          116
+        ]
+      }
+    ]
+  }
+}

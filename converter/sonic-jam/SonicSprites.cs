@@ -6,7 +6,8 @@ using System.IO;
 // pieces. Sprite N is the descriptor at 801E + 5N, drawn as a masked page pair.
 internal static class SonicSprites
 {
-    internal const int First = 0x801e, Count = 967;
+    internal const int First = 0x801e, Descriptors = 967, Count = Descriptors + 29 + 7;
+    static readonly int[] SinglePassClouds = {0x9252, 0x8fa5, 0x9239, 0x8ff5, 0x91e4, 0x9167, 0x90d6};
 
     static bool Valid(int w, int h)
     {
@@ -73,7 +74,10 @@ internal static class SonicSprites
         for (int i = 0; i < Count; i++) output.Write(0);
         for (int i = 0; i < Count; i++) {
             int desc = First + 5 * i;
-            int w = SonicConversion.B(0x22, desc), h = SonicConversion.B(0x22, desc + 1);
+            bool terrain = i >= Descriptors && i < Descriptors + 29;
+            bool singlePass = i >= Descriptors + 29;
+            if (singlePass) desc = SinglePassClouds[i - Descriptors - 29];
+            int w = terrain ? 16 : SonicConversion.B(0x22, desc), h = terrain ? 16 : SonicConversion.B(0x22, desc + 1);
             int columns = (w + 7) / 8, rows = (h + 7) / 8;
             var pieces = new List<int[]>();
             var cx = new List<int>(Chunks(columns));
@@ -85,11 +89,39 @@ internal static class SonicSprites
             // hundred sprites (the bosses' explosions), so a sprite takes the
             // fewest pieces unless that more than doubles its tiles.
             var cover = Cover(columns, rows);
-            if (cover.Count < pieces.Count && Tiles(cover) <= 2 * Tiles(pieces)) pieces = cover;
+            // These far-cloud pictures repeat across the LCD alongside the
+            // boss explosion. Two padded pieces keep the full scene within
+            // OAM; their shared cached graphics cost 96 and 36 tiles rather
+            // than 45 and 10 (the font reserves the final 64 OBJ tiles).
+            bool crowdedCloud = !terrain && (desc == 0x9257 || desc == 0x8ef1);
+            // Split at X32, not X64: an off-left cloud can then discard its
+            // first piece while the wider second piece covers the remainder.
+            // Off-right copies still discard the second piece. This saves an
+            // OAM entry on the boss scene's clipped copies without a pixel
+            // change. The narrow cloud pays two additional padded tiles.
+            if (crowdedCloud)
+                cover = new List<int[]> {
+                    new[] {0, 0, 4, rows > 1 ? 8 : 1},
+                    new[] {4, 0, 8, rows > 1 ? 8 : 4}
+                };
+            if (cover.Count < pieces.Count && (crowdedCloud || Tiles(cover) <= 2 * Tiles(pieces))) pieces = cover;
             int padW = 0, padH = 0;
             foreach (var p in pieces) { padW = Math.Max(padW, p[0] + p[2]); padH = Math.Max(padH, p[1] + p[3]); }
             var image = new byte[padH * 8, padW * 8];
-            SonicConversion.Descriptor(image, desc, 0, 0, true);
+            if (terrain) {
+                int cell = i - Descriptors;
+                // 25:6748 calls the same paired-page draw as terrain:
+                // page 48 image, page 49 mask (20:4C13).
+                SonicConversion.Blit(image, 0x48, (cell & 15) * 16, cell & 0xf0, 16, 16, 0, 0, true);
+            } else {
+                SonicConversion.Descriptor(image, desc, 0, 0, !singlePass);
+                // S&K clouds use a single transparent image pass (DMA bit0=0),
+                // rather than the image/mask pair used by the other games.
+                if (singlePass)
+                    for (int y = 0; y < image.GetLength(0); ++y)
+                        for (int x = 0; x < image.GetLength(1); ++x)
+                            if (image[y, x] == 1) image[y, x] = 0;
+            }
             // Drop pieces without a visible pixel.
             pieces.RemoveAll(p => {
                 for (int y = p[1] * 8; y < (p[1] + p[3]) * 8; y++)
@@ -97,6 +129,10 @@ internal static class SonicSprites
                         if (image[y, x] != 0) return false;
                 return true;
             });
+            // Title, GAME OVER and stage-clear backgrounds are native BG
+            // pictures (SonicScreens), so descriptor 8ED3 has no OBJ caller.
+            // Keep its dimensions/ID but omit the duplicate 548 OBJ tiles.
+            if (!terrain && !singlePass && desc == 0x8ed3) pieces.Clear();
 
             long here = file.Position;
             file.Position = start + 4 + 4 * i;

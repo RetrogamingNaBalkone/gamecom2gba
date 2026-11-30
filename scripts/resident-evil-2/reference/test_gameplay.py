@@ -518,6 +518,7 @@ def main():
     p.add_argument("--core",type=Path,default=os.environ.get("MGBA_LIBRETRO"))
     p.add_argument("--bios-font",action="store_true",help="verify the external BIOS text against Tigerbyte")
     p.add_argument("--campaign",action="store_true",help="play the post-load campaign tape through the finale")
+    p.add_argument("--campaign-tape",type=Path,help="replay a candidate's recorded ordinary-input campaign")
     args=p.parse_args()
     core=args.core or next((Path(os.environ["LOCALAPPDATA"])/"Programs/mGBA").glob("libretro-*/mgba_libretro.dll"))
     rom=args.rom.read_bytes()
@@ -529,8 +530,8 @@ def main():
     inventory_pause(core,rom)
     save,state=first_checkpoint(core,rom)
     reload_checkpoint(core,rom,save,state)
-    if args.campaign:
-        campaign_replay(core,rom,save,state)
+    if args.campaign or args.campaign_tape:
+        campaign_replay(core,rom,save,state,args.campaign_tape)
 
 
 if __name__=="__main__":

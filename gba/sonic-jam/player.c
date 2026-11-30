@@ -12,6 +12,7 @@
  */
 #include "player.h"
 #include "sonic.h"
+#include "audio.h"
 #include "video.h"
 #include "enemies.h"
 #include "objects.h"
@@ -52,14 +53,25 @@ static void set_action(int reset)
 static void set(unsigned action) { ram[ACTION] = action; set_action(1); }
 static void pose_offset(int *x, int *y);
 
-/* 20:488A. Sound is not played yet. */
-static void sound(unsigned id) { (void)id; }
+/* 20:488A: dispatch a cartridge effect to the native mixer. */
+static void sound(unsigned id) { sonic_sound(id); }
 
 static const int8_t *loop_offset(unsigned pos);
 static void platforms_start(void);
+static void collision_start(void);
+static uint32_t cached_banks[0x20000 / 4] EWRAM;
 
 void player_start(void)
 {
+    if (cart_banks != (const uint8_t *)cached_banks) {
+        const uint32_t *source = (const uint32_t *)cart_banks;
+        for (unsigned i = 0; i < COUNT(cached_banks); ++i) cached_banks[i] = source[i];
+        /* The audio IRQ may read cart_banks during this copy. Publish only
+         * after every EWRAM store; ARM7 needs no additional CPU barrier. */
+        __asm__ volatile("" ::: "memory");
+        cart_banks = (const uint8_t *)cached_banks;
+    }
+    collision_start();
     loop_offset(0);
     /* 29:69FE */
     for (unsigned i = 0; i < 8; ++i) ram[0x2b8 + i] = 0xff;
@@ -142,6 +154,8 @@ static void transitions(void)
                     ram[ACTION] = next;
                     set_action(1);
                     if (ram[ACTION] == 0x21 && ram[0x2b7] > 0x50) { next = 0x22; continue; }
+                    /* 23:6136: a new flight stroke cancels jump velocity. */
+                    if (ram[ACTION] == 0x21) { ram[VY] = 0; ram[DY] = 0xef; }
                     break;
                 }
                 break;
@@ -320,12 +334,19 @@ static void air_control(void)
         }
     }
     int push = s8(ram[AIR]) >> 4;
-    if (ram[ACTION] != 0x24 && ram[ACTION] >= 0x21) return;
+    if (ram[ACTION] != 0x24 && ram[ACTION] >= 0x21) {
+        /* 29:69E4: flight/glide actions have gentler gravity. The higher
+         * action group falls at a fixed step instead of taking air input. */
+        if (ram[ACTION] >= 0x28) { ram[DY] = 2; return; }
+        if (S8(DY) <= 0x0c) ram[DY] += 2;
+        ram[DX] += push;
+        return;
+    }
     ram[DX] += push;
     if (S8(DY) < 0x5c) {
         if (ram[GROUND] & 0x20) ram[DY]--;
         ram[DY] += 8;
-    }
+    } else ram[DY] = 0x64; /* 29:69E0: clamp, not retain the previous step. */
 }
 
 /* 29:6724 */
@@ -352,10 +373,55 @@ static int section_near(unsigned bank, unsigned p)
 
 typedef int (*Shapes)(unsigned list, int *step);
 
+/* Immutable collision placements, decoded once with the original order.
+ * Bounds cover all twelve whitelisted level records (46 / 339 maximum). */
+struct CollisionSection { int16_t x, y, w, h; uint16_t first, count; };
+struct CollisionTile { int16_t x, y; uint16_t list; };
+static struct CollisionSection collision_sections[46] EWRAM;
+static struct CollisionTile collision_tiles[339] EWRAM;
+static unsigned collision_count;
+static void collision_start(void)
+{
+    collision_count = 0;
+    unsigned d = descriptor(), bank = rb(0x27, d), p = rw(0x27, d + 1) + 4;
+    unsigned shapes = rw(0x27, d + 0xb), count = rb(bank, p++), used = 0;
+    if (count > COUNT(collision_sections)) return;
+    for (unsigned i = 0; i < count; ++i, p += 6) {
+        unsigned section = rw(bank, p), n = rb(bank, section + 4);
+        if (used + n > COUNT(collision_tiles)) return;
+        struct CollisionSection *s = collision_sections + i;
+        s->x = (int16_t)rw(bank, p + 2); s->y = (int16_t)rw(bank, p + 4);
+        s->w = (int16_t)rw(bank, section); s->h = (int16_t)rw(bank, section + 2);
+        s->first = (uint16_t)used; s->count = (uint16_t)n;
+        for (unsigned j = 0, q = section + 5; j < n; ++j, q += 5) {
+            struct CollisionTile *t = collision_tiles + used++;
+            t->x = (int16_t)(s->x + (int16_t)rw(bank, q + 1));
+            t->y = (int16_t)(s->y + (int16_t)rw(bank, q + 3));
+            t->list = (uint16_t)rw(0x2e, shapes + 2 * rb(bank, q));
+        }
+    }
+    collision_count = count;
+}
+
 /* Walk the metatiles of nearby sections (23:6BA3, 23:714E, 23:7422). The
  * visitor sees F0/F2 at the placement origin. It returns nonzero to stop. */
 static int each_metatile(Shapes visit, int *step, int feet)
 {
+    if (collision_count) {
+        for (unsigned i = 0; i < collision_count; ++i) {
+            if (feet) { SW(PX, W(CAM_X) + ram[SX]); SW(PY, W(CAM_Y) + ram[SY] + 0xe); }
+            const struct CollisionSection *s = collision_sections + i;
+            int px = W(PX), py = W(PY), x = s->x, y = s->y;
+            if (x > px ? x > px + 0xc8 : x + s->w < px - 0xc8) continue;
+            if (y > py ? y > py + 0xa0 : y + s->h < py - 0xa0) continue;
+            for (unsigned j = 0; j < s->count; ++j) {
+                const struct CollisionTile *t = collision_tiles + s->first + j;
+                SW(F0, t->x); SW(F2, t->y);
+                if (visit(t->list, step)) return 1;
+            }
+        }
+        return 0;
+    }
     unsigned d = descriptor(), bank = rb(0x27, d), p = rw(0x27, d + 1) + 4;
     unsigned shapes = rw(0x27, d + 0xb);
     for (unsigned sections = rb(bank, p++); sections; --sections, p += 6) {
@@ -1788,6 +1854,7 @@ static void move(void)
     camera_y();
     ram[0x237] = (uint8_t)(old_x - W(PX));
     ram[0x238] = (uint8_t)(old_y - W(PY));
+
 }
 
 /* 29:6EF4: walk, fast walk and run by speed; stop when the speed is zero. */
@@ -2006,6 +2073,7 @@ void player_update(unsigned keys)
     camera_x();
     camera_y();
     look();
+
 }
 
 void player_pose(void)

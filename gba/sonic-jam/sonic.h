@@ -7,11 +7,18 @@
 #define EWRAM __attribute__((section(".ewram"), aligned(4)))
 /* Fast internal work RAM for data that the hot loops touch (zeroed at boot). */
 #define IWRAM __attribute__((section(".iwram"), aligned(4)))
+#if defined(__arm__) || defined(__thumb__)
+#define SONIC_HOT __attribute__((target("arm"), section(".iwram.code")))
+#else
+#define SONIC_HOT
+#endif
 #define COUNT(x) (sizeof(x) / sizeof((x)[0]))
 
 /* Converter sections (converter/sonic-jam/SonicConversion.cs). */
-enum { SECTION_VIDEO, SECTION_SCREENS, SECTION_LEVELS, SECTION_SPRITES, SECTION_TABLES };
+enum { SECTION_VIDEO, SECTION_SCREENS, SECTION_LEVELS, SECTION_SPRITES, SECTION_TABLES, SECTION_AUDIO };
 const uint8_t *section(unsigned id);
+/* Publish the raw-key edge and discard the independent BIOS-style event. */
+unsigned sonic_input_poll(void);
 
 /* Cartridge banks 20-2F as copied by the converter. Addresses use the CPU
  * window of the original, so 27:8630 reads bank 27 at offset 0630. */
@@ -26,7 +33,7 @@ static inline unsigned rw(unsigned bank, unsigned pc)
     const uint8_t *p = cart(bank, pc);
     return p[0] << 8 | p[1];
 }
-static inline int sbyte(unsigned value) { return (int8_t)value; }
+#define sbyte(value) ((int8_t)(value))
 
 /* GBA keys, active high. */
 enum {

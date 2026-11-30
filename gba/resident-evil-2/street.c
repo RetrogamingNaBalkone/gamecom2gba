@@ -5,6 +5,8 @@
 #include "progress.h"
 #include "campaign.h"
 #include "special.h"
+#include "encounter.h"
+#include "combat.h"
 
 #include "actor.h"
 
@@ -15,13 +17,6 @@ static unsigned enemy_delay[3];
 static unsigned armed, grabbed, pending_grab, player_delay, struck;
 static unsigned random_calls;
 static unsigned encounter_mask,encounter_byte;
-/* Bank 22:62B3 retains two previous rooms. Type 13 has a distinct
- * re-entry animation in 22:61A8. A missing boss stays missing. */
-struct BossRoom {
-    unsigned key,health;
-};
-static struct BossRoom previous_boss_rooms[2];
-static unsigned current_boss_room;
 static unsigned paint_id;
 static const uint8_t *cache[48];
 static unsigned last_used[48];
@@ -70,6 +65,62 @@ static const uint8_t *sequence(const struct Re2Actor *actor)
     return data + word(data+word(data)+4*index);
 }
 
+#ifdef RE2_TRACE_WEAPON
+/* Private diagnostic build only. A normal mGBA .ss0 retains this ring, so an
+ * intermittent visual fault can be inspected together with its preceding input.
+ * Packed fields avoid duplicating the actor/inventory signatures used by probes. */
+static volatile struct {
+    uint32_t magic[2],version,words,capacity,cursor,tick;
+    uint32_t entries[128][16];
+} weapon_trace __attribute__((section(".ewram"),aligned(4),used));
+static unsigned trace_held,trace_pressed,trace_last_pose;
+
+static void trace_weapon(unsigned event)
+{
+    unsigned id=re2_inventory_state.weapon;
+    unsigned key=(player.action<<24)|(player.frame<<16)|(player.depth<<12)|
+                 (player.facing<<8)|id;
+    if (event==5 && trace_last_pose==key) return;
+    trace_last_pose=key;
+    const uint8_t *s=sequence(&player),*pose=0;
+    if (s!=data && player.frame<word(s)) pose=data+word(s+8+8*player.frame);
+    unsigned ready=(id==1?0x20:id==2?0x28:0x18)+player.facing;
+    unsigned draw=(id==1?0x38:id==2?0x40:0x30)+player.facing;
+    unsigned fire=(id==1?0x50:id==2?0x58:0x48)+player.facing;
+    uint32_t fields[16]={
+        weapon_trace.tick,event,trace_held|(trace_pressed<<16),
+        re2_progress[0x268]|(id<<8)|(re2_inventory_state.magazine<<16)|
+            (re2_inventory_state.reserve<<24),
+        armed|(grabbed<<8)|(pending_grab<<16)|(struck<<24),
+        player.kind|(player.depth<<8)|(player.facing<<16)|(player.health<<24),
+        player.frame|(player.action<<16),(uint32_t)player.x,(uint32_t)player.y,
+        (uint32_t)s,(uint32_t)pose,ready|(draw<<8)|(fire<<16),
+        pose && pose[3] ? (uint32_t)(data+word(pose+8)) : 0,
+        pose && pose[3]>1 ? (uint32_t)(data+word(pose+16)) : 0,
+        re2_progress[0x208]|(re2_progress[0x209]<<8)|(re2_progress[0x239]<<16),
+        *(volatile uint16_t *)0x04000108
+    };
+    unsigned slot=weapon_trace.cursor%128;
+    for (unsigned i=0;i<16;++i) weapon_trace.entries[slot][i]=fields[i];
+    ++weapon_trace.cursor;
+}
+
+static void trace_weapon_reset(void)
+{
+    weapon_trace.magic[0]=0x57324552; /* RE2WPN1\0 */
+    weapon_trace.magic[1]=0x00314e50;
+    weapon_trace.version=1;
+    weapon_trace.words=16;
+    weapon_trace.capacity=128;
+    weapon_trace.cursor=weapon_trace.tick=0;
+    trace_held=trace_pressed=0;
+    trace_last_pose=~0u;
+}
+#define TRACE_WEAPON(event) trace_weapon(event)
+#else
+#define TRACE_WEAPON(event) ((void)0)
+#endif
+
 static const uint8_t *room_entry(void)
 {
     unsigned area=re2_progress[0x208];
@@ -91,29 +142,26 @@ static void load_room(void)
     }
 }
 
+static void store_player(void);
+
+static void load_foes(void)
+{
+    for (unsigned i=0;i<3;++i) {
+        const uint8_t *p=re2_progress+0x217+9*i;
+        foes[i]=(struct Re2Actor){p[0],p[1]>>4,p[1]&15,p[4],p[5],
+                                 p[2],p[3],p[6],0,0};
+        enemy_delay[i]=0;
+    }
+}
+
 static void spawn(void)
 {
     struck=0;
     pending_grab=0;
     re2_progress[0xc3]&=0x1f;
     snap_walk();
-    unsigned area=re2_progress[0x208];
-    unsigned key=area==6 ? camera+1 : 0;
-    unsigned saved_hp=0,from_cache=0;
-    if (key && current_boss_room) {
-        unsigned found=previous_boss_rooms[0].key==key?0:1;
-        if (previous_boss_rooms[found].key==key) {
-            from_cache=1;
-            saved_hp=previous_boss_rooms[found].health;
-        }
-        if (previous_boss_rooms[0].key!=key) previous_boss_rooms[1]=previous_boss_rooms[0];
-        unsigned health=0;
-        for (unsigned i=0;i<3;++i) if (foes[i].kind==13) health=foes[i].health;
-        previous_boss_rooms[0]=(struct BossRoom){current_boss_room,health};
-    } else {
-        previous_boss_rooms[0].key=previous_boss_rooms[1].key=0;
-    }
-    current_boss_room=key;
+    store_player();
+    unsigned restored=re2_encounter_enter();
     const uint8_t *room=room_entry();
     const uint8_t *list=room?data+word(room+8):0;
     encounter_mask=0;
@@ -135,6 +183,10 @@ static void spawn(void)
             encounter_byte=0x253+ordinal/8;
             if (!(re2_progress[encounter_byte]&encounter_mask)) list=0;
         }
+    }
+    if (restored) {
+        load_foes();
+        return;
     }
     for (unsigned i=0;i<3;++i) {
         enemy_delay[i]=0;
@@ -167,40 +219,25 @@ static void spawn(void)
                  (re2_progress[0x20a]==0x19 && !(re2_progress[0xc2]&32)))))
                 e->kind=0;
             if (kind==13 && re2_progress[0x20a]==0x19) { e->x=160; e->action=6; }
-            if (kind==13 && from_cache) e->kind=0;
             e->y=lane_y[e->depth];
         }
         list+=4;
     }
-    if (saved_hp && !(re2_progress[0xc2]&64)) {
-        unsigned trapped=re2_progress[0xc2]&32;
-        foes[0]=(struct Re2Actor){13,6,1,trapped?6:1,0,trapped?160:180,123,saved_hp,0,0};
-    }
+    unsigned count=0;
+    for (unsigned i=0;i<3;++i) count+=foes[i].kind!=0;
+    re2_progress[0x25d]=count;
 }
 
-static void follow_cached_boss(void)
+static void follow_cached_enemy(void)
 {
-    struct BossRoom *previous=&previous_boss_rooms[0];
-    if (!previous->health || !current_boss_room || (re2_progress[0xc2]&64)) return;
-    const uint8_t *room=room_entry();
-    if (!room) return;
-    const uint8_t *entry=data+word(room+8);
-    while (*entry!=255) entry+=4;
-    for (++entry;*entry!=255;entry+=3) {
-        if (entry[0]+1!=previous->key) continue;
-        /* The lane/occupancy check at 20:4DBD uses the active camera byte
-         * as its obstruction X in this area. 20:4D79 caps Leon at X=100. */
-        if (player.x>100 || (!player.depth && player.x>(int)camera-18 &&
-                                            player.x<(int)camera+18)) return;
-        unsigned slot=0;
-        while (slot<3 && foes[slot].kind) ++slot;
-        if (slot==3 || re2_actor_random(120)!=100) return;
-        unsigned lane=entry[1]&15;
-        foes[slot]=(struct Re2Actor){13,entry[1]>>4,lane,2,0,entry[2],lane_y[lane],previous->health,0,0};
-        previous->health=0;
-        enemy_delay[slot]=0;
-        return;
-    }
+    store_player();
+    unsigned slot=re2_encounter_follow();
+    if (!slot) return;
+    --slot;
+    const uint8_t *p=re2_progress+0x217+9*slot;
+    foes[slot]=(struct Re2Actor){p[0],p[1]>>4,p[1]&15,p[4],p[5],
+                                p[2],p[3],p[6],0,0};
+    enemy_delay[slot]=0;
 }
 
 static int cached_chunk(const uint8_t *image)
@@ -213,8 +250,10 @@ static int cached_chunk(const uint8_t *image)
         }
         if (last_used[i]<last_used[oldest]) oldest=i;
     }
-    if (last_used[oldest]==paint_id || !re2_video_obj_tiles(16*oldest,image,16))
+    if (last_used[oldest]==paint_id || !re2_video_obj_tiles(16*oldest,image,16)) {
+        TRACE_WEAPON(8);
         return -1;
+    }
     cache[oldest]=image;
     last_used[oldest]=paint_id;
     return (int)oldest;
@@ -276,6 +315,7 @@ static void draw_actor(const struct Re2Actor *a)
 
 static void paint(void)
 {
+    TRACE_WEAPON(5);
     for (unsigned i=24;i<tile_slots;++i) re2_video_hide(i);
     tile_slots=24;
     ++paint_id;
@@ -352,10 +392,21 @@ static void load_player(void)
     player.frame=0;
 }
 
+static int campaign_step(unsigned direction,int dx,int dy)
+{
+    /* 23:63A4 marks backsteps; 24:6021 reverses travel and 24:63B7
+     * reverses the destination facing. Keep this flag local to the step. */
+    unsigned flags=re2_progress[0x28b];
+    re2_progress[0x28b]=(flags&~8u)|(direction!=player.facing?8u:0u);
+    int result=re2_campaign_move(player.facing,dx,dy);
+    re2_progress[0x28b]=flags;
+    return result;
+}
+
 static int move(unsigned direction,int dx,int dy)
 {
     store_player();
-    int result=re2_campaign_move(direction,dx,dy);
+    int result=campaign_step(direction,dx,dy);
     if (result==0) {
         player.x+=dx;
         player.y+=dy;
@@ -528,6 +579,7 @@ static void hit_enemy(void)
 
 static void weapon(void)
 {
+    TRACE_WEAPON(3);
     unsigned dir=player.facing;
     unsigned weapon_id=re2_inventory_state.weapon;
     unsigned knife=weapon_id==1;
@@ -589,11 +641,16 @@ static unsigned firing(void)
 
 static void grab_zombie(struct Re2Actor *enemy)
 {
+    TRACE_WEAPON(7);
     grabbed=(unsigned)(enemy-foes)+1;
-    unsigned left=enemy->x<=player.x;
-    player.facing=left?6:2;
-    player.x=enemy->x+(left?14:-14);
-    re2_actor_action(&player,left?0x6f:0x6e);
+    /* A depth step selects its destination lane before its feet land.
+     * If a grab interrupts frames 1/2, keep the occupied source plane;
+     * using the destination's side grab makes Leon jump in size. */
+    if (player.action>=0x6a && player.action<=0x6d && player.frame<3) {
+        for (unsigned depth=0;depth<3;++depth)
+            if (player.y==lane_y[depth]) player.depth=depth;
+    }
+    re2_zombie_grab_pose(&player,enemy);
     re2_actor_advance(&player);
     player_delay=player_hold();
 }
@@ -643,7 +700,10 @@ static void update_player(unsigned held)
     }
     if (player.action==0x76 || player.action==0x77) {
         player.x+=re2_actor_advance(&player);
-        if (!player.frame) re2_actor_action(&player,direction);
+        if (!player.frame) {
+            TRACE_WEAPON(4);
+            re2_actor_action(&player,direction);
+        }
         return;
     }
     if (grabbed) {
@@ -666,7 +726,8 @@ static void update_player(unsigned held)
                 grabbed=0;
             }
         } else if (!player.frame && player.action<0x72) {
-            re2_actor_action(&player,direction==6?0x73:0x72);
+            static const uint8_t recoil[]={0x75,0x72,0x74,0x73};
+            re2_actor_action(&player,recoil[direction/2]);
             re2_actor_advance(&player);
         }
         return;
@@ -720,7 +781,7 @@ static void update_player(unsigned held)
         int x=re2_project_x(re2_progress[0x208],camera,player.x,previous,next);
         player.depth=(unsigned)next;
         store_player();
-        if (re2_campaign_move(forward,x-player.x,lane_y[next]-player.y)) {
+        if (campaign_step(forward,x-player.x,lane_y[next]-player.y)) {
             player.depth=previous;
             re2_actor_action(&player,direction);
             return;
@@ -870,7 +931,16 @@ static void move_zombie(struct Re2Actor *enemy,int motion)
     /* 21:67E2 checks the camera bounds before writing the new byte
      * coordinate. The left-edge check at 24:60FA rejects underflow. */
     int x=enemy->x+motion;
-    if ((unsigned)x<200) enemy->x=x;
+    if ((unsigned)x<200 && !re2_campaign_enemy_blocked(enemy->facing,
+            enemy->x,enemy->y,enemy->depth,motion,0)) enemy->x=x;
+}
+
+static int zombie_depth_clear(const struct Re2Actor *enemy,unsigned next)
+{
+    if (next>=3) return 0;
+    int x=re2_project_x(re2_progress[0x208],camera,enemy->x,enemy->depth,next);
+    return !re2_campaign_enemy_blocked(next>enemy->depth?0:4,enemy->x,enemy->y,next,
+                                       x-enemy->x,lane_y[next]-enemy->y);
 }
 
 static void update_enemy(struct Re2Actor *enemy)
@@ -932,8 +1002,9 @@ static void update_enemy(struct Re2Actor *enemy)
         enemy->action==0x1a) {
         re2_actor_advance(enemy);
         if (!enemy->frame) {
-            if ((enemy->facing==0 && player.depth>enemy->depth) ||
-                (enemy->facing==4 && player.depth<enemy->depth)) {
+            unsigned next_depth=enemy->facing==0?enemy->depth+1:enemy->depth-1;
+            if (((enemy->facing==0 && player.depth>enemy->depth) ||
+                (enemy->facing==4 && player.depth<enemy->depth)) && zombie_depth_clear(enemy,next_depth)) {
                 enemy->depth=enemy->facing==0?enemy->depth+1:enemy->depth-1;
                 re2_actor_action(enemy,enemy->facing==0?0x0e:0x0f);
             } else {
@@ -972,7 +1043,8 @@ static void update_enemy(struct Re2Actor *enemy)
         enemy->facing=dx>0?2:6;
         if (!rising) move_zombie(enemy,re2_actor_advance(enemy));
         if (rising || !enemy->frame) {
-            if (range<20 && player.depth!=enemy->depth) {
+            unsigned next_depth=player.depth>enemy->depth?enemy->depth+1:enemy->depth-1;
+            if (range<20 && player.depth!=enemy->depth && zombie_depth_clear(enemy,next_depth)) {
                 int back=player.depth>enemy->depth;
                 enemy->depth=back?enemy->depth+1:enemy->depth-1;
                 enemy->facing=back?0:4;
@@ -998,6 +1070,7 @@ static void update_enemy(struct Re2Actor *enemy)
 
 void re2_street_resume(void)
 {
+    TRACE_WEAPON(6);
     last_clock=clock_now();
     snap_walk();
     player.health=re2_progress[0x238];
@@ -1010,7 +1083,11 @@ void re2_street_resume(void)
 void re2_street_enter(const uint8_t *assets)
 {
     data=assets;
-    current_boss_room=0;
+#ifdef RE2_TRACE_WEAPON
+    trace_weapon_reset();
+#endif
+    re2_encounter_init(assets);
+    for (unsigned i=0;i<3;++i) foes[i].kind=foes[i].health=0;
     camera=re2_progress[0x209];
     elapsed=fire_pressed=armed=grabbed=0;
     player_delay=4;
@@ -1025,6 +1102,12 @@ void re2_street_enter(const uint8_t *assets)
 
 void re2_street_tick(unsigned held,unsigned pressed)
 {
+#ifdef RE2_TRACE_WEAPON
+    ++weapon_trace.tick;
+    trace_held=held;
+    trace_pressed=pressed;
+#endif
+    if (pressed&256) TRACE_WEAPON(1);
     if ((pressed&256) && grabbed && foes[grabbed-1].kind<=3 && player.health) {
         struct Re2Actor *e=&foes[grabbed-1];
         grabbed=0; armed=0;
@@ -1037,6 +1120,7 @@ void re2_street_tick(unsigned held,unsigned pressed)
         fire_pressed=0;
         if (player.action<0x30) player_delay=1;
     }
+    if (pressed&256) TRACE_WEAPON(2);
     if ((pressed&1) && !armed && !grabbed && player.health) {
         store_player();
         re2_inventory_store();
@@ -1079,7 +1163,7 @@ void re2_street_tick(unsigned held,unsigned pressed)
     do {
         elapsed-=hold;
         actor_audio();
-        follow_cached_boss();
+        follow_cached_enemy();
         if (--player_delay==0) {
             int old_x=player.x;
             unsigned old_camera=camera;

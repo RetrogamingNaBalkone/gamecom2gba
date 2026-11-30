@@ -7,6 +7,7 @@ int re2_project_x(unsigned area, unsigned camera, int x, unsigned from_depth, un
 /* Direction is the cartridge facing nibble: 0 back, 2 right, 4 front, 6 left.
    Returns zero for an unobstructed step, one for a wall, two after a transition. */
 int re2_campaign_move(unsigned direction, int dx, int dy);
+int re2_campaign_enemy_blocked(unsigned direction,int x,int y,unsigned lane,int dx,int dy);
 /* Returns one after an interaction. Scene requests use the cartridge RAM flags. */
 int re2_campaign_action(void);
 int re2_pickup_pending(void);

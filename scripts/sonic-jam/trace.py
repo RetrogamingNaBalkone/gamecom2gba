@@ -34,13 +34,29 @@ def row(updates, ram):
             b(0xe3), b(0xe4), b(0xec), b(0xee), w(0x25a))
 
 
+def gameplay_line(lines):
+    """Find movement after the stage-entry marker, excluding menu RIGHTs."""
+    entered = False
+    has_entry = any(any(label in line.split() for label in ("stage-entry", "entered")) for line in lines)
+    for i, line in enumerate(lines):
+        words = line.partition("#")[0].split()
+        if len(words) < 2:
+            continue
+        if words[1] in ("stage-entry", "entered"):
+            entered = True
+        if (entered or not has_entry) and "RIGHT" in (k.upper() for k in words[2:]):
+            return i
+    raise ValueError("tape never holds RIGHT during gameplay")
+
+
 def tape_start(lines):
     frame = 0
-    for line in lines:
+    start = gameplay_line(lines)
+    for i, line in enumerate(lines):
         words = line.partition("#")[0].split()
         if not words:
             continue
-        if "RIGHT" in (k.upper() for k in words[2:]):
+        if i == start:
             return frame
         frame += int(words[0])
     raise ValueError("tape never holds RIGHT")
@@ -74,7 +90,18 @@ def inputs(capture):
     in bits 0-7 and, with bit 9, the clock 020E/020F in bits 16-31. The
     clock follows the update pace, which the feed decouples, and the stage
     clear tally (23:7E1F) scores the minutes."""
-    return {n: ram[0xea] | 0x200 | ram[0x20e] << 16 | ram[0x20f] << 24 for _, n, ram in snapshots(capture)}
+    feed, previous = {}, None
+    for _, n, ram in snapshots(capture):
+        bits = ram[0xea]
+        if ram[0xdf] == 0x24 and previous is not None:
+            # The victory pose suppresses decoded EA, while 23:7E8A/7EA9
+            # still read BIOS A at 0213/0214 to accelerate the tally. At
+            # entry 6053 those raw keys already belong to the next pass,
+            # so the previous snapshot supplies A for the completed pass.
+            bits = (bits & ~0x80) | (0x80 if previous[0x213] & 0x10 else 0)
+        feed[n] = bits | 0x200 | ram[0x20e] << 16 | ram[0x20f] << 24
+        previous = ram
+    return feed
 
 
 def original(capture, tape, memory=None):
@@ -95,7 +122,7 @@ def port(rom, tape, feed=None, snapshot=None):
     start = tape_start(lines)
     if feed is not None:
         # Keep the menus of the tape; the level input comes from the feed.
-        lines = lines[:next(i for i, line in enumerate(lines) if "RIGHT" in line.upper().split())]
+        lines = lines[:gameplay_line(lines)]
         lines.append(f"{len(feed) * 12 + 600} fed")
     out, seen = [], {"base": None, "last": -1}
     magic = b"SONIC-JAM-RAM-1\0"
@@ -163,16 +190,43 @@ def main():
                         help="give the port the original input per update; --from/--to select updates")
     parser.add_argument("--ram", metavar="FIRST:END",
                         help="with --feed, also list differing RAM bytes in FIRST..END-1 (hex)")
+    parser.add_argument("--check", action="store_true",
+                        help="with --feed, print a summary and fail on differences or missing gameplay updates")
     args = parser.parse_args()
+    if args.check and not args.feed:
+        parser.error("--check requires --feed")
     if args.feed:
         o, q = {}, {}
         a = [r for r in original(args.capture, args.reference_tape, o) if args.first <= r[1] <= args.last]
-        b = [r for r in port(args.rom, args.tape, inputs(args.capture), q) if args.first <= r[1] <= args.last]
+        feed = {n: value for n, value in inputs(args.capture).items() if n <= args.last}
+        b = [r for r in port(args.rom, args.tape, feed, q) if args.first <= r[1] <= args.last]
         ram = None
         if args.ram:
             first, end = (int(v, 16) for v in args.ram.split(":"))
             ram = (first, end, o, q)
-        compare(a, b, ram)
+        if args.check:
+            by_update = {r[1]: r for r in b}
+            differences, missing, compared = [], [], 0
+            for r in a:
+                actual = by_update.get(r[1])
+                if actual is None:
+                    # CLEAR/GAME OVER can execute multiple passes within a
+                    # display period, beyond the frame-level probe cadence.
+                    if not o[r[1]][0x2c6] & 0xa0:
+                        missing.append(r[1])
+                    continue
+                compared += 1
+                if r[2:] != actual[2:]:
+                    differences.append(r[1])
+                if ram and ram[2][r[1]][ram[0]:ram[1]] != ram[3][r[1]][ram[0]:ram[1]]:
+                    differences.append(r[1])
+            print(f"Compared {compared} updates; differing: {len(set(differences))}; missing gameplay: {len(missing)}")
+            if not compared:
+                raise SystemExit("No original/native updates were compared")
+            if differences or missing:
+                raise SystemExit(f"First differing update: {next(iter(differences), None)}; first missing: {next(iter(missing), None)}")
+        else:
+            compare(a, b, ram)
         return
     a = [r for r in original(args.capture, args.reference_tape) if args.first <= r[0] <= args.last]
     b = [r for r in port(args.rom, args.tape) if args.first <= r[0] <= args.last]

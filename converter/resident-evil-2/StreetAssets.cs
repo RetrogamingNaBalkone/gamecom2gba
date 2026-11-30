@@ -239,7 +239,7 @@ internal sealed class StreetAssets
                     spawns+=4;
                 }
                 output.Write((byte)255);
-                if (area==6) {
+                {
                     int chaseDir=Word(At(0x36,0x86f8+2*area));
                     int entry=At(0x36,Word(At(0x36,chaseDir+2*i)));
                     while (cart[entry]!=255) {

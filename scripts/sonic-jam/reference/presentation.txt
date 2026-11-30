@@ -1,0 +1,38 @@
+1200 input
+8 input @2,2
+611 boot
+11 intro-00
+12 intro-01
+12 intro-02
+12 intro-03
+12 intro-04
+12 intro-05
+12 intro-06
+12 intro-07
+12 intro-08
+12 intro-09
+12 intro-10
+12 intro-11
+12 intro-12
+12 intro-13
+12 intro-14
+12 intro-15
+12 intro-16
+12 intro-17
+12 intro-18
+12 intro-19
+40 title
+8 input A
+90 game-00
+8 input DOWN
+80 game-01
+8 input DOWN
+80 game-02
+8 input UP
+80 game-01-up
+8 input A
+90 sonic
+8 input RIGHT
+80 knuckles
+8 input RIGHT
+80 tails

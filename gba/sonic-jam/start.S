@@ -27,6 +27,21 @@ clear_iwram:
     cmp r0, r1
     strlo r2, [r0], #4
     blo clear_iwram
+    ldr r0, =__audio_iwram_load
+    ldr r1, =__audio_iwram_start
+    ldr r2, =__audio_iwram_end
+copy_audio:
+    cmp r1, r2
+    ldrlo r3, [r0], #4
+    strlo r3, [r1], #4
+    blo copy_audio
+    ldr r0, =__audio_iwram_end
+    ldr r1, =0x03007e00
+    ldr r2, =0x5354414b
+stack_watermark:
+    cmp r0, r1
+    strlo r2, [r0], #4
+    blo stack_watermark
     ldr r1, =play
     bx r1
 .ltorg
@@ -36,7 +51,7 @@ clear_iwram:
 .asciz "SONIC_JAM_GC"
 
 @ ARM EABI unsigned quotient (r0) and remainder (r1) for freestanding C.
-.section .text,"ax"
+.section .iwram.code,"ax"
 .arm
 .global __aeabi_uidiv
 .global __aeabi_uidivmod

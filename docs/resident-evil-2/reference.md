@@ -1,5 +1,7 @@
 # Resident Evil 2 cartridge reference
 
+The current [enemy pursuit and street collision verification](enemy-pursuit.md) documents the Ghidra handlers, the two-room cache, barrel collision and interrupted-grab scale regression, with the promoted ROM's hash and emulator checks.
+
 The reference cartridge is the US 2 MiB `.tgc` image with SHA-256 `80d449b89d02ba07ec386c54724e02033eb5373cb6621d5762f7184029ff2cac`. The headless capture uses the installed Tigerbyte sources and the internal and external game.com BIOS archives in `originals/`. It verifies all three inputs before exposing them to the emulator.
 
 ```powershell
@@ -63,6 +65,115 @@ Controlled Tigerbyte and mGBA probes start in the first street camera after a co
 | Leon fires left from X=100. A near-plane zombie starts its attack at X=75 during frame 1 of pose `4E`. | The zombie entered pose `24` while Leon stayed in `4E`, then `23:60FB` switched Leon to grab pose `6F` on his next update. The shot never reached frame 2 and ammunition stayed at 18. | The grab now waits for Leon's next pose update. A control shot with the zombie at X=45 displayed frames 1, 2 and 3 and used one round on both platforms. |
 
 ## Inventory and pause
+
+### Lowered weapon and the 2026-11-29 reports
+
+The supplied mGBA state `sslot1.ss0` is in street camera `00:07`.
+Leon is at X=85, Y=155, facing right, in action `02`, frame 0, with
+100 HP. The equipped item is `02` (shotgun), the magazine contains three
+shells, and the native weapon selector is 2. This is the lowered-weapon
+pose, which includes a handgun in Leon's lowered hand. Loading the state
+in mGBA and pressing R selects shotgun draw `42`, then ready `2A`.
+Pressing A selects `5A` and consumes one shell, leaving two.
+
+The US cartridge behaves the same in a controlled first-street probe:
+with equipped item `02` and weapon class `01` at RAM `0239`, it keeps
+actor type `02` and idle action `02` until C is pressed. C selects
+`42` followed by `2A`. The original drawing routine `21:6698` selects
+the pose from the actor type, action and depth; the lowered pose does not
+vary with the equipped inventory item. The port retains this cartridge
+presentation. This supplied state is separate from the reported handgun
+aim/fire sprites after a zombie push; that report remains unresolved.
+
+### Intermittent post-grab weapon recorder
+
+The refined report starts with Leon facing away from a zombie with the
+shotgun already raised. After a push, the weapon is lowered, and the next
+R can reportedly display handgun ready/fire graphics while the shotgun
+remains equipped. The source's R dispatch changes the aim flag and starts
+the common push animation; weapon selection in `weapon()` derives the
+ready, draw and fire bases from the equipped native weapon class. Class 2
+selects `28`, `40` and `58`, plus the facing. Push completion returns to
+the ordinary lowered pose, also used by cartridge handler `23:699A`.
+
+A controlled sweep on the reported `a8123330...` ROM used the supplied
+camera-7 state as a starting point. It exercised 288 rear grabs across all
+three planes, both horizontal facings, zombie types 1 and 3, both enemy
+slots, four push delays and three rearm delays. All 288 actually grabbed
+Leon and subsequently rearmed and fired the shotgun. No handgun action
+was selected. Resident sprite-cache chunks also matched their ROM data
+in native VRAM; destinations awaiting an upload were excluded. The private
+scenario and results are `build/resident-evil-2/grab-sweep.py` and
+`grab-sweep.log`. This sweep does not establish that the intermittent
+reported visual fault is fixed.
+
+Build an optional recorder with `scripts/build.ps1 -Re2WeaponTrace`.
+Its default destination is `build/resident-evil-2/weapon-trace/`.
+It retains the last 128 events in work RAM, including R before/after
+dispatch, grab start, push completion, weapon updates, changed draw poses
+and failed sprite-cache allocations. Records include the equipped item,
+native weapon class, armed/grab flags, animation action/frame, calculated
+weapon selectors and source sequence/pose/graphic pointers. The recorder
+does not alter the save format or add an on-screen overlay. It is absent
+from ordinary builds.
+
+The cartridge-only diagnostic ROM is
+`build/resident-evil-2/weapon-trace/resident-evil-2.gba`, 7,174,616 bytes,
+SHA-256 `fc4b66c35d0a91d6bc1896eeb34c03b82e24ef75c508b5e4275bab564f1ed235`.
+It passed the mGBA control probes, an end-to-end recorder test covering a
+rear grab and subsequent shotgun shot, the existing gameplay/presentation
+checks, the first typewriter save and cold Load Game. This diagnostic
+build has not been tested on physical GBA.
+
+Start it with a cold boot and New Game or an ordinary in-game Load Game.
+Emulator states from another binary contain incompatible runtime pointers.
+If the fault appears, immediately save an mGBA state with Shift+F1. The
+PNG state retains both the current emulated machine and the preceding
+recorder events. Decode it with:
+
+```powershell
+python scripts/resident-evil-2/reference/read_weapon_trace.py "path/to/state.ss0"
+```
+
+Pass `--out build/resident-evil-2/weapon-report.json` only when retaining
+the full decoded report is wanted. The initial non-diagnostic `sslot1.ss0`
+has no recorder. The diagnostic build was not promoted. The post-grab
+report remains open; on 2026-11-29 the user explicitly made it non-blocking
+until stable reproduction. This deferral does not mark the defect fixed.
+
+### Backward camera entry candidate
+
+The cartridge marks a backstep at `23:63AA`. Boundary handling at
+`24:6021` reverses travel, and entry at `24:63B7` reverses the destination
+facing. The port previously passed the travel direction without the
+backstep flag, so the destination pose faced along the direction of travel.
+The native step now supplies the facing and backstep flag together.
+
+Controlled Tigerbyte and mGBA probes cross the left edge of the first
+street camera at X=20 on each of the three planes. Forward travel faces
+left; backward travel faces right. Both enter camera 1 at X=180, 171 or
+162 and Y=155, 123 or 97 respectively, preserving that facing. Run
+`python scripts/resident-evil-2/reference/test_controls.py --rom <candidate>`
+for the mGBA regression. Its additional controlled push tests check draw,
+ready and fire action IDs and ammunition for all three weapons and planes;
+they do not establish that the player's reported visual defect is fixed.
+
+The cartridge-only candidate is
+`build/resident-evil-2/control-candidate/resident-evil-2.gba`, 7,173,972 bytes,
+SHA-256 `e021f84a48a24c8f1b6ddddc50fb4202e3484163ce3fa5d31e27878afee5053c`.
+The reported input ROM (formerly in `dist/`) has SHA-256
+`a8123330ca56dd27d6167c7f59eaac55785f46574debca564cb4ea4239a7d36b`.
+The candidate passed the existing mGBA gameplay checks through the first
+save and cold load. A regenerated ordinary-input campaign tape then
+defeated the crocodile at period 64891, entered the final encounter at
+87556, reached the final cinematic at 93037 with TIME 00:23:19, matched
+THE END, recorded the clear time and returned to the title at 93390.
+The committed GBA tape reflects the corrected entry facing. The previous
+tape depended on the incorrect backstep entry and is superseded.
+Physical GBA verification has not been performed for this candidate.
+This candidate was initially withheld while the post-grab visual report
+remained open. It is superseded by the [pursuit build now in `dist/`](enemy-pursuit.md),
+following the user's decision to defer that report until stable reproduction.
 
 The GBA item grid uses the same directional moves during normal browsing and Combine. Up from handgun ammunition selects the handgun, and Up from the slot on the right selects the knife. Combine keeps focus inside the six bag slots. The mGBA test follows both columns and confirms reloading the handgun from 12/45 to 18/39 through Combine.
 

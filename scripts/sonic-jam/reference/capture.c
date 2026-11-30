@@ -117,6 +117,9 @@ static void write_bus(void *ctx, uint16_t address, uint8_t val) {
 
 void capture_dma_begin(void) {
     if (!dma) return;
+    /* Bound detailed DMA traces to the episode under investigation. */
+    const char *first = getenv("CAPTURE_DMA_FROM"), *last = getenv("CAPTURE_DMA_TO");
+    if ((first && frame < (unsigned)atoi(first)) || (last && frame > (unsigned)atoi(last))) return;
     const uint8_t *r = machine.bus.ram;
     fprintf(dma, "%u,%d,%02x,%04x", frame, machine.bus.cur_cycle, dma_bank, dma_pc);
     for (int i = 0x34; i <= 0x3d; ++i) fprintf(dma, ",%02x", r[i]);

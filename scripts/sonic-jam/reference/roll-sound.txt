@@ -1,0 +1,132 @@
+# Ordinary Sonic2 route to flat running action02, then a fresh opposite direction.
+1200 input
+8 input @2,2
+931 title
+8 input A
+90 game-select
+8 input RIGHT
+70 sonic2
+8 input A
+120 character-select
+8 input A
+2 stage-entry
+11 input RIGHT A
+113 input RIGHT
+11 input RIGHT A
+110 input RIGHT
+10 input RIGHT A
+29 early-game RIGHT
+85 input RIGHT
+9 input RIGHT A
+101 input RIGHT
+9 input RIGHT A
+107 input RIGHT
+10 input RIGHT A
+99 input RIGHT
+10 input RIGHT A
+107 input RIGHT
+11 input RIGHT A
+109 input RIGHT
+10 input RIGHT A
+116 input RIGHT
+10 input RIGHT A
+139 input RIGHT
+9 input RIGHT A
+98 input RIGHT
+10 input RIGHT A
+102 input RIGHT
+11 input RIGHT A
+106 input RIGHT
+10 input RIGHT A
+104 input RIGHT
+10 input RIGHT A
+109 input RIGHT
+10 input RIGHT A
+103 input RIGHT
+10 input RIGHT A
+101 input RIGHT
+9 input RIGHT A
+102 input RIGHT
+10 input RIGHT A
+98 input RIGHT
+9 input RIGHT A
+96 input RIGHT
+9 input RIGHT A
+100 input RIGHT
+10 input RIGHT A
+92 input RIGHT
+9 input RIGHT A
+98 input RIGHT
+9 input RIGHT A
+97 input RIGHT
+10 input RIGHT A
+138 input RIGHT
+11 input RIGHT A
+104 input RIGHT
+10 input RIGHT A
+103 input RIGHT
+9 input RIGHT A
+114 input RIGHT
+10 input RIGHT A
+113 input RIGHT
+10 input RIGHT A
+96 input RIGHT
+10 input RIGHT A
+95 input RIGHT
+9 input RIGHT A
+109 input RIGHT
+4 input RIGHT A
+88 input RIGHT
+10 input RIGHT A
+202 input RIGHT
+13 input RIGHT A
+22 mid-level RIGHT
+113 input RIGHT
+12 input RIGHT A
+99 input RIGHT
+10 input RIGHT A
+123 input RIGHT
+9 input RIGHT A
+93 input RIGHT
+10 input RIGHT A
+93 input RIGHT
+10 input RIGHT A
+93 input RIGHT
+10 input RIGHT A
+95 input RIGHT
+9 input RIGHT A
+97 input RIGHT
+10 input RIGHT A
+97 input RIGHT
+9 input RIGHT A
+96 input RIGHT
+10 input RIGHT A
+96 input RIGHT
+9 input RIGHT A
+97 input RIGHT
+9 input RIGHT A
+96 input RIGHT
+9 input RIGHT A
+118 input RIGHT
+10 input RIGHT A
+110 input RIGHT
+10 input RIGHT A
+107 input RIGHT
+10 input RIGHT A
+112 input RIGHT
+10 input RIGHT A
+98 input RIGHT
+10 input RIGHT A
+104 input RIGHT
+9 input RIGHT A
+98 input RIGHT
+10 input RIGHT A
+112 input RIGHT
+10 input RIGHT A
+100 input RIGHT
+10 input RIGHT A
+98 input RIGHT
+9 input RIGHT A
+57 input LEFT
+503 boss-arena RIGHT
+35 roll-sound LEFT

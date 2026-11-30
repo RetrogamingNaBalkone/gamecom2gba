@@ -39,6 +39,8 @@ Open the inventory with Start. On the main inventory screen, hold L and tap B fi
 
 ## Development
 
+The current engine lets surviving zombies follow through the cartridge's camera links, retaining their HP. It also checks their street obstacles and prevents a grab from changing Leon's scale before a depth step lands. See the [build verification and limits](enemy-pursuit.md).
+
 The port centers the original 200 × 160 picture between the shared game.com and Tiger side panels. GBA backgrounds display the room and its foreground scenery. Hardware objects display Leon, enemies and items. Room backgrounds share a tile dictionary, and animated actors reuse pieces from their cartridge animation sequences. Direct Sound plays the 24 cartridge samples at their original rate. The display refreshes at 59.73 Hz. Game actions and scene changes use separate timers.
 
 ## Verification
@@ -47,7 +49,7 @@ The port launches on physical GBA. Manual testing on the console was partial.
 
 Tigerbyte and mGBA both reached the first police-station typewriter from a new game. Leon picked up handgun ammunition on the street, collected four ink ribbons in the station and spent one to save. After a cold restart, Load Game restored the room, the remaining ribbons and the ammunition from each run. The two runs used different tactics. A separate matched street fight checked six shots and the magazine and reserve counts after switching to the knife and back.
 
-The mGBA campaign replay continues from that save, solves the police-station puzzles, uses the two stones, visits all seven areas and defeats both bosses. Leon lures the alligator to the gas cylinder, fires a single shot, then reaches the final arena and wins with the handgun. The ending displays 00:23:03 followed by THE END and restarts the opening. The replay uses controller input and observes progress in memory. To reproduce it on the build with the BIOS font, run `python scripts/resident-evil-2/reference/test_gameplay.py --campaign --bios-font`.
+The current build's mGBA campaign replay continues from that save, solves the police-station puzzles, uses the two stones, visits all seven areas and defeats both bosses. Leon lures the alligator to the gas cylinder, fires a single shot, then reaches the final arena and wins with the handgun. The ending displays 00:23:16 followed by THE END and restarts the opening. The replay uses controller input and observes progress in memory. Reproduce it with `py -3 scripts/resident-evil-2/reference/test_gameplay.py --rom dist/resident-evil-2.gba --campaign --bios-font`. The [verification report](enemy-pursuit.md) gives its hash and remaining limits.
 
 The original cartridge replay starts at BIOS power-on and uses the game.com buttons and touchscreen. It also defeats both bosses, displays 00:51:00 and returns to the title after 236,588 display periods. Both endings have the same 32,000-pixel THE END picture. The routes use different inputs and spend different amounts of time in rooms. The matched camera traversals below compare gameplay pace.
 

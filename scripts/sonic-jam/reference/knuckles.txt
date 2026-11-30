@@ -1,0 +1,13 @@
+1200 input
+8 input @2,2
+931 title
+8 input A
+90 game-select
+8 input A
+120 sonic
+8 input RIGHT
+70 knuckles
+8 input A
+180 entered
+60 run RIGHT
+18 jump RIGHT A

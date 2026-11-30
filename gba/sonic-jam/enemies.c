@@ -20,6 +20,7 @@
 #include "enemies.h"
 #include "player.h"
 #include "sonic.h"
+#include "audio.h"
 #include "video.h"
 
 enum {
@@ -27,13 +28,16 @@ enum {
     FLAGS = 0x29c, SUB_FLAGS = 0x29d, MOTION = 0x2ac, SUB_MOTION = 0x29b, DESC = 0x2aa, HOT_X = 0x2a0
 };
 
-static unsigned U(unsigned a) { return ram[a] << 8 | ram[a + 1]; }
-static void SU(unsigned a, unsigned v) { ram[a] = (uint8_t)(v >> 8); ram[a + 1] = (uint8_t)v; }
-static int S16(unsigned v) { return (int16_t)v; }
-static unsigned swap(unsigned v) { return (v << 4 | v >> 4) & 0xff; }
+/* Expressions stay in their caller's ARM/Thumb mode. A tiny Thumb helper
+ * otherwise remains a ROM call from the ARM world-sprite hot path. */
+#define U(address) ({ unsigned sonic_a_ = (address); (unsigned)(ram[sonic_a_] << 8 | ram[sonic_a_ + 1]); })
+#define SU(address, value) do { unsigned sonic_a_ = (address), sonic_v_ = (value); \
+    ram[sonic_a_] = (uint8_t)(sonic_v_ >> 8); ram[sonic_a_ + 1] = (uint8_t)sonic_v_; } while (0)
+#define S16(value) ((int16_t)(value))
+#define swap(value) ({ unsigned sonic_v_ = (value); (sonic_v_ << 4 | sonic_v_ >> 4) & 0xff; })
 
-/* 20:488A. Sound is not played yet. */
-static void sound(unsigned id) { (void)id; }
+/* 20:488A: dispatch a cartridge effect to the native mixer. */
+static void sound(unsigned id) { sonic_sound(id); }
 
 /* Sprites of the current pass by layer. */
 struct Sprite { uint16_t desc; int16_t x, y; uint8_t flips, palette; };
@@ -47,6 +51,7 @@ void world_clear(void)
 
 /* 20:4ADA: bit 0 flips horizontally, bit 1 vertically. shade is the DMA
  * palette (R0x003B); the bosses blink with 90h and 40h. */
+SONIC_HOT
 void world_sprite_shade(unsigned layer, unsigned desc, int x, int y, unsigned flips, unsigned shade)
 {
     /* 20:4AED draws nothing off the LCD; keep a margin for the camera
@@ -59,11 +64,45 @@ void world_sprite_shade(unsigned layer, unsigned desc, int x, int y, unsigned fl
     s->palette = shade == 0x90 ? 1 : shade == 0x40 ? 2 : 0;
 }
 
+SONIC_HOT
 void world_sprite(unsigned layer, unsigned desc, int x, int y, unsigned flips)
 {
     world_sprite_shade(layer, desc, x, y, flips, 0xe4);
 }
 
+SONIC_HOT
+unsigned world_cloud_parts(unsigned layer, unsigned desc, const unsigned char *points, unsigned count,
+                           int base_x, int base_y, unsigned flips, unsigned shade)
+{
+    /* 26:7A02 repeats the same camera, palette and sprite-list lookup for
+     * all 78 explosion pieces. Keep those invariants once per list. */
+    int cx = (int16_t)(ram[0xf8] << 8 | ram[0xf9]);
+    int cy = (int16_t)(ram[0xfa] << 8 | ram[0xfb]);
+    unsigned n = sprite_count[layer], palette = shade == 0x90 ? 1 : shade == 0x40 ? 2 : 0;
+    struct Sprite *list = sprites[layer];
+    if (!count) count = 0x100;
+    do {
+        switch (desc) {
+        case 0x8b2c: desc = 0x8a1e; break;
+        case 0x8a1e: desc = 0x8db1; break;
+        case 0x8db1: desc = 0x83c5; break;
+        case 0x83c5: desc = 0x8b2c; break;
+        }
+        int x = (int16_t)(base_x + (points[0] << 8 | points[1]));
+        int y = (int16_t)(base_y + (int8_t)points[2]);
+        int dx = x - cx, dy = y - cy;
+        if (dx >= -0x80 && dx <= 264 && dy >= -0x80 && dy <= 224 && n < COUNT(sprites[0])) {
+            struct Sprite *s = &list[n++];
+            s->desc = (uint16_t)desc; s->x = (int16_t)x; s->y = (int16_t)y;
+            s->flips = (uint8_t)flips; s->palette = (uint8_t)palette;
+        }
+        points += 3;
+    } while (--count);
+    sprite_count[layer] = n;
+    return desc;
+}
+
+SONIC_HOT
 void world_draw(unsigned first, unsigned last, int camera_x, int camera_y)
 {
     static const uint8_t priority[LAYERS] = {3, 2, 2, 2, 1};
@@ -74,6 +113,7 @@ void world_draw(unsigned first, unsigned last, int camera_x, int camera_y)
             const struct Sprite *s = &sprites[layer][i];
             video_sprite(video_descriptor(s->desc), s->x - camera_x, s->y - camera_y,
                          (s->flips & 1 ? SPRITE_HFLIP : 0) | (s->flips & 2 ? SPRITE_VFLIP : 0) |
+                         (s->flips & 0x80 ? SPRITE_CLOUD_CLIP : 0) |
                          SPRITE_PALETTE(s->palette),
                          priority[layer]);
         }
@@ -560,10 +600,14 @@ static void sub_objects(void)
 {
     if (!is(ALIVE)) return;
     unsigned n = rb(0x2e, 0x8000), p = 0x8001;
-    for (; n; --n, p += 5)
+    /* 26:7785 reads a descriptor word and two range bytes. */
+    for (; n; --n, p += 4)
         if (rw(0x2e, p) == U(DESC)) break;
     if (!n) return;
-    unsigned up = rb(0x2e, p + 2), down = rb(0x2e, p + 3);
+    /* 26:778B loads the descriptor into rr2, overwriting the table's
+     * upper-range byte in r3. 26:779E therefore subtracts the descriptor's
+     * low byte; only the lower-range byte survives in r7. */
+    unsigned up = U(DESC) & 0xff, down = rb(0x2e, p + 3);
     unsigned x = U(0xf4), y = U(0xf6), px = U(0xfc), py = U(0xfe);
     int near = py >= (uint16_t)(y - up) && py <= (uint16_t)(y + down) &&
                px >= (uint16_t)(x - 0x96) && px <= (uint16_t)(x + 0x96);

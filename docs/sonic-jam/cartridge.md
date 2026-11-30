@@ -77,9 +77,9 @@ The table starts at file offset `042000`.
 | Record | Target | Role |
 |---|---|---|
 | `21:8000` | `24:697F` | Boot/title initialization |
-| `21:8003` | `24:69B1` | Title input |
+| `21:8003` | `24:69B1` | Cold opening sequence |
 | `21:8006` | `29:6000` | Game Select initialization |
-| `21:8009` | `29:6052` | Game Select |
+| `21:8009` | `29:6052` | Animated title and Game Select |
 | `21:800C` | `29:60AB` | Character Select |
 | `21:800F` | `29:6709` | New game |
 | `21:8012` | `23:6053` | Level update |
@@ -142,12 +142,15 @@ character abilities remain open.
 
 ## Audio
 
+The initial analysis below is historical. The implemented formats and corrected table boundaries are described in [audio.md](audio.md): selectors `80–8C` are raw unsigned PCM; `00–09` use the BIOS ADPCM service with linear cartridge addresses. The converter needs no BIOS. See also the updated [presentation and hidden-content audit](presentation-and-content.md) and [scenery formats](scenery.md).
+
 `20:488A` uses selector bit 7 to choose between three-byte pointer
-tables at `20:527C` and `20:529A`. These tables have 10 and 28 entries.
-The low-selector path uses BIOS service `33`. The high-selector path reads
-the sample header and calls `20:5C59`. At `20:562A` the interrupt writes
-to DAC register `4E`, alternates nibbles and applies a signed magnitude
-through the delta table at `02:36D4`. Ring collection called selector
+tables at `20:527C` and `20:529A`. They contain 10 low selectors and
+13 high selectors (`80–8C`), respectively. The low path uses BIOS service
+`33` to decode ADPCM from a 24-bit linear cartridge address. The high path
+reads a banked cartridge header and `20:5C59` plays raw unsigned PCM.
+The delta-table interrupt `20:562A` belongs to the low path, not the high
+samples. Ring collection called selector
 `80` (`85:6000`), a jump called `89` (`89:60BC`), and the third
 pause code called `8A` (`89:6E40`). Selectors `80` and `8C`
 point to the same sample.
@@ -183,14 +186,14 @@ The [GBA port](sonic-jam.md) reads these structures. Addresses are relative to t
 
 | Enemy lists | `2B:94AA` per level: count, then type, Y and X words. `2B:94C2` maps the type (00–0B) to a script. Bitmaps of one bit per entry: `00CC` pending in this pass, `02A5` gone, `02AD` alive (`26:69E6`). |
 | Enemy scripts | A word per script frame (`027C+channel`), each leading to nine-byte steps closed by `FF`: timer, `029C` flags, `00D2`, `00D3`, sprite index into `2B:8F4C`, hot-spot X/Y, X/Y speed (`26:6B03`). The channel is the entry number mod 3. Dead enemies take the second script of the pair list at `2B:9E0C`. |
-| Enemy parts | Attached sprites by `00D2`/`00D3` in `2E:861D` and `2E:8238`, further parts in `2E:84C3` and `2E:801D`. Second sprites (projectiles) start by sprite and distance from `2E:8000`, with programs at `2E:87DB` (`26:7774`, `26:7823`). |
+| Enemy parts | Attached sprites by `00D2`/`00D3` in `2E:861D` and `2E:8238`, further parts in `2E:84C3` and `2E:801D`. Second sprites (projectiles) use the directory at `2E:8000`: a count, then four-byte records (descriptor word, nominal upper distance byte, lower distance byte), with programs at `2E:87DB` (`26:7774`, `26:7823`). The seven descriptors are 83AC, 8CEE, 8569, 8492, 8E60, 868B and 81B3. `26:778B` loads the current descriptor into rr2, overwriting the upper distance previously read into r3 at `26:7787`. `26:779E` therefore subtracts the descriptor's low byte as the actual upper trigger distance. The lower distance survives in r7. The port preserves that register dependency; it does not substitute the directory's unused upper byte. |
 | Damage | `20:5055` marks enemy contact (`00DD` bit 1) unless `00ED` bit 5 (attack) is set. `20:4FE6` checks it with the level's hazard list (record +9, via `20:4E72`) or the fixed box of level 00. `20:506C` scatters up to 24 rings (`0277–0279`, paths at `24:63DA`). |
 | Objects | Record +5 groups: box pointer and origin, then type/X/Y per object. One state byte per object at `02C8`, initial values at `29:6BB6`. Contact sizes at `27:9538`, handlers at `29:71F5`, animation limits at `29:72EC`. Sprites: a word per type in the four tables `25:6F5B`, `25:6FBB`, `25:6FEB` and `25:6F8B`, each leading to a count and seven-byte records (flags, X, Y, descriptor); `25:6FEB` selects the frame by the state. |
 | Blocks | Record +9: count, then flags and X/Y words. `((flags - 1) × 8) & FF` selects an eight-byte shape at `27:9243` (`27:92BB` when bit 4 of flags−1 is set): descriptor, drawing offset, collision offset, width, height. Bit 7 of the width or height marks a breakable block, flag bit 7 a spike (`20:4FE6`), bit 5 a rock with debris (`24:6764`), bit 6 a monitor whose low bits choose the reward (`29:79AB`). `02B8–02BF` keep one bit per block present, counted from the end of the list. |
 | Checkpoints | `29:6B0E` after the start position: X/Y words. `02C4` keeps one bit per checkpoint passed (`29:6F94`). |
 | Boss arenas | `2B:808C` per level: fourteen-byte records, one per boss channel (`0282`): camera range that starts the fight as two offsets from the arena X (`26:6792`, level `00`: FE98h and FED8h), the offset of the left camera limit (`0233`), the offset of the X from which the fight runs (`00D6`), the script table (rr12, `2B:822A` for level `00`), arena Y (`00F6`) and X (`00F4`, 1DF4h). Levels `02` and `09` place the arena at the camera (`26:6830`). The entry copies `2B:8000` over `027C-02B1` and `02C8-02E2`, sets `029E` bit 5, `029F` bit 7 and the hit count `02AD` from `2B:8168` (`26:67AA`). |
 | Boss state | In a fight the channel X offsets are words (`02C8/02CA/02CC`, sub-objects `02D0/02D2/02D4`) instead of the bytes `028F`/`0295` (`26:6D30`, `26:7D5C`). Camera limits per script frame from `2B:819C`, `81DE`, `81F6`, `820E` through `2B:81B4` (`26:6757`). `02D6`: bit 0 moves the camera by `02CE`, bit 1 the player column by `02CF` (`23:7D7D`), bit 2 keeps the view low (`23:7DDA`), bits 3/4 select the pieces `2B:8F2C`/`8F3C` (`26:6199`), bits 5-7 the hit blink with DMA palettes 90h/40h (`26:72EE`, counter `02D7`, `26:733E`). A step flag bit 2 in `00F1` hits the boss (`26:71CA`); `02AD` reaching 0 ends phase 1, `029F` bit 6 starts phase 2 with the count from `2B:8182` (`26:6974`); step flag bit 3 in `029C` sets `029E` bits 4 and 7 (`26:68BC`). The end of a script frame is level code at `26:651D` (level `00`, `26:6535`: frame 0A locks the controls, 0B/10 switch the pieces, 11 ends the fight). Explosion clouds: `2E:8D2F` per level, X word and Y byte per cloud from `00D8/00DA`, the descriptor advancing through 8B2C, 8A1E, 8DB1, 83C5 (`26:79EC`, `26:7FCB`). The table at `26:7B04` (end of a sub-object frame) holds 0 for levels `04`, `08`, `09` and `0B`. |
-| Stage clear | `29:7A1B` (from `20:4D1D` after the drawing pass) sets action 0E when `029E` bits 5 and 7 are set; `27:86CC` holds per level a flag and an X for an end at a position, flag 0 on all twelve levels. Action 24 runs the tally `23:7E1F`: once `0239` bit 7 is set, `023A` = (9 - `020F`) x 5; from `02B7` = 0A each update moves one ring, then one time step, as 100 points (`20:49AF`); `0214` bit 4 (new A press) moves the rest at once. At the end `23:7F72` flashes, `20:42BF` keeps the high score, `00DE` is incremented, `02C4`/`02C7` cleared and `02C6` bit 5 set. `23:6062` then counts `02C7` per pass and draws `25:6DB5`: picture `22:8ED3`, the character name (`25:6E4D`, after the fourth level `25:6E41`) after 1Eh, GOT THROUGH ACT (`22:90C7`) and the act number (`25:6E59`) after 32h. Above F0h it starts the next level (`20:4D33`, `23:7F39`) when `00DE & 3` is not 0, otherwise it waits for A (`0213`/`0214` bit 4) and loads scene `8003`. |
+| Stage clear | `29:7A1B` (from `20:4D1D` after the drawing pass) sets action 0E when `029E` bits 5 and 7 are set; `27:86CC` holds per level a flag and an X for an end at a position, flag 0 on all twelve levels. Action 24 runs the tally `23:7E1F`: once `0239` bit 7 is set, `023A` = (9 - `020F`) x 5; from `02B7` = 0A each update moves one ring, then one time step, as 100 points (`20:49AF`); `0214` bit 4 (new A press) moves the rest at once. At the end `23:7F72` flashes, `20:42BF` keeps the high score, `00DE` is incremented, `02C4`/`02C7` cleared and `02C6` bit 5 set. `23:6062` then counts `02C7` per pass and draws `25:6DB5`: picture `22:8ED3`, the character name (`25:6E4D`, after the fourth level `25:6E41`) after 1Eh, GOT THROUGH ACT (`22:90C7`) and the act number (`25:6E59`) after 32h. Above F0h it starts the next level (`20:4D33`, `23:7F39`) when `00DE & 3` is not 0, otherwise it waits for A (`0213`/`0214` bit 4) and sets C4 to `8003`, then `20:4029` adds 3 and dispatches scene `8006`. The retained confirmation immediately opens Game Select. |
 | External RAM | `E000-FFFF`. In the level captures only `FC00-FCF4` is not zero. `24:63EE`, the word after the lost ring paths, reads `F6CE` for time 20, so no ring is drawn or collected then. |
 
 `23:613B` compares the action with `@rr4` eight times without advancing `rr4`. Of the list at `23:6218` (`13 0B 02 13 0A 15 24 1F`), only action 13 skips the facing update after a transition. In `23:7064`, `r13` is the low byte of the target's offset into the segment, computed just before, not the start position saved at `23:6F68`.
@@ -207,15 +210,33 @@ The level update is CPU and DMA bound. It takes five or six display periods on f
 | Levels | `27:8630` and `24:6000` provide matching sets of 12 indexed entries. IDs `00`, `04`, `08` ran through the normal menu. The other nine have code-backed references and distinct terrain pointers. Their normal progression and any additional level data remain to be checked by a full playthrough. |
 | Graphics | Compared the terrain table references, mask-page code and recorded ROM-to-VRAM source pages. The six replays used 56 pages after game launch. In particular, `4E/4F` at `138000/13C000` appeared later in Sonic & Knuckles after being absent from the short replay. Individual images on unobserved pages have unconfirmed use. The DMA inventory counts source pages and does not establish reachability of every tile on those pages. |
 | Enemies and objects | The enemy scripts `2B:94C2` cover types 00–0B; every type appears in a level list (00–04 in Sonic 3, 09–0B in Sonic 2, 05–08 in Sonic & Knuckles). Object handlers exist for types 00–17h. Types 0Dh, 0Eh and 10h–14h have no contact handler (`29:791A` returns) and act as scenery. Their reachability on the recorded routes was not checked. Use unconfirmed for types not met in a replay. |
-| Sounds | The sample and music tables provide addresses for unobserved entries. For example, effect `81` at `20:529D` points to `85:7364` and has unconfirmed use. Music `04` has a level-table reference despite being absent on the recorded routes. Music IDs `06` and `07` have pointer entries and unconfirmed use. |
+| Sounds | Effect `81` (`85:7364`) is referenced by the normal roll transition `29:67F4`. Music `04` is assigned to levels `03`, `05` and `0A`. Music `06`/`07` and low effects without a recovered trigger have unconfirmed use; see the updated audit. |
+
+The [updated audit](presentation-and-content.md) supersedes the reachability conclusions above: music `04` and effect `81` have ordinary gameplay references, object lists contain the questioned types, and scene `8003` is the opening. Unconfirmed use remains explicitly distinguished from unused data.
+
+The lift renderer publishes scratch scroll words even if its draw list is
+empty: `20:4E35–4E48` writes camera X to `00D0` and camera Y minus
+`02B2 / 1Eh` to `00D2`. These bytes also serve as enemy part selectors.
+When a terminal boss step returns from `26:60DC` before loading new `00D2`,
+`26:74A7` still sees the renderer's value. Omitting that publication left
+the native level `02` attached-part counter `0283` at 01 instead of 00
+after update 6413, although player fields matched. Six ordinary original
+boss entry/return pairs reproduce the dependency; the native boss routine
+matches all six when given their actual input RAM. Restoring the shared
+scroll writes in `objects_lift()` closes the full route's 37 counter
+differences. Regression comparisons now cover 6,145 observed states through
+level `03` entry, 4,227 through the Sonic 2 finale and 11,417 through the
+Sonic & Knuckles finale, with no player or `027C–02E2` differences.
 
 The [earlier pause-code audit](../gamecom-unlock-codes.md#other-cartridges)
 records the extra-life and alternate-damage handlers. This analysis replayed
 the third sequence on Sonic 3. `20:5395` set bit 0 of `020A`, wrote
 `01/C8` to `02C0/02C1` and selected effect `8A`. `29:6EC7` also
 seeds the counter when this flag is set, and `23:6111` uses the flag
-to allow action ID `21` on an otherwise gated path. The complete
-gameplay effect remains unconfirmed.
+to allow Sonic flight action `21` on an otherwise gated path. The authored
+GBA controller replay verifies this third code, its `8A` confirmation, pause
+freeze and resumed movement. Normal Tails flight is also exercised throughout
+the four-act campaign routes.
 
 ## Verified routes
 
@@ -233,4 +254,8 @@ US cartridge. No physical game.com or GBA hardware was used.
 
 The Sonic 3 ring-and-pause route gives a short reference with checks on
 menu input, player motion, collision, audio, HUD and a frozen clock during
-pause. The stage clear route ([stage-clear.txt](../../scripts/sonic-jam/reference/stage-clear.txt)) plays level `00` with its boss to the start of level `01`: arena at update 1856, boss beaten at 2083, tally to 2125, level `01` at 2366. Later stages and the ending remain unverified.
+pause. The stage clear route ([stage-clear.txt](../../scripts/sonic-jam/reference/stage-clear.txt)) plays level `00` with its boss to the start of level `01`: arena at update 1856, boss beaten at 2083, tally to 2125, level `01` at 2366. The later four-act campaign replays now reach all twelve acts and their
+final result screens with ordinary controller input. See the dedicated
+[Sonic 3 route](sonic3-route.md), [Sonic 2 route](sonic2-route.md) and
+[Sonic & Knuckles route](sonic-knuckles-route.md) for their exact evidence,
+scripted boss exits, clock/score differences and return-input outcomes.

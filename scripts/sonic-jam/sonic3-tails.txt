@@ -1,0 +1,11 @@
+# GBA port: the Sonic 3 route of scripts/sonic-jam/reference/sonic3.txt after the title.
+580 title
+8 input A
+90 game-select
+8 input A
+120 character-select
+8 input LEFT
+8 input
+8 input A
+286 stage-entry
+60 run RIGHT

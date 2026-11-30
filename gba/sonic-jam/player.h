@@ -15,6 +15,9 @@ struct Shared {
      * With bit 9 the clock 020E/020F comes from bits 16-31 instead of the
      * port's timer. */
     uint32_t feed;
+    /* Published only after a complete level load and its counted pass.
+     * RAM can already show the spawn while video_level is still running. */
+    volatile uint32_t spawn_update, spawn_level, spawn_magic;
 };
 extern struct Shared shared;
 #define ram shared.ram

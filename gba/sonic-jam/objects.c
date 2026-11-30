@@ -16,6 +16,7 @@
 #include "enemies.h"
 #include "player.h"
 #include "sonic.h"
+#include "audio.h"
 
 enum {
     LEVEL = 0xde, ACTION = 0xdf, VX = 0xe1, VY = 0xe2, DX = 0xe3, DY = 0xe4, TICK = 0xe6,
@@ -26,7 +27,7 @@ enum {
 static unsigned U(unsigned a) { return ram[a] << 8 | ram[a + 1]; }
 static void SU(unsigned a, unsigned v) { ram[a] = (uint8_t)(v >> 8); ram[a + 1] = (uint8_t)v; }
 static int S16(unsigned v) { return (int16_t)v; }
-static void sound(unsigned id) { (void)id; }
+static void sound(unsigned id) { sonic_sound(id); }
 
 static unsigned groups(void) { return rw(0x27, 0x8630 + 13 * ram[LEVEL] + 5); }
 
@@ -521,7 +522,20 @@ static void draw_layer(unsigned layer, unsigned table)
                 continue;
             case 0x12: case 0x13: draw_bridge(layer, p, n, x, y, state); continue;
             case 0x14:
-                /* 25:665F draws terrain tiles (page 48); not converted. */
+                /* 25:665F walks the column-major 8x7 matrix at 25:7239.
+                 * Each nonzero cell is a page-48/49 image/mask terrain tile.
+                 * 00F2 decreases four after each descending tile. */
+                if (v == 0x46) continue;
+                if (v >= 0x45 && v <= 0x46) *state = 0x46;
+                {
+                    unsigned drop = v > 3 && v <= 0x45 ? 2 * (v - 2) * (v - 3) : 0;
+                    for (int xx = 0x70; xx >= 0; xx -= 16)
+                        for (int yy = 0x60; yy >= 0; yy -= 16) {
+                            unsigned tile = rb(0x25, p++);
+                            if (tile) world_sprite(layer, 0x801e + 5 * (967 + tile), x + xx, y + yy + drop, 0);
+                            if (drop) drop -= 4;
+                        }
+                }
                 continue;
             case 0x0c: case 0x0f:
                 if (v == 1) *state = 0;
@@ -540,7 +554,42 @@ static void draw_layer(unsigned layer, unsigned table)
     }
 }
 
-void objects_draw_back(void) { draw_layer(LAYER_BACK, 0x6f5b); }
+/* 25:6754: horizontally repeated parallax lists. Header: count/flags,
+ * X speed (units of 1/32 pixel), repeat width/drift, height, Y speed
+ * (units of 1/16 pixel), base Y, then count * (byte X,Y,word descriptor).
+ * 02C5 advances on both calls, even when the row is outside the LCD. */
+static void clouds(unsigned table)
+{
+    static const uint16_t single_pass[7] = {0x9252, 0x8fa5, 0x9239, 0x8ff5, 0x91e4, 0x9167, 0x90d6};
+    unsigned p = rw(0x25, table + 2 * ram[LEVEL]);
+    unsigned count = rb(0x25, p), flags = rb(0x25, p + 1);
+    if (!count) return;
+    unsigned speed = rb(0x25, p + 2), width = rb(0x25, p + 3), height = rb(0x25, p + 4);
+    unsigned phase = ++ram[0x2c5];
+    unsigned offset = (U(0xf8) * speed / 0x20 + (flags & 0x80 ? phase * width / 0x100 : 0)) & 0xffff;
+    int y = S16((U(0xfa) * rb(0x25, p + 5) / 16 + rw(0x25, p + 6)) & 0xffff);
+    int camera_y = S16(U(0xfa));
+    if (y - camera_y >= 160 || camera_y - y > (int)height || !width) return;
+    int x = S16(U(0xf8)) - (int)(offset % width);
+    for (; x - S16(U(0xf8)) < 200; x += width)
+        for (unsigned i = 0, q = p + 8; i < count; ++i, q += 4) {
+            unsigned desc = rw(0x25, q + 2);
+            if (ram[LEVEL] & 4)
+                for (unsigned k = 0; k < COUNT(single_pass); ++k)
+                    if (desc == single_pass[k]) { desc = 0x801e + 5 * (996 + k); break; }
+            /* 25:6A62 clips this drawing path to C7 x 9F, unlike the
+             * ordinary sprite path's full C8 x A0 LCD rectangle. */
+            world_sprite(LAYER_BACK, desc, x + rb(0x25, q), y + rb(0x25, q + 1), 0x80);
+        }
+}
+
+void objects_draw_back(void)
+{
+    /* The far layer animation advances in 20:4D9D, before 25:6000. */
+    if (ram[LEVEL] < 4 && ram[LEVEL] != 1) ram[0x258] = (ram[0x258] + 4) & 0x3f;
+    clouds(0x68a1); clouds(0x6915);
+    draw_layer(LAYER_BACK, 0x6f5b);
+}
 
 void objects_debris(void)
 {
@@ -560,13 +609,14 @@ void objects_debris(void)
             ram[0x256] = f >= 7 ? 0 : f;
         }
     }
-    /* 24:6717. The cartridge passes the frame left in r0 as the flips. */
+    /* 24:6746 reloads rr0 with the debris base Y before 675A calls 4ADA.
+     * That leaves its high byte in r0, whose low two bits select flips. */
     unsigned f = ram[0x256];
     if (!f) return;
     unsigned list = rw(0x24, 0x6764 + 2 * (f - 1));
     for (unsigned n = rb(0x24, list++); n; --n, list += 4) {
         unsigned d = rw(0x24, list + 2);
-        world_sprite(LAYER_RINGS, rw(0x24, list), U(0x252) + sbyte(d >> 8), U(0x254) + sbyte(d), f & 3);
+        world_sprite(LAYER_RINGS, rw(0x24, list), U(0x252) + sbyte(d >> 8), U(0x254) + sbyte(d), ram[0x254] & 3);
     }
 }
 
@@ -638,6 +688,11 @@ void objects_start(void)
 void objects_lift(void)
 {
     int drop = U(0x2b2) / 0x1e;
+    /* 20:4E35--4E48 publishes the scroll words even with an empty list.
+     * After a terminal boss step, 26:74A7 can still read D2 as its part
+     * selector before the next script step overwrites that scratch byte. */
+    SU(0xd0, U(0xf8));
+    SU(0xd2, U(0xfa) - drop);
     for (unsigned i = 0; i < lift_count; ++i) {
         const struct Lift *l = &lift_sprite[i];
         world_sprite(LAYER_RINGS, l->desc, l->x, l->y + drop, l->flips);

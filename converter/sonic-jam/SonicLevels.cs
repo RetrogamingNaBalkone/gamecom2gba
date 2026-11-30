@@ -43,7 +43,11 @@ internal static class SonicLevels
         if ((word & 0x8000) != 0) {
             int desc = 0x8000 | (word & 0x1fff);
             if ((word & 0x2000) != 0) notes.Add(String.Format("palette override at 21:{0:x4}", record));
-            SonicConversion.Descriptor(canvas, desc, x, y, (word & 0x4000) != 0, flipX, flipY);
+            // 20:4545 copies pointer bit13 to BIOS r15 bit0: source-zero
+            // transparency. A single-pass waterfall leaves the clouds behind
+            // it visible through zero pixels (DMC82, not opaque DMC83).
+            SonicConversion.Descriptor(canvas, desc, x, y, (word & 0x4000) != 0, flipX, flipY,
+                                       (pointer & 0x2000) != 0);
         } else if ((word & 0x4000) != 0) {
             // 20:45BB: solid rectangle of width r9 and height from the next byte.
             int w = word & 0xff, h = B(0x21, record + 2);
@@ -56,13 +60,13 @@ internal static class SonicLevels
             int desc = 0x8000 | (word & 0x1fff), w = B(0x21, record + 2), h = B(0x21, record + 3);
             SonicConversion.Blit(canvas, B(0x22, desc + 4), B(0x22, desc + 2), B(0x22, desc + 3),
                                  Math.Min(w, B(0x22, desc)), Math.Min(h, B(0x22, desc + 1)), x, y,
-                                 (word & 0x2000) != 0, flipX, flipY);
+                                 (word & 0x2000) != 0, flipX, flipY, (pointer & 0x2000) != 0);
         }
     }
 
     // 20:4466 walks groups in bank 24. Groups gated by a RAM flag (bit 15 of
     // the group word) are excluded and listed in the conversion notes.
-    static void Scenery(byte[,] canvas, int list, List<string> notes)
+    static void Scenery(byte[,] canvas, int list, List<string> notes, int offsetX = 0, int offsetY = 0)
     {
         if (list == 0) return;
         int groups = B(0x24, list + 4);
@@ -82,10 +86,35 @@ internal static class SonicLevels
                 int x, y;
                 if (words) { x = (short)W(0x24, q); y = (short)W(0x24, q + 2); q += 4; }
                 else { x = B(0x24, q); y = B(0x24, q + 1); q += 2; }
-                Record(canvas, W(0x24, q), gx + x, gy + y, notes);
+                Record(canvas, W(0x24, q), gx + x + offsetX, gy + y + offsetY, notes);
                 q += 2;
             }
         }
+    }
+
+    // Mixed static/animated scenery uses a compact sixteen-phase rectangle.
+    // An otherwise empty far layer can scroll its phase-zero map in hardware.
+    static int[] AnimatedBounds(int list, int width, int height)
+    {
+        int left = width, top = height, right = 0, bottom = 0;
+        for (int n = B(0x24, list + 4), p = list + 5; n > 0; --n, p += 6) {
+            int pointer = W(0x24, p), group = 0x6000 | (pointer & 0x1fff);
+            int x = W(0x24, p + 2), y = W(0x24, p + 4);
+            bool words = (B(0x24, group) & 0x80) != 0;
+            int w = words ? W(0x24, group + 1) : B(0x24, group + 1);
+            int h = words ? W(0x24, group + 3) : B(0x24, group + 2);
+            left = Math.Min(left, x); top = Math.Min(top, y);
+            right = Math.Max(right, x + w); bottom = Math.Max(bottom, y + h + 60);
+            if ((pointer & 0x8000) != 0) p += 2;
+        }
+        return new[] {left / 16, top / 16, (Math.Min(width, right) + 15) / 16 - left / 16,
+                       (Math.Min(height, bottom) + 15) / 16 - top / 16};
+    }
+
+    static bool Empty(byte[,] canvas)
+    {
+        foreach (byte pixel in canvas) if (pixel != 0) return false;
+        return true;
     }
 
     sealed class Dictionary
@@ -224,10 +253,16 @@ internal static class SonicLevels
             var notes = new List<string>();
             var far = new byte[height, width];
             if ((level & 0xc) == 0) {
-                // 20:4D76: level 00 uses 24:7512; 01 has none; 02 and 03 use 20:4DD5.
-                // 02 and 03 scroll this list by 0258, which advances 4 per update.
+                // 20:4D76: level00 first draws the static forest at24:7512.
+                // Levels00/02/03 then draw the list at20:4DD5 lower by0258.
                 if (level == 0) Scenery(far, 0x7512, notes);
-                else if (level != 1) Scenery(far, W(0x20, 0x4dd5 + 2 * level), notes);
+            }
+            int animatedList = level < 4 && level != 1 ? W(0x20, 0x4dd5 + 2 * level) : 0;
+            byte[,] farStatic = far;
+            bool farScroll = animatedList != 0 && Empty(farStatic);
+            if (animatedList != 0) {
+                far = (byte[,])farStatic.Clone();
+                Scenery(far, animatedList, notes);
             }
             var back = new byte[height, width];
             Terrain(back, bank, page, main);
@@ -244,6 +279,20 @@ internal static class SonicLevels
             ushort[] backMap = Blocks(back, dictionary, columns, rows);
             ushort[] foreMap = Blocks(fore, dictionary, columns, rows);
             ushort[] farMap = Blocks(far, dictionary, columns, rows);
+            int[] animated = animatedList == 0 ? null : AnimatedBounds(animatedList, width, height);
+            ushort[][] phases = animated == null || farScroll ? null : new ushort[16][];
+            if (phases != null) {
+                int ox = animated[0] * 16, oy = animated[1] * 16;
+                int aw = animated[2] * 16, ah = animated[3] * 16;
+                for (int phase = 0; phase < 16; ++phase) {
+                    var canvas = new byte[ah, aw];
+                    for (int y = 0; y < ah && y + oy < height; ++y)
+                        for (int x = 0; x < aw && x + ox < width; ++x)
+                            canvas[y, x] = farStatic[y + oy, x + ox];
+                    Scenery(canvas, animatedList, notes, -ox, -oy + 4 * phase);
+                    phases[phase] = Blocks(canvas, dictionary, animated[2], animated[3]);
+                }
+            }
             if (dictionary.Tiles.Count > 16384)
                 throw new InvalidDataException(String.Format("Level {0:x2} needs {1} tiles.", level, dictionary.Tiles.Count));
             if (!String.IsNullOrEmpty(dump) && (dumpAll || dumpLevel == level)) {
@@ -261,7 +310,7 @@ internal static class SonicLevels
             output.Write((ushort)columns); output.Write((ushort)rows);
             output.Write((ushort)dictionary.Blocks.Count); output.Write((ushort)dictionary.Tiles.Count);
             long table = file.Position;
-            var parts = new long[5];
+            var parts = new long[6];
             foreach (var part in parts) output.Write(0);
             var maps = new[] { backMap, foreMap, farMap };
             for (int m = 0; m < 3; m++) {
@@ -271,9 +320,25 @@ internal static class SonicLevels
             }
             parts[3] = file.Position; foreach (var b in dictionary.Blocks) output.Write(b);
             parts[4] = file.Position; foreach (var t in dictionary.Tiles) output.Write(t);
+            if (animated != null) {
+                parts[5] = file.Position;
+                // Rows bit15: the complete far layer translates, with no
+                // static content. BG3 scrolls the ordinary phase-zero map.
+                for (int i = 0; i < animated.Length; ++i)
+                    output.Write((ushort)(animated[i] | (i == 3 && farScroll ? 0x8000 : 0)));
+                long offsets = file.Position;
+                for (int phase = 0; phase < 16; ++phase) output.Write(0);
+                for (int phase = 0; !farScroll && phase < 16; ++phase) {
+                    long data = file.Position;
+                    file.Position = offsets + phase * 4;
+                    output.Write((uint)(data - here));
+                    file.Position = data;
+                    foreach (var block in phases[phase]) output.Write(block);
+                }
+            }
             long end = file.Position;
             file.Position = table;
-            foreach (var part in parts) output.Write((uint)(part - here));
+            foreach (var part in parts) output.Write(part == 0 ? 0u : (uint)(part - here));
             file.Position = end;
         }
     }

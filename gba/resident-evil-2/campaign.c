@@ -203,6 +203,38 @@ static int blocked_by_wall(const uint8_t *room, int dir, int x, int y, unsigned 
     return 0;
 }
 
+int re2_campaign_enemy_blocked(unsigned dir,int x,int y,unsigned lane,int dx,int dy)
+{
+    /* 21:67E2 calls the same bank-24 boundary/obstacle test for zombies.
+     * 24:6242 allows only actor slot 3 (Leon) to change the camera. */
+    unsigned area=re2_progress[0x208],cam=re2_progress[0x209];
+    const uint8_t *r=view(area,cam);
+    if (!r || (!dx && !dy)) return 0;
+    const uint8_t *e=edge(r,dir);
+    if (!e) return 1;
+    int target=x+dx;
+    if (target<0 || target>=200) return 1;
+    if (dir==2 || dir==6) {
+        int boundary=re2_project_x(area,cam,e[0],0,lane);
+        if (dir==2?target>=boundary:target<=boundary) return 1;
+    } else if (dir==0?(y+dy<=95):(y+dy>=156)) return 1;
+    if (dir==2 || dir==6) return blocked_by_wall(r,dir,target,y,lane);
+    /* 24:61F1/622A return to the count loop without skipping a mismatched
+     * lane's two bounds. Preserve this cartridge cursor quirk for enemies. */
+    const uint8_t *p=obstacles+le16(r+18);
+    for (unsigned count=*p++;count;--count) {
+        if (*p++!=lane) continue;
+        unsigned crossing=dir==0?(lane==1 && y>=154 && y<157) ||
+                                  (lane==2 && y>=122 && y<125):
+                                 (lane==0 && y>=96 && y<99) ||
+                                  (lane==1 && y>=122 && y<125);
+        if (!crossing) continue;
+        unsigned low=*p++,high=*p++;
+        if (target>=(int)low && target<(int)high) return 1;
+    }
+    return 0;
+}
+
 int re2_campaign_move(unsigned dir, int dx, int dy)
 {
     unsigned area=re2_progress[0x208], cam=re2_progress[0x209], lane=re2_progress[0x233]&15;

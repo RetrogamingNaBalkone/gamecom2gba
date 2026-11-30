@@ -17,6 +17,12 @@
 #include "enemies.h"
 #include "player.h"
 #include "sonic.h"
+#include "audio.h"
+#if defined(__arm__) || defined(__thumb__)
+#define BOSS_FAST_READ __attribute__((section(".iwram.code")))
+#else
+#define BOSS_FAST_READ
+#endif
 
 static uint8_t r[16] IWRAM;
 static unsigned window IWRAM;    /* R0x0028 */
@@ -24,31 +30,49 @@ static unsigned window IWRAM;    /* R0x0028 */
  * uninitialised: rom.ld has no .data section. */
 static unsigned shade IWRAM;
 
-static unsigned RR(unsigned n) { return (unsigned)(r[n] << 8 | r[n + 1]); }
-static void SET(unsigned n, unsigned v) { r[n] = (uint8_t)(v >> 8); r[n + 1] = (uint8_t)v; }
-static unsigned U(unsigned a) { return (unsigned)(ram[a] << 8 | ram[a + 1]); }
-static void SU(unsigned a, unsigned v) { ram[a] = (uint8_t)(v >> 8); ram[a + 1] = (uint8_t)v; }
-static unsigned de(void) { return ram[0xde]; }
-static unsigned d1(void) { return ram[0xd1]; }
+/* Expressions rather than cross-mode leaf calls: ARM hot routines and
+ * Thumb transcription both inline these byte/word operations. */
+#define RR(n) ({ unsigned boss_read_n = (n); (unsigned)(r[boss_read_n] << 8 | r[boss_read_n + 1]); })
+#define SET(n, value) do { unsigned boss_set_n = (n), boss_set_v = (value); \
+    r[boss_set_n] = (uint8_t)(boss_set_v >> 8); r[boss_set_n + 1] = (uint8_t)boss_set_v; } while (0)
+#define U(a) ({ unsigned boss_ram_a = (a); (unsigned)(ram[boss_ram_a] << 8 | ram[boss_ram_a + 1]); })
+#define SU(a, value) do { unsigned boss_ram_a = (a), boss_ram_v = (value); \
+    ram[boss_ram_a] = (uint8_t)(boss_ram_v >> 8); ram[boss_ram_a + 1] = (uint8_t)boss_ram_v; } while (0)
+#define de() ((unsigned)ram[0xde])
+#define d1() ((unsigned)ram[0xd1])
 
 /* A data read: RAM, bank 26 in 6000-7FFF, the window bank above. */
-static unsigned ld(unsigned a)
+BOSS_FAST_READ static unsigned ld(unsigned a)
 {
     a &= 0xffff;
-    if (a < 0x400) return ram[a];
+    /* SM8500 indirect addresses 00-0F alias the active register bank.
+     * The zero HP-table pointers of levels04/08 read r0
+     * after the state copy (02h), rather than an unrelated RAM byte. */
     if (a >= 0x8000) return rb(window, a);
     if (a >= 0x6000) return rb(0x26, a);
+    if (a < 16) return r[a];
+    if (a < 0x400) return ram[a];
     return 0;
 }
-static unsigned ldw(unsigned a) { return ld(a) << 8 | ld(a + 1); }
+BOSS_FAST_READ static unsigned ldw(unsigned a)
+{
+    a &= 0xffff;
+    /* Two ROM bytes in one window share their bank/address calculation.
+     * Window edges and RAM/register aliases retain the byte-wise path. */
+    if (a >= 0x6000 && (a & 0x1fff) != 0x1fff) {
+        const uint8_t *p = cart(a >= 0x8000 ? window : 0x26, a);
+        return (unsigned)(p[0] << 8 | p[1]);
+    }
+    return ld(a) << 8 | ld(a + 1);
+}
 /* MOV rX,(rrN)+ and MOVW rrX,(rrN)+ */
-static unsigned next(unsigned n) { unsigned v = ld(RR(n)); SET(n, RR(n) + 1); return v; }
-static unsigned nextw(unsigned n) { unsigned v = ldw(RR(n)); SET(n, RR(n) + 2); return v; }
+BOSS_FAST_READ static unsigned next(unsigned n) { unsigned v = ld(RR(n)); SET(n, RR(n) + 1); return v; }
+BOSS_FAST_READ static unsigned nextw(unsigned n) { unsigned v = ldw(RR(n)); SET(n, RR(n) + 2); return v; }
 /* The list searches below read their tables directly (they run for every
  * part of a boss and dominate its cost); they leave the registers that the
  * code after them reads as the cartridge loop does. */
-static const uint8_t *table_at(unsigned a) { return cart(window, a); }
-static unsigned word_at(const uint8_t *p) { return p[0] << 8 | p[1]; }
+#define table_at(a) (cart_banks + ((window - 0x20) << 13) + ((a) & 0x1fff))
+#define word_at(p) ({ const uint8_t *boss_word_p = (p); (unsigned)(boss_word_p[0] << 8 | boss_word_p[1]); })
 static void mult(unsigned d, unsigned s) { SET(d, r[d + 1] * (s & 0xff)); }
 static void exts(unsigned n) { r[n] = r[n + 1] & 0x80 ? 0xff : 0; }
 static uint8_t swap(uint8_t v) { return (uint8_t)(v << 4 | v >> 4); }
@@ -841,7 +865,8 @@ static void b71ca(void)
         b7453();
         return;
     }
-    r[5] = 0x85;   /* 20:488A sound, not played yet */
+    r[5] = 0x85;
+    sonic_sound(r[5]); /* 26:71F5 -> 20:488A. */
     /* The player bounces off (00E1 bit 7 from 0237 bit 7). */
     r[1] = ram[0x237];
     ram[0xe1] = (uint8_t)((ram[0xe1] & 0x7f) | (r[1] & 0x80));
@@ -1033,7 +1058,7 @@ static void b63ae(void)
 }
 
 /* 26:62D8: the boss's extra parts (2B:90C0 and others). */
-static void b634c(void)
+static void b634c_slow(void)
 {
     r[1] = (uint8_t)next(8);
     do {
@@ -1057,6 +1082,42 @@ static void b634c(void)
         r[1] = (uint8_t)count;
     } while (--r[1]);
 }
+/* 26:634C: five-byte fixed-part records. Decode bounded bank-2B records
+ * directly; retain all positioning, collision and palette handlers. */
+static void b634c(void)
+{
+    unsigned initial = RR(8), first = ld(initial), remaining = first ? first : 256;
+    if (window != 0x2b || initial < 0x8000 || initial + 1 + 5 * remaining > 0xa000) {
+        b634c_slow();
+        return;
+    }
+    unsigned pc = initial + 1;
+    const uint8_t *q = cart_banks + (11 << 13) + (pc & 0x1fff);
+    r[1] = (uint8_t)first;
+    SET(8, pc);
+    do {
+        window = 0x2b;
+        r[2] = q[0]; SET(10, word_at(q + 1)); r[3] = q[3];
+        unsigned index = (q[4] << 1) & 255;
+        q += 5; pc += 5; SET(8, pc);
+        r[6] = 0; r[7] = (uint8_t)index;
+        unsigned desc = word_at(cart_banks + (11 << 13) + ((0x8fca + index) & 0x1fff));
+        SET(4, desc); SU(0xd6, desc); SET(6, desc);
+        if (desc >= 0x8000 && desc < 0x9fff) {
+            const uint8_t *size = cart_banks + (2 << 13) + (desc & 0x1fff);
+            unsigned dimensions = word_at(size);
+            SET(12, dimensions); SET(6, dimensions);
+            ram[0xf2] = r[6]; ram[0xf3] = r[7]; window = 0x22;
+        } else b70d8();
+        if (r[2] == 0xf) { b768d(); b7650(); }
+        else { r[0] = r[2]; b765c(); }
+        b7674(); b7113(); b72ee();
+        SET(8, pc);
+        remaining--;
+        r[1] = (uint8_t)remaining;
+    } while (remaining);
+}
+
 static void b632d(void)
 {
     r[7] = ram[0x29f];
@@ -1332,17 +1393,34 @@ static void b7592(void)
 }
 
 /* 26:74A7: the parts attached by 00D2 (2E:8151) and 00D3 (2E:8238). */
+static struct { uint32_t key; uint16_t row, remaining; } attached_row[6] EWRAM;
 static void b74b4(void)
 {
     window = 0x2e;
-    const uint8_t *p = table_at(RR(6));
-    unsigned n = *p ? *p : 0x100, desc = U(0x2aa);
-    ++p;
+    unsigned list = RR(6), desc = U(0x2aa), n;
+    const uint8_t *p;
     b7481();
     r[3] &= 0x1f;
-    for (; n; --n, p += 5) {
-        unsigned d = word_at(p + 1);
-        if ((d == 0xf || d == desc) && p[0] == r[3]) break;
+    /* Only the immutable table search is cached. Frame selection and all
+     * register/RAM effects below still run for each attached part. */
+    unsigned index = ram[0x282] * 2 + (list == 0x8238);
+    unsigned key = desc | r[3] << 16 | (list == 0x8238) << 21 | de() << 24;
+    if (index < COUNT(attached_row) && attached_row[index].row && attached_row[index].key == key) {
+        p = cart(0x2e, attached_row[index].row);
+        n = attached_row[index].remaining;
+    } else {
+        p = table_at(list);
+        n = *p ? *p : 0x100;
+        ++p;
+        for (; n; --n, p += 5) {
+            unsigned d = word_at(p + 1);
+            if ((d == 0xf || d == desc) && p[0] == r[3]) break;
+        }
+        if (index < COUNT(attached_row)) {
+            attached_row[index].key = key;
+            attached_row[index].row = 0x8000 + (unsigned)(p - cart(0x2e, 0x8000));
+            attached_row[index].remaining = n;
+        }
     }
     if (n) {
         r[0] = (uint8_t)n; r[1] = p[0];
@@ -1386,6 +1464,11 @@ static void b74b4(void)
 
 /* ---- Sub-objects (bank 2E) ---- */
 
+/* The same main descriptor is searched for each of its attached parts.
+ * Cache the ROM row, not the routine result: frame selection below still
+ * reads the current channel state on every call. No frame result is cached. */
+static struct { uint32_t key; uint16_t row, after, remaining; } part_row[3] IWRAM;
+
 /* 26:7C13: rr8 = the steps of the sub-object frame, rr12/rr14 its offset. */
 static void b7c13(void)
 {
@@ -1410,18 +1493,36 @@ static void b7c13(void)
         SET(8, d1() == 0 ? 0x87db : 0x882c);
     } else SET(8, 0x87db);
     {
-        const uint8_t *p = table_at(RR(8));
-        unsigned n = *p ? *p : 0x100, desc = U(0x2aa);
-        ++p;
-        SET(8, RR(8) + 1);
-        for (; n; --n, p += 5) {
-            SET(8, RR(8) + 5);
-            if (word_at(p + 1) == desc && (p[0] == 0xf || p[0] == de())) break;
+        unsigned list = RR(8), desc = U(0x2aa), channel = d1();
+        unsigned key = desc | de() << 16 | (list == 0x882c ? 1u << 24 : 0);
+        const uint8_t *p;
+        unsigned n;
+        if (channel < 3 && part_row[channel].row && part_row[channel].key == key) {
+            p = cart(0x2e, part_row[channel].row);
+            n = part_row[channel].remaining;
+            SET(8, part_row[channel].after);
+        } else {
+            p = table_at(list);
+            n = *p ? *p : 0x100;
+            ++p;
+            SET(8, list + 1);
+            for (; n; --n, p += 5) {
+                SET(8, RR(8) + 5);
+                if (word_at(p + 1) == desc && (p[0] == 0xf || p[0] == de())) break;
+            }
+            if (!n) p -= 5;
+            if (channel < 3) {
+                part_row[channel].key = key;
+                part_row[channel].row = (uint16_t)(0x8000 | (unsigned)(p - cart(0x2e, 0x8000)));
+                part_row[channel].after = (uint16_t)RR(8);
+                part_row[channel].remaining = (uint16_t)n;
+            }
         }
-        /* Without a match rr8 points past the list, as in the cartridge. */
+        /* Without a match rr8 and the reads are still those past the
+         * searched list, as on the cartridge. */
         SET(4, desc);
-        if (!n) { p -= 5; r[0] = 0; r[2] = p[0]; SET(6, word_at(p + 1)); SET(10, word_at(p + 3)); return; }
         r[0] = (uint8_t)n; r[2] = p[0]; SET(6, word_at(p + 1)); SET(10, word_at(p + 3));
+        if (!n) return;
     }
 found:
     b7cbc();
@@ -1445,7 +1546,7 @@ static void b78f1(void)
 }
 
 /* 26:79EC / 26:79E7: level parts at the sub-object position. */
-static void level_parts(unsigned list)
+SONIC_HOT static void level_parts(unsigned list)
 {
     SET(6, list);
     window = 0x2e;
@@ -1465,23 +1566,12 @@ static void level_parts(unsigned list)
     window = 0x2e;
     b7681();
     unsigned flips = r[0] & 3, palette = shade ? shade : 0xe4;
-    if (!count) count = 0x100;
-    do {
-        switch (desc) {
-        case 0x8b2c: desc = 0x8a1e; break;
-        case 0x8a1e: desc = 0x8db1; break;
-        case 0x8db1: desc = 0x83c5; break;
-        case 0x83c5: desc = 0x8b2c; break;
-        }
-        world_sprite_shade(LAYER_ENEMIES, desc, (int16_t)(x + word_at(q)), (int16_t)(y + sbyte(q[2])),
-                           flips, palette);
-        q += 3;
-    } while (--count);
+    desc = world_cloud_parts(LAYER_ENEMIES, desc, q, count, (int)x, (int)y, flips, palette);
     SU(0xd6, desc);
 }
 
 /* 26:7A2E / 26:7A46: parts drawn for the sub-object descriptor (2E:8E0F). */
-static void b7a46(void)
+static void b7a46_slow(void)
 {
     r[1] = (uint8_t)next(8);
     do {
@@ -1508,6 +1598,62 @@ static void b7a46(void)
         r[1] = (uint8_t)count;
     } while (--r[1]);
 }
+
+/* Same register/RAM result as 26:7A46. Valid bank-2E part lists can read
+ * their four-byte records and bank-22 dimensions directly; the old path
+ * remains for addresses outside those ROM windows. This removes the ten
+ * register-helper calls per part without changing sprite/contact order. */
+SONIC_HOT static void b7a46(void)
+{
+    unsigned initial = RR(8), count = ld(initial), total = count ? count : 0x100;
+    if (window != 0x2e || initial < 0x8000 || initial + 1 + 4 * total > 0xa000) {
+        b7a46_slow();
+        return;
+    }
+    const uint8_t *q = cart(0x2e, initial + 1);
+    unsigned pc = initial + 1;
+    do {
+        unsigned xoff = word_at(q), dy = q[2], index = (q[3] << 1) & 0xff;
+        unsigned desc = rw(0x2e, 0x8880 + index);
+        q += 4; pc += 4;
+        if (desc < 0x8000 || desc >= 0x9fff) {
+            /* Restore precisely the registers just after 26:7AB3. */
+            r[1] = (uint8_t)count; SET(8, pc); SET(10, xoff);
+            r[3] = (uint8_t)dy; SET(4, desc); r[6] = 0; r[7] = (uint8_t)index;
+            SU(0xd6, desc); SET(6, desc);
+            b70d8(); b7681(); b7650(); SET(14, U(0xda));
+            r[2] = r[3] & 0x80 ? 0xff : 0; SET(14, RR(14) + RR(2));
+            b7108(); draw(); b78f1(); b70b0(); SET(8, pc);
+        } else {
+            const uint8_t *size = cart(0x22, desc);
+            unsigned w = size[0], h = size[1], hotspot = ram[0x2a0];
+            unsigned flags = ram[0x29d];
+            unsigned flip = flags & 4 ? 1 : flags & 0x10 ? 3 : ram[0x29c] & 4 ? 1 : 0;
+            if (flip & 1) xoff = (uint16_t)(-xoff - w);
+            unsigned x = (uint16_t)(U(0xf4) + hotspot + xoff);
+            unsigned y = (uint16_t)(U(0xda) + (int8_t)dy);
+            SU(0xd6, desc); SU(0xd8, x); SU(0xda, y);
+            ram[0xf2] = (uint8_t)w; ram[0xf3] = (uint8_t)h;
+            world_sprite_shade(LAYER_ENEMIES, desc, (int16_t)x, (int16_t)y, flip,
+                               shade ? shade : 0xe4);
+            unsigned contact_flags = ram[0x29e], hidden = 0;
+            if (contact_flags & 0x20) {
+                contact_flags = ram[0x29d];
+                hidden = contact_flags & (d1() == 1 ? 8 : 0x20);
+                if (hidden) ram[0xf2] = 0;
+            }
+            enemy_touch(ram[0xf2], h);
+            r[0] = (uint8_t)flip; r[2] = ram[0xf2]; r[3] = (uint8_t)h;
+            SET(4, desc); if (hidden) r[4] = 0;
+            r[6] = (uint8_t)contact_flags; r[7] = (uint8_t)hotspot;
+            SET(8, pc); SET(10, xoff); SET(12, x); SET(14, y);
+            window = 0x22;
+        }
+        count = (count - 1) & 0xff;
+        r[1] = (uint8_t)count;
+    } while (count);
+}
+
 static void b7a2e(void)
 {
     const uint8_t *p = table_at(0x8e0f);
@@ -1893,6 +2039,7 @@ static void b6037(void)
 
 void enemies_update(void)
 {
+
     r[6] = 0; ram[0xf0] = 0;
     r[6] = 0; ram[0x282] = 0;
     /* 26:6811: Hydrocity's slide locks the controls. */

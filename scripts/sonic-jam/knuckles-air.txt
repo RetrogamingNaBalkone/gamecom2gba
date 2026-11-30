@@ -1,0 +1,37 @@
+580 title
+8 input A
+90 game-select
+8 input A
+120 sonic
+8 input RIGHT
+70 knuckles
+8 input A
+180 entered
+60 run RIGHT
+18 jump RIGHT A
+12 input RIGHT
+8 stroke-00 A
+52 input
+8 stroke-01 A
+52 input
+8 stroke-02 A
+52 input
+8 stroke-03 A
+52 input
+8 stroke-04 A
+52 input
+8 stroke-05 A
+52 input
+8 stroke-06 A
+52 input
+8 stroke-07 A
+52 input
+8 stroke-08 A
+52 input
+8 stroke-09 A
+52 input
+8 stroke-10 A
+52 input
+8 stroke-11 A
+52 input
+180 falling

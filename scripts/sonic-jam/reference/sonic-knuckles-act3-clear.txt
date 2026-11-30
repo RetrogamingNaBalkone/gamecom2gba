@@ -1,0 +1,2375 @@
+# Cold boot through S&K Tails acts08/09/0A and entry to0B. Ordinary fixed controller input.
+# Cold boot / Tails: clear Sonic & Knuckles levels08 and09, enter0A. Ordinary controls only.
+1200 input
+8 input @2,2
+931 title
+8 input A
+90 game-select
+8 input LEFT
+70 sonic-knuckles
+8 input A
+120 character-select
+8 input LEFT
+70 tails
+8 input A
+2 stage-entry
+22 input RIGHT A
+47 input RIGHT
+23 input RIGHT A
+48 input RIGHT
+19 input RIGHT A
+31 input RIGHT
+9 input RIGHT A
+45 input RIGHT
+22 input RIGHT A
+49 input RIGHT
+10 input RIGHT A
+26 input RIGHT
+9 input RIGHT A
+34 input RIGHT
+19 input RIGHT A
+38 input RIGHT
+13 input RIGHT A
+41 input RIGHT
+14 input RIGHT A
+38 input RIGHT
+11 input RIGHT A
+32 input RIGHT
+10 input RIGHT A
+26 input RIGHT
+9 input RIGHT A
+24 input RIGHT
+8 input RIGHT A
+25 input RIGHT
+8 input RIGHT A
+25 input RIGHT
+8 input RIGHT A
+26 input RIGHT
+8 input RIGHT A
+25 input RIGHT
+8 input RIGHT A
+24 input RIGHT
+8 input RIGHT A
+24 input RIGHT
+9 input RIGHT A
+25 input RIGHT
+8 input RIGHT A
+25 input RIGHT
+8 input RIGHT A
+26 input RIGHT
+9 input RIGHT A
+27 input RIGHT
+10 input RIGHT A
+32 input RIGHT
+12 input RIGHT A
+38 input RIGHT
+14 input RIGHT A
+39 input RIGHT
+23 input RIGHT A
+69 input RIGHT
+21 input RIGHT A
+47 input RIGHT
+19 input RIGHT A
+59 input RIGHT
+12 input RIGHT A
+34 input RIGHT
+23 input RIGHT A
+39 input RIGHT
+25 input RIGHT A
+51 input RIGHT
+27 input RIGHT A
+58 input RIGHT
+15 input RIGHT A
+38 input RIGHT
+13 input RIGHT A
+34 input RIGHT
+10 input RIGHT A
+29 input RIGHT
+14 input RIGHT A
+43 input RIGHT
+13 input RIGHT A
+34 input RIGHT
+8 input RIGHT A
+24 input RIGHT
+8 input RIGHT A
+24 input RIGHT
+8 input RIGHT A
+25 input RIGHT
+8 input RIGHT A
+24 input RIGHT
+8 input RIGHT A
+24 input RIGHT
+8 input RIGHT A
+25 input RIGHT
+9 input RIGHT A
+27 input RIGHT
+9 input RIGHT A
+27 input RIGHT
+9 input RIGHT A
+31 input RIGHT
+11 input RIGHT A
+34 input RIGHT
+11 input RIGHT A
+39 input RIGHT
+13 input RIGHT A
+37 input RIGHT
+12 input RIGHT A
+41 input RIGHT
+15 input RIGHT A
+40 input RIGHT
+16 input RIGHT A
+33 input RIGHT
+11 input RIGHT A
+32 input RIGHT
+19 input RIGHT A
+35 input RIGHT
+11 input RIGHT A
+35 input RIGHT
+12 input RIGHT A
+37 input RIGHT
+12 input RIGHT A
+34 input RIGHT
+11 input RIGHT A
+32 input RIGHT
+12 input RIGHT A
+33 input RIGHT
+10 input RIGHT A
+33 input RIGHT
+11 input RIGHT A
+31 input RIGHT
+10 input RIGHT A
+30 input RIGHT
+10 input RIGHT A
+32 input RIGHT
+10 input RIGHT A
+33 input RIGHT
+10 input RIGHT A
+30 input RIGHT
+9 input RIGHT A
+29 input RIGHT
+18 input RIGHT A
+31 input RIGHT
+10 input RIGHT A
+30 input RIGHT
+10 input RIGHT A
+28 input RIGHT
+9 input RIGHT A
+30 input RIGHT
+10 input RIGHT A
+35 input RIGHT
+10 input RIGHT A
+34 input RIGHT
+11 input RIGHT A
+35 input RIGHT
+11 input RIGHT A
+30 input RIGHT
+10 input RIGHT A
+31 input RIGHT
+10 input RIGHT A
+31 input RIGHT
+10 input RIGHT A
+31 input RIGHT
+10 input RIGHT A
+34 input RIGHT
+13 input RIGHT A
+35 input RIGHT
+17 input RIGHT A
+61 input RIGHT
+21 input RIGHT A
+40 input RIGHT
+22 input RIGHT A
+36 input RIGHT
+12 input RIGHT A
+35 input RIGHT
+12 input RIGHT A
+34 input RIGHT
+10 input RIGHT A
+36 input RIGHT
+12 input RIGHT A
+34 input RIGHT
+10 input RIGHT A
+36 input RIGHT
+11 input RIGHT A
+34 input RIGHT
+14 input RIGHT A
+37 input RIGHT
+13 input RIGHT A
+31 input RIGHT
+10 input RIGHT A
+26 input RIGHT
+8 input RIGHT A
+23 input RIGHT
+4 input RIGHT A
+4 input LEFT A
+25 input LEFT
+9 input LEFT A
+23 input LEFT
+8 input LEFT A
+26 input LEFT
+12 input LEFT A
+39 input LEFT
+13 input LEFT A
+38 input LEFT
+6 input LEFT A
+5 input RIGHT A
+35 input RIGHT
+21 input RIGHT A
+39 input RIGHT
+12 input RIGHT A
+42 input RIGHT
+14 input RIGHT A
+47 input RIGHT
+16 input RIGHT A
+58 input RIGHT
+23 input RIGHT A
+65 input RIGHT
+14 input RIGHT A
+36 input RIGHT
+24 input RIGHT A
+43 input RIGHT
+13 input RIGHT A
+38 input RIGHT
+12 input RIGHT A
+34 input RIGHT
+11 input RIGHT A
+36 input RIGHT
+11 input RIGHT A
+34 input RIGHT
+10 input RIGHT A
+30 input RIGHT
+11 input RIGHT A
+27 input RIGHT
+10 input RIGHT A
+30 input RIGHT
+9 input RIGHT A
+27 input RIGHT
+10 input RIGHT A
+30 input RIGHT
+10 input RIGHT A
+35 input RIGHT
+6 input RIGHT A
+7 input LEFT A
+37 input LEFT
+7 input LEFT A
+5 input RIGHT A
+34 input RIGHT
+20 input RIGHT A
+33 input RIGHT
+10 input RIGHT A
+30 input RIGHT
+10 input RIGHT A
+27 input RIGHT
+10 input RIGHT A
+30 input RIGHT
+10 input RIGHT A
+30 input RIGHT
+10 input RIGHT A
+32 input RIGHT
+10 input RIGHT A
+31 input RIGHT
+10 input RIGHT A
+40 input RIGHT
+17 input RIGHT A
+44 input RIGHT
+12 input RIGHT A
+37 input RIGHT
+13 input RIGHT A
+35 input RIGHT
+6 input RIGHT A
+6 input LEFT A
+36 input LEFT
+11 input LEFT A
+9 input LEFT
+52 input RIGHT
+19 input RIGHT A
+34 input RIGHT
+21 input RIGHT A
+36 input RIGHT
+11 input RIGHT A
+35 input RIGHT
+12 input RIGHT A
+33 input RIGHT
+10 input RIGHT A
+32 input RIGHT
+11 input RIGHT A
+31 input RIGHT
+10 input RIGHT A
+30 input RIGHT
+10 input RIGHT A
+31 input RIGHT
+10 input RIGHT A
+31 input RIGHT
+10 input RIGHT A
+28 input RIGHT
+9 input RIGHT A
+26 input RIGHT
+9 input RIGHT A
+27 input RIGHT
+4 input RIGHT A
+5 input LEFT A
+30 input LEFT
+6 input LEFT A
+9 input RIGHT A
+50 input RIGHT
+15 input RIGHT A
+29 input RIGHT
+18 input RIGHT A
+32 input RIGHT
+11 input RIGHT A
+30 input RIGHT
+10 input RIGHT A
+29 input RIGHT
+9 input RIGHT A
+26 input RIGHT
+9 input RIGHT A
+25 input RIGHT
+10 input RIGHT A
+30 input RIGHT
+10 input RIGHT A
+31 input RIGHT
+11 input RIGHT A
+33 input RIGHT
+12 input RIGHT A
+47 input RIGHT
+19 input RIGHT A
+42 input RIGHT
+19 input RIGHT A
+35 input RIGHT
+11 input RIGHT A
+34 input RIGHT
+11 input RIGHT A
+30 input RIGHT
+10 input RIGHT A
+26 input RIGHT
+9 input RIGHT A
+24 input RIGHT
+8 input RIGHT A
+25 input RIGHT
+9 input RIGHT A
+26 input RIGHT
+8 input RIGHT A
+26 input RIGHT
+8 input RIGHT A
+26 input RIGHT
+8 input RIGHT A
+25 input RIGHT
+8 input RIGHT A
+23 input RIGHT
+4 input RIGHT A
+4 input LEFT A
+24 input LEFT
+9 input LEFT A
+25 input LEFT
+8 input LEFT A
+26 input LEFT
+9 input LEFT A
+27 input LEFT
+10 input LEFT A
+31 input LEFT
+11 input LEFT A
+45 input LEFT
+14 input LEFT A
+28 input LEFT
+10 input LEFT A
+9 input LEFT
+20 input RIGHT
+17 input RIGHT A
+34 input RIGHT
+11 input RIGHT A
+32 input RIGHT
+10 input RIGHT A
+36 input RIGHT
+13 input RIGHT A
+36 input RIGHT
+12 input RIGHT A
+36 input RIGHT
+10 input RIGHT A
+32 input RIGHT
+11 input RIGHT A
+31 input RIGHT
+10 input RIGHT A
+30 input RIGHT
+9 input RIGHT A
+28 input RIGHT
+9 input RIGHT A
+27 input RIGHT
+8 input RIGHT A
+25 input RIGHT
+5 input RIGHT A
+4 input LEFT A
+25 input LEFT
+9 input LEFT A
+25 input LEFT
+10 input LEFT A
+24 input LEFT
+6 input RIGHT
+18 input RIGHT A
+34 input RIGHT
+10 input RIGHT A
+33 input RIGHT
+11 input RIGHT A
+31 input RIGHT
+11 input RIGHT A
+29 input RIGHT
+9 input RIGHT A
+26 input RIGHT
+9 input RIGHT A
+24 input RIGHT
+8 input RIGHT A
+23 input RIGHT
+8 input RIGHT A
+24 input RIGHT
+8 input RIGHT A
+23 input RIGHT
+7 input RIGHT A
+21 input RIGHT
+8 input RIGHT A
+21 input RIGHT
+4 input RIGHT A
+4 input LEFT A
+21 input LEFT
+7 input LEFT A
+23 input LEFT
+8 input LEFT A
+24 input LEFT
+8 input LEFT A
+24 input LEFT
+8 input LEFT A
+26 input LEFT
+11 input LEFT A
+34 input RIGHT
+8 input RIGHT A
+24 input RIGHT
+10 input RIGHT A
+29 input RIGHT
+17 input RIGHT A
+31 input RIGHT
+10 input RIGHT A
+30 input RIGHT
+11 input RIGHT A
+29 input RIGHT
+9 input RIGHT A
+27 input RIGHT
+9 input RIGHT A
+27 input RIGHT
+9 input RIGHT A
+28 input RIGHT
+9 input RIGHT A
+24 input RIGHT
+9 input RIGHT A
+21 input RIGHT
+8 input RIGHT A
+21 input RIGHT
+7 input RIGHT A
+22 input RIGHT
+7 input RIGHT A
+22 input RIGHT
+3 input RIGHT A
+4 input LEFT A
+21 input LEFT
+8 input LEFT A
+21 input LEFT
+8 input LEFT A
+24 input LEFT
+8 input LEFT A
+25 input LEFT
+9 input LEFT A
+26 input LEFT
+10 input LEFT A
+28 input LEFT
+9 input LEFT A
+26 input LEFT
+5 input RIGHT
+18 input RIGHT A
+31 input RIGHT
+9 input RIGHT A
+28 input RIGHT
+10 input RIGHT A
+30 input RIGHT
+10 input RIGHT A
+30 input RIGHT
+10 input RIGHT A
+29 input RIGHT
+10 input RIGHT A
+26 input RIGHT
+9 input RIGHT A
+27 input RIGHT
+9 input RIGHT A
+23 input RIGHT
+7 input RIGHT A
+22 input RIGHT
+7 input RIGHT A
+21 input RIGHT
+8 input RIGHT A
+23 input RIGHT
+4 input RIGHT A
+4 input LEFT A
+22 input LEFT
+7 input LEFT A
+23 input LEFT
+8 input LEFT A
+23 input LEFT
+8 input LEFT A
+25 input LEFT
+10 input LEFT A
+33 input LEFT
+12 input LEFT A
+38 input LEFT
+13 input LEFT A
+41 input LEFT
+14 input LEFT A
+39 input LEFT
+12 input LEFT A
+36 input LEFT
+12 input LEFT A
+36 input LEFT
+13 input LEFT A
+40 input LEFT
+14 input LEFT A
+41 input LEFT
+14 input LEFT A
+41 input LEFT
+13 input LEFT A
+34 input LEFT
+10 input LEFT A
+26 input LEFT
+8 input LEFT A
+25 input LEFT
+8 input LEFT A
+30 input LEFT
+11 input LEFT A
+28 input LEFT
+9 input LEFT A
+25 input LEFT
+9 input LEFT A
+29 input LEFT
+8 input RIGHT
+22 input RIGHT A
+41 input RIGHT
+22 input RIGHT A
+64 input RIGHT
+12 input RIGHT A
+37 input RIGHT
+13 input RIGHT A
+32 input RIGHT
+11 input RIGHT A
+29 input RIGHT
+8 input RIGHT A
+25 input RIGHT
+10 input RIGHT A
+27 input RIGHT
+8 input RIGHT A
+26 input RIGHT
+9 input RIGHT A
+28 input RIGHT
+9 input RIGHT A
+29 input RIGHT
+10 input RIGHT A
+29 input RIGHT
+10 input RIGHT A
+28 input RIGHT
+4 input RIGHT A
+5 input LEFT A
+25 input LEFT
+9 input LEFT A
+27 input LEFT
+11 input LEFT A
+69 input LEFT
+16 input LEFT A
+7 input LEFT
+31 input RIGHT
+23 input RIGHT A
+40 input RIGHT
+13 input RIGHT A
+38 input RIGHT
+12 input RIGHT A
+31 input RIGHT
+10 input RIGHT A
+26 input RIGHT
+9 input RIGHT A
+22 input RIGHT
+7 input RIGHT A
+22 input RIGHT
+8 input RIGHT A
+20 input RIGHT
+7 input RIGHT A
+20 input RIGHT
+6 input RIGHT A
+22 input RIGHT
+7 input RIGHT A
+22 input RIGHT
+7 input RIGHT A
+23 input RIGHT
+4 input RIGHT A
+4 input LEFT A
+22 input LEFT
+7 input LEFT A
+21 input LEFT
+7 input LEFT A
+21 input LEFT
+7 input LEFT A
+24 input LEFT
+7 input LEFT A
+7 input LEFT
+14 input RIGHT
+10 input RIGHT A
+25 input RIGHT
+10 input RIGHT A
+29 input RIGHT
+125 input RIGHT A
+1 input RIGHT
+1 input RIGHT A
+1 input RIGHT A
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT A
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT A
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT A
+123 input RIGHT
+23 input RIGHT A
+48 input RIGHT
+14 input RIGHT A
+29 input RIGHT
+9 input RIGHT A
+44 input RIGHT
+20 input RIGHT A
+37 input RIGHT
+11 input RIGHT A
+33 input RIGHT
+12 input RIGHT A
+35 input RIGHT
+10 input RIGHT A
+32 input RIGHT
+11 input RIGHT A
+29 input RIGHT
+10 input RIGHT A
+31 input RIGHT
+10 input RIGHT A
+31 input RIGHT
+9 input RIGHT A
+29 input RIGHT
+9 input RIGHT A
+28 input RIGHT
+10 input RIGHT A
+28 input RIGHT
+10 input RIGHT A
+29 input RIGHT
+10 input RIGHT A
+30 input RIGHT
+10 input RIGHT A
+29 input RIGHT
+10 input RIGHT A
+31 input RIGHT
+10 input RIGHT A
+30 input RIGHT
+11 input RIGHT A
+34 input RIGHT
+11 input RIGHT A
+33 input RIGHT
+11 input RIGHT A
+34 input RIGHT
+20 input RIGHT A
+36 input RIGHT
+12 input RIGHT A
+38 input RIGHT
+13 input RIGHT A
+37 input RIGHT
+11 input RIGHT A
+32 input RIGHT
+10 input RIGHT A
+31 input RIGHT
+11 input RIGHT A
+30 input RIGHT
+10 input RIGHT A
+29 input RIGHT
+9 input RIGHT A
+28 input RIGHT
+10 input RIGHT A
+29 input RIGHT
+10 input RIGHT A
+31 input RIGHT
+10 input RIGHT A
+32 input RIGHT
+11 input RIGHT A
+29 input RIGHT
+9 input RIGHT A
+28 input RIGHT
+9 input RIGHT A
+28 input RIGHT
+10 input RIGHT A
+30 input RIGHT
+10 input RIGHT A
+33 input RIGHT
+11 input RIGHT A
+39 input RIGHT
+13 input RIGHT A
+38 input RIGHT
+13 input RIGHT A
+37 input RIGHT
+22 input RIGHT A
+38 input RIGHT
+12 input RIGHT A
+39 input RIGHT
+13 input RIGHT A
+38 input RIGHT
+12 input RIGHT A
+37 input RIGHT
+12 input RIGHT A
+41 input RIGHT
+14 input RIGHT A
+42 input RIGHT
+14 input RIGHT A
+42 input RIGHT
+14 input RIGHT A
+42 input RIGHT
+14 input RIGHT A
+43 input RIGHT
+14 input RIGHT A
+42 input RIGHT
+14 input RIGHT A
+42 input RIGHT
+14 input RIGHT A
+41 input RIGHT
+13 input RIGHT A
+39 input RIGHT
+24 input RIGHT A
+65 input RIGHT
+15 input RIGHT A
+52 input RIGHT
+13 input RIGHT A
+40 input RIGHT
+23 input RIGHT A
+42 input RIGHT
+13 input RIGHT A
+38 input RIGHT
+12 input RIGHT A
+41 input RIGHT
+13 input RIGHT A
+43 input RIGHT
+14 input RIGHT A
+41 input RIGHT
+13 input RIGHT A
+45 input RIGHT
+15 input RIGHT A
+45 input RIGHT
+16 input RIGHT A
+43 input RIGHT
+15 input RIGHT A
+41 input RIGHT
+13 input RIGHT A
+37 input RIGHT
+20 input RIGHT A
+36 input RIGHT
+11 input RIGHT A
+36 input RIGHT
+11 input RIGHT A
+32 input RIGHT
+10 input RIGHT A
+29 input RIGHT
+9 input RIGHT A
+29 input RIGHT
+9 input RIGHT A
+29 input RIGHT
+10 input RIGHT A
+30 input RIGHT
+11 input RIGHT A
+31 input RIGHT
+10 input RIGHT A
+32 input RIGHT
+12 input RIGHT A
+33 input RIGHT
+11 input RIGHT A
+35 input RIGHT
+12 input RIGHT A
+35 input RIGHT
+12 input RIGHT A
+37 input RIGHT
+12 input RIGHT A
+37 input RIGHT
+11 input RIGHT A
+30 input RIGHT
+10 input RIGHT A
+30 input RIGHT
+11 input RIGHT A
+31 input RIGHT
+11 input RIGHT A
+32 input RIGHT
+11 input RIGHT A
+58 input RIGHT
+23 input RIGHT A
+63 input RIGHT
+24 input RIGHT A
+41 input RIGHT
+13 input RIGHT A
+37 input RIGHT
+13 input RIGHT A
+33 input RIGHT
+11 input RIGHT A
+32 input RIGHT
+11 input RIGHT A
+34 input RIGHT
+11 input RIGHT A
+35 input RIGHT
+10 input RIGHT A
+36 input RIGHT
+13 input RIGHT A
+279 input RIGHT
+12 input RIGHT A
+37 input RIGHT
+22 input RIGHT A
+40 input RIGHT
+13 input RIGHT A
+39 input RIGHT
+13 input RIGHT A
+30 input RIGHT
+11 input RIGHT A
+30 input RIGHT
+9 input RIGHT A
+28 input RIGHT
+10 input RIGHT A
+29 input RIGHT
+9 input RIGHT A
+29 input RIGHT
+10 input RIGHT A
+28 input RIGHT
+9 input RIGHT A
+28 input RIGHT
+9 input RIGHT A
+28 input RIGHT
+11 input RIGHT A
+30 input RIGHT
+10 input RIGHT A
+31 input RIGHT
+10 input RIGHT A
+29 input RIGHT
+12 input RIGHT A
+53 input RIGHT
+19 input RIGHT A
+38 input RIGHT
+17 input RIGHT A
+35 input RIGHT
+9 input RIGHT A
+30 input RIGHT
+12 input RIGHT A
+53 input RIGHT
+12 input RIGHT A
+35 input RIGHT
+11 input RIGHT A
+35 input RIGHT
+20 input RIGHT A
+38 input RIGHT
+11 input RIGHT A
+37 input RIGHT
+12 input RIGHT A
+40 input RIGHT
+12 input RIGHT A
+32 input RIGHT
+10 input RIGHT A
+30 input RIGHT
+9 input RIGHT A
+31 input RIGHT
+10 input RIGHT A
+29 input RIGHT
+9 input RIGHT A
+28 input RIGHT
+9 input RIGHT A
+28 input RIGHT
+9 input RIGHT A
+29 input RIGHT
+10 input RIGHT A
+31 input RIGHT
+11 input RIGHT A
+30 input RIGHT
+10 input RIGHT A
+27 input RIGHT
+10 input RIGHT A
+27 input RIGHT
+9 input RIGHT A
+28 input RIGHT
+9 input RIGHT A
+34 input RIGHT
+10 input RIGHT A
+35 input RIGHT
+19 input RIGHT A
+61 input RIGHT
+21 input RIGHT A
+38 input RIGHT
+13 input RIGHT A
+39 input RIGHT
+13 input RIGHT A
+47 input RIGHT
+23 input RIGHT A
+40 input RIGHT
+12 input RIGHT A
+39 input RIGHT
+12 input RIGHT A
+36 input RIGHT
+12 input RIGHT A
+35 input RIGHT
+11 input RIGHT A
+35 input RIGHT
+21 input RIGHT A
+49 input RIGHT
+11 input RIGHT A
+33 input RIGHT
+10 input RIGHT A
+35 input RIGHT
+22 input RIGHT A
+39 input RIGHT
+12 input RIGHT A
+38 input RIGHT
+13 input RIGHT A
+36 input RIGHT
+12 input RIGHT A
+35 input RIGHT
+11 input RIGHT A
+35 input RIGHT
+11 input RIGHT A
+36 input RIGHT
+12 input RIGHT A
+29 input RIGHT
+10 input RIGHT A
+28 input RIGHT
+9 input RIGHT A
+26 input RIGHT
+8 input RIGHT A
+26 input RIGHT
+9 input RIGHT A
+28 input RIGHT
+9 input RIGHT A
+28 input RIGHT
+9 input RIGHT A
+26 input RIGHT
+8 input RIGHT A
+28 input RIGHT
+9 input RIGHT A
+33 input RIGHT
+10 input RIGHT A
+31 input RIGHT
+10 input RIGHT A
+30 input RIGHT
+11 input RIGHT A
+37 input RIGHT
+15 input RIGHT A
+28 input RIGHT
+10 input RIGHT A
+31 input RIGHT
+23 input RIGHT A
+34 input RIGHT
+11 input RIGHT A
+34 input RIGHT
+11 input RIGHT A
+31 input RIGHT
+9 input RIGHT A
+30 input RIGHT
+10 input RIGHT A
+29 input RIGHT
+10 input RIGHT A
+29 input RIGHT
+10 input RIGHT A
+29 input RIGHT
+11 input RIGHT A
+33 input RIGHT
+11 input RIGHT A
+32 input RIGHT
+11 input RIGHT A
+33 input RIGHT
+11 input RIGHT A
+33 input RIGHT
+10 input RIGHT A
+34 input RIGHT
+10 input RIGHT A
+30 input RIGHT
+18 input RIGHT A
+34 input RIGHT
+10 input RIGHT A
+32 input RIGHT
+11 input RIGHT A
+38 input RIGHT
+14 input RIGHT A
+37 input RIGHT
+13 input RIGHT A
+39 input RIGHT
+12 input RIGHT A
+37 input RIGHT
+12 input RIGHT A
+37 input RIGHT
+12 input RIGHT A
+36 input RIGHT
+11 input RIGHT A
+36 input RIGHT
+11 input RIGHT A
+34 input RIGHT
+12 input RIGHT A
+52 input RIGHT
+17 input RIGHT A
+31 input RIGHT
+11 input RIGHT A
+15 input RIGHT
+16 input LEFT
+11 input LEFT A
+31 input RIGHT
+21 input RIGHT A
+42 input RIGHT
+12 input RIGHT A
+34 input RIGHT
+11 input RIGHT A
+32 input RIGHT
+10 input RIGHT A
+29 input RIGHT
+9 input RIGHT A
+28 input RIGHT
+10 input RIGHT A
+28 input RIGHT
+9 input RIGHT A
+27 input RIGHT
+10 input RIGHT A
+27 input RIGHT
+10 input RIGHT A
+30 input RIGHT
+10 input RIGHT A
+30 input RIGHT
+10 input RIGHT A
+33 input RIGHT
+5 input RIGHT A
+6 input LEFT A
+34 input LEFT
+10 input LEFT A
+31 input LEFT
+11 input LEFT A
+31 input LEFT
+10 input LEFT A
+30 input LEFT
+10 input LEFT A
+28 input LEFT
+9 input LEFT A
+28 input LEFT
+10 input LEFT A
+29 input LEFT
+10 input LEFT A
+34 input LEFT
+12 input LEFT A
+37 input LEFT
+13 input LEFT A
+39 input LEFT
+13 input LEFT A
+37 input LEFT
+13 input LEFT A
+6 input LEFT
+32 input RIGHT
+22 input RIGHT A
+38 input RIGHT
+23 input RIGHT A
+47 input RIGHT
+17 input RIGHT A
+37 input RIGHT
+13 input RIGHT A
+48 input RIGHT
+12 input RIGHT A
+38 input RIGHT
+12 input RIGHT A
+37 input RIGHT
+22 input RIGHT A
+43 input RIGHT
+12 input RIGHT A
+39 input RIGHT
+12 input RIGHT A
+38 input RIGHT
+14 input RIGHT A
+44 input RIGHT
+15 input RIGHT A
+59 input RIGHT
+20 input RIGHT A
+39 input RIGHT
+13 input RIGHT A
+39 input RIGHT
+13 input RIGHT A
+40 input RIGHT
+13 input RIGHT A
+39 input RIGHT
+13 input RIGHT A
+35 input RIGHT
+12 input RIGHT A
+32 input RIGHT
+6 input RIGHT A
+6 input LEFT A
+33 input LEFT
+11 input LEFT A
+23 input LEFT
+11 input RIGHT
+22 input RIGHT A
+35 input RIGHT
+21 input RIGHT A
+37 input RIGHT
+21 input RIGHT A
+36 input RIGHT
+16 input RIGHT A
+32 input RIGHT
+12 input RIGHT A
+31 input RIGHT
+10 input RIGHT A
+31 input RIGHT
+10 input RIGHT A
+33 input RIGHT
+11 input RIGHT A
+32 input RIGHT
+11 input RIGHT A
+34 input RIGHT
+11 input RIGHT A
+34 input RIGHT
+12 input RIGHT A
+36 input RIGHT
+12 input RIGHT A
+24 input RIGHT
+25 input DOWN RIGHT
+24 input 
+26 input RIGHT
+38 input 
+23 input RIGHT
+16 input RIGHT A
+32 input RIGHT
+15 input RIGHT A
+19 input RIGHT
+32 input 
+8 input RIGHT A
+48 input RIGHT
+7 input RIGHT A
+22 input LEFT A
+22 input LEFT
+6 input RIGHT
+14 input RIGHT A
+26 input RIGHT
+42 input RIGHT A
+81 input DOWN RIGHT
+25 input 
+13 input RIGHT
+13 input RIGHT A
+25 input RIGHT
+7 input RIGHT A
+22 input RIGHT
+8 input RIGHT A
+20 input RIGHT
+12 input RIGHT A
+26 input RIGHT
+7 input RIGHT A
+22 input RIGHT
+8 input RIGHT A
+7 input RIGHT
+26 input 
+13 input RIGHT
+12 input RIGHT A
+26 input RIGHT
+7 input RIGHT A
+22 input RIGHT
+7 input RIGHT A
+20 input RIGHT
+12 input RIGHT A
+11 input RIGHT
+28 input DOWN RIGHT
+29 input 
+21 input RIGHT
+24 input RIGHT A
+61 input RIGHT
+13 input RIGHT A
+33 input RIGHT
+8 input RIGHT A
+15 input RIGHT
+7 input RIGHT A
+21 input RIGHT
+13 input RIGHT A
+26 input RIGHT
+7 input RIGHT A
+23 input RIGHT
+7 input RIGHT A
+21 input RIGHT
+13 input RIGHT A
+25 input RIGHT
+7 input RIGHT A
+22 input RIGHT
+7 input RIGHT A
+20 input RIGHT
+12 input RIGHT A
+26 input RIGHT
+13 input RIGHT A
+26 input RIGHT
+7 input RIGHT A
+22 input RIGHT
+7 input RIGHT A
+19 input RIGHT
+12 input RIGHT A
+26 input RIGHT
+8 input RIGHT A
+21 input RIGHT
+8 input RIGHT A
+20 input RIGHT
+13 input RIGHT A
+26 input RIGHT
+7 input RIGHT A
+22 input RIGHT
+7 input RIGHT A
+22 input RIGHT
+7 input RIGHT A
+21 input RIGHT
+6 input RIGHT A
+17 input RIGHT
+6 input RIGHT A
+11 input RIGHT
+20 input RIGHT A
+136 input RIGHT
+11 input RIGHT A
+35 input RIGHT
+11 input RIGHT A
+30 input RIGHT
+11 input RIGHT A
+30 input RIGHT
+10 input RIGHT A
+32 input RIGHT
+5 input RIGHT A
+5 input LEFT A
+31 input LEFT
+11 input LEFT A
+31 input LEFT
+10 input LEFT A
+31 input LEFT
+10 input LEFT A
+31 input LEFT
+10 input LEFT A
+32 input LEFT
+11 input LEFT A
+38 input LEFT
+26 input LEFT A
+56 input LEFT
+14 input RIGHT
+27 input RIGHT A
+48 input RIGHT
+25 input RIGHT A
+60 input RIGHT
+16 input RIGHT A
+42 input RIGHT
+14 input RIGHT A
+39 input RIGHT
+13 input RIGHT A
+40 input RIGHT
+14 input RIGHT A
+42 input RIGHT
+14 input RIGHT A
+39 input RIGHT
+14 input RIGHT A
+51 input RIGHT
+18 input RIGHT A
+27 input RIGHT
+9 input RIGHT A
+29 input RIGHT
+18 input RIGHT A
+33 input RIGHT
+10 input RIGHT A
+30 input RIGHT
+11 input RIGHT A
+29 input RIGHT
+10 input RIGHT A
+29 input RIGHT
+10 input RIGHT A
+30 input RIGHT
+10 input RIGHT A
+29 input RIGHT
+10 input RIGHT A
+31 input RIGHT
+10 input RIGHT A
+31 input RIGHT
+11 input RIGHT A
+32 input RIGHT
+11 input RIGHT A
+34 input RIGHT
+12 input RIGHT A
+34 input RIGHT
+5 input RIGHT A
+6 input LEFT A
+35 input LEFT
+10 input LEFT A
+32 input LEFT
+10 input LEFT A
+18 input LEFT
+25 input RIGHT
+11 input RIGHT A
+31 input RIGHT
+12 input RIGHT A
+44 input RIGHT
+10 input RIGHT A
+34 input RIGHT
+12 input RIGHT A
+45 input RIGHT
+21 input RIGHT A
+47 input RIGHT
+10 input RIGHT A
+30 input RIGHT
+11 input RIGHT A
+45 input RIGHT
+10 input RIGHT A
+32 input RIGHT
+11 input RIGHT A
+35 input RIGHT
+23 input RIGHT A
+42 input RIGHT
+22 input RIGHT A
+34 input RIGHT
+20 input RIGHT A
+34 input RIGHT
+11 input RIGHT A
+34 input RIGHT
+12 input RIGHT A
+33 input RIGHT
+11 input RIGHT A
+32 input RIGHT
+11 input RIGHT A
+32 input RIGHT
+11 input RIGHT A
+34 input RIGHT
+11 input RIGHT A
+35 input RIGHT
+12 input RIGHT A
+36 input RIGHT
+12 input RIGHT A
+38 input RIGHT
+12 input RIGHT A
+38 input RIGHT
+12 input RIGHT A
+38 input RIGHT
+6 input RIGHT A
+7 input LEFT A
+36 input LEFT
+10 input LEFT A
+32 input LEFT
+12 input RIGHT
+23 input RIGHT A
+63 input RIGHT
+12 input RIGHT A
+35 input RIGHT
+11 input RIGHT A
+37 input RIGHT
+22 input RIGHT A
+38 input RIGHT
+14 input RIGHT A
+39 input RIGHT
+14 input RIGHT A
+44 input RIGHT
+14 input RIGHT A
+37 input RIGHT
+12 input RIGHT A
+35 input RIGHT
+20 input RIGHT A
+37 input RIGHT
+11 input RIGHT A
+33 input RIGHT
+11 input RIGHT A
+33 input RIGHT
+10 input RIGHT A
+32 input RIGHT
+11 input RIGHT A
+31 input RIGHT
+10 input RIGHT A
+31 input RIGHT
+5 input RIGHT A
+5 input LEFT A
+31 input LEFT
+10 input LEFT A
+31 input LEFT
+10 input LEFT A
+29 input LEFT
+6 input RIGHT
+22 input RIGHT A
+39 input RIGHT
+21 input RIGHT A
+31 input RIGHT
+10 input RIGHT A
+35 input RIGHT
+23 input RIGHT A
+36 input RIGHT
+13 input RIGHT A
+36 input RIGHT
+12 input RIGHT A
+34 input RIGHT
+11 input RIGHT A
+32 input RIGHT
+11 input RIGHT A
+30 input RIGHT
+10 input RIGHT A
+31 input RIGHT
+10 input RIGHT A
+27 input RIGHT
+9 input RIGHT A
+27 input RIGHT
+9 input RIGHT A
+27 input RIGHT
+9 input RIGHT A
+28 input RIGHT
+9 input RIGHT A
+26 input RIGHT
+5 input RIGHT A
+4 input LEFT A
+27 input LEFT
+9 input LEFT A
+28 input LEFT
+10 input LEFT A
+27 input LEFT
+9 input LEFT A
+28 input LEFT
+9 input LEFT A
+30 input LEFT
+10 input LEFT A
+33 input LEFT
+9 input LEFT A
+10 input RIGHT A
+64 input RIGHT
+20 input RIGHT A
+38 input RIGHT
+22 input RIGHT A
+36 input RIGHT
+12 input RIGHT A
+35 input RIGHT
+10 input RIGHT A
+30 input RIGHT
+9 input RIGHT A
+30 input RIGHT
+9 input RIGHT A
+28 input RIGHT
+9 input RIGHT A
+28 input RIGHT
+9 input RIGHT A
+28 input RIGHT
+6 act2-arena RIGHT A
+3 input RIGHT A
+28 input RIGHT
+9 input RIGHT A
+28 input RIGHT
+9 input RIGHT A
+27 input RIGHT
+10 input RIGHT A
+25 input RIGHT
+4 input RIGHT A
+4 input LEFT A
+25 input LEFT
+8 input LEFT A
+26 input LEFT
+9 input LEFT A
+27 input LEFT
+9 input LEFT A
+27 input LEFT
+9 input LEFT A
+28 input LEFT
+10 input LEFT A
+29 input LEFT
+10 input LEFT A
+29 input LEFT
+9 input LEFT A
+34 input LEFT
+6 input LEFT A
+5 input RIGHT A
+34 input RIGHT
+20 input RIGHT A
+34 input RIGHT
+19 input RIGHT A
+33 input RIGHT
+11 input RIGHT A
+34 input RIGHT
+11 input RIGHT A
+30 input RIGHT
+10 input RIGHT A
+28 input RIGHT
+9 input RIGHT A
+27 input RIGHT
+9 input RIGHT A
+27 input RIGHT
+9 input RIGHT A
+27 input RIGHT
+9 input RIGHT A
+198 input RIGHT
+9 input RIGHT A
+97 input RIGHT
+9 input RIGHT A
+102 input RIGHT
+8 input RIGHT A
+45 input RIGHT
+9 input RIGHT A
+45 input RIGHT
+8 input RIGHT A
+36 input RIGHT
+8 input RIGHT A
+45 input RIGHT
+9 input RIGHT A
+48 input RIGHT
+9 input RIGHT A
+45 input RIGHT
+9 input RIGHT A
+44 input RIGHT
+9 input RIGHT A
+46 input RIGHT
+9 input RIGHT A
+54 input RIGHT
+9 input RIGHT A
+47 input RIGHT
+9 input RIGHT A
+47 input RIGHT
+9 input RIGHT A
+22 act2-boss-defeated RIGHT
+26 input RIGHT
+9 input RIGHT A
+47 input RIGHT
+9 input RIGHT A
+37 input RIGHT
+257 input 
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT A
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT A
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT A
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT A
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT
+94 act3-entry RIGHT
+17 input RIGHT
+23 input RIGHT A
+45 input RIGHT
+14 input RIGHT A
+46 input RIGHT
+9 act3-loaded RIGHT A
+4 input RIGHT A
+37 input RIGHT
+13 input RIGHT A
+37 input RIGHT
+12 input RIGHT A
+37 input RIGHT
+12 input RIGHT A
+35 input RIGHT
+11 input RIGHT A
+33 input RIGHT
+10 input RIGHT A
+33 input RIGHT
+12 input RIGHT A
+33 input RIGHT
+12 input RIGHT A
+32 input RIGHT
+11 input RIGHT A
+32 input RIGHT
+11 input RIGHT A
+33 input RIGHT
+11 input RIGHT A
+33 input RIGHT
+12 input RIGHT A
+33 input RIGHT
+11 input RIGHT A
+35 input RIGHT
+12 input RIGHT A
+38 input RIGHT
+13 input RIGHT A
+51 input RIGHT
+13 input RIGHT A
+34 input RIGHT
+12 input RIGHT A
+40 input RIGHT
+24 input RIGHT A
+44 input RIGHT
+13 input RIGHT A
+43 input RIGHT
+13 input RIGHT A
+39 input RIGHT
+13 input RIGHT A
+37 input RIGHT
+12 input RIGHT A
+36 input RIGHT
+12 input RIGHT A
+32 input RIGHT
+11 input RIGHT A
+32 input RIGHT
+11 input RIGHT A
+32 input RIGHT
+12 input RIGHT A
+33 input RIGHT
+12 input RIGHT A
+33 input RIGHT
+11 input RIGHT A
+32 input RIGHT
+12 input RIGHT A
+32 input RIGHT
+11 input RIGHT A
+34 input RIGHT
+12 input RIGHT A
+32 input RIGHT
+10 input RIGHT A
+32 input RIGHT
+10 input RIGHT A
+33 input RIGHT
+13 input RIGHT A
+32 input RIGHT
+12 input RIGHT A
+33 input RIGHT
+11 input RIGHT A
+34 input RIGHT
+10 input RIGHT A
+32 input RIGHT
+12 input RIGHT A
+36 input RIGHT
+21 input RIGHT A
+37 input RIGHT
+22 input RIGHT A
+37 input RIGHT
+12 input RIGHT A
+39 input RIGHT
+14 input RIGHT A
+39 input RIGHT
+13 input RIGHT A
+34 input RIGHT
+12 input RIGHT A
+34 input RIGHT
+12 input RIGHT A
+39 input RIGHT
+12 input RIGHT A
+43 input RIGHT
+17 input RIGHT A
+43 input RIGHT
+14 input RIGHT A
+39 input RIGHT
+11 input RIGHT A
+51 input RIGHT
+23 input RIGHT A
+49 input RIGHT
+14 input RIGHT A
+58 input RIGHT
+25 input RIGHT A
+51 input RIGHT
+25 input RIGHT A
+45 input RIGHT
+14 input RIGHT A
+45 input RIGHT
+13 input RIGHT A
+38 input RIGHT
+13 input RIGHT A
+36 input RIGHT
+12 input RIGHT A
+40 input RIGHT
+13 input RIGHT A
+41 input RIGHT
+15 input RIGHT A
+44 input RIGHT
+15 input RIGHT A
+50 input RIGHT
+18 input RIGHT A
+54 input RIGHT
+20 input RIGHT A
+53 input RIGHT
+18 input RIGHT A
+64 input RIGHT
+17 input RIGHT A
+50 input RIGHT
+17 input RIGHT A
+63 input RIGHT
+14 act3-early RIGHT A
+13 input RIGHT A
+50 input RIGHT
+18 input RIGHT A
+58 input RIGHT
+22 input RIGHT A
+36 input RIGHT
+24 input RIGHT A
+44 input RIGHT
+25 input RIGHT A
+49 input RIGHT
+16 input RIGHT A
+45 input RIGHT
+23 input RIGHT A
+45 input RIGHT
+25 input RIGHT A
+49 input RIGHT
+16 input RIGHT A
+46 input RIGHT
+23 input RIGHT A
+44 input RIGHT
+26 input RIGHT A
+48 input RIGHT
+17 input RIGHT A
+45 input RIGHT
+23 input RIGHT A
+45 input RIGHT
+25 input RIGHT A
+49 input RIGHT
+16 input RIGHT A
+45 input RIGHT
+24 input RIGHT A
+44 input RIGHT
+25 input RIGHT A
+49 input RIGHT
+16 input RIGHT A
+45 input RIGHT
+24 input RIGHT A
+44 input RIGHT
+25 input RIGHT A
+49 input RIGHT
+17 input RIGHT A
+45 input RIGHT
+23 input RIGHT A
+45 input RIGHT
+25 input RIGHT A
+49 input RIGHT
+16 input RIGHT A
+46 input RIGHT
+23 input RIGHT A
+45 input RIGHT
+25 input RIGHT A
+49 input RIGHT
+16 input RIGHT A
+45 input RIGHT
+24 input RIGHT A
+44 input RIGHT
+25 input RIGHT A
+49 input RIGHT
+17 input RIGHT A
+45 input RIGHT
+23 input RIGHT A
+45 input RIGHT
+25 input RIGHT A
+48 input RIGHT
+17 input RIGHT A
+45 input RIGHT
+23 input RIGHT A
+45 input RIGHT
+25 input RIGHT A
+49 input RIGHT
+16 input RIGHT A
+45 input RIGHT
+24 input RIGHT A
+44 input RIGHT
+25 input RIGHT A
+49 input RIGHT
+17 input RIGHT A
+45 input RIGHT
+23 input RIGHT A
+44 input RIGHT
+26 input RIGHT A
+48 input RIGHT
+17 input RIGHT A
+17 loop-approach RIGHT
+22 input RIGHT
+12 input RIGHT A
+26 input RIGHT
+24 input RIGHT A
+22 input RIGHT
+32 input LEFT
+50 input RIGHT
+16 input RIGHT A
+28 input RIGHT
+9 input RIGHT A
+77 input RIGHT
+35 input 
+18 input RIGHT
+9 input RIGHT A
+8 input RIGHT
+47 input DOWN RIGHT
+46 input RIGHT
+15 input RIGHT A
+21 input RIGHT
+56 input 
+49 input RIGHT A
+25 input 
+17 input RIGHT
+6 input RIGHT A
+17 input RIGHT
+6 input RIGHT A
+5 input RIGHT
+6 input RIGHT A
+19 input RIGHT
+5 input RIGHT A
+13 input RIGHT
+6 input RIGHT A
+16 input RIGHT
+23 input 
+28 input RIGHT
+6 input RIGHT A
+12 input RIGHT
+22 input 
+23 input RIGHT
+69 input 
+24 input RIGHT
+91 input DOWN RIGHT
+25 input RIGHT
+28 input 
+23 input DOWN RIGHT
+50 past-loop RIGHT
+432 input RIGHT
+29 input 
+109 input RIGHT
+14 input RIGHT A
+11 input RIGHT
+75 input RIGHT A
+29 input RIGHT
+78 input DOWN RIGHT
+45 input RIGHT
+12 input RIGHT A
+18 input RIGHT
+28 input DOWN RIGHT
+27 input RIGHT
+48 input DOWN RIGHT
+43 input RIGHT A
+18 input RIGHT
+10 input RIGHT A
+15 input RIGHT
+50 input RIGHT A
+61 input 
+42 input RIGHT
+8 input RIGHT A
+73 input RIGHT
+6 input RIGHT A
+7 input RIGHT
+25 input 
+12 input RIGHT
+6 input RIGHT A
+5 input RIGHT
+45 input 
+11 input RIGHT
+5 input RIGHT A
+25 input RIGHT
+20 input 
+29 input RIGHT
+6 input RIGHT A
+24 input RIGHT
+20 input 
+5 input RIGHT A
+34 input RIGHT
+40 input DOWN RIGHT
+62 input RIGHT
+23 input 
+26 input RIGHT
+47 input 
+23 input RIGHT
+46 input 
+24 input DOWN RIGHT
+186 input RIGHT
+23 input DOWN RIGHT
+56 input RIGHT
+11 input RIGHT A
+23 input RIGHT
+6 input RIGHT A
+36 input RIGHT
+1 act3-boss-arena RIGHT A
+4 input RIGHT A
+25 input RIGHT
+5 input RIGHT A
+25 input RIGHT
+4 input RIGHT A
+26 input RIGHT
+6 input RIGHT A
+25 input RIGHT
+6 input RIGHT A
+25 input RIGHT
+5 input RIGHT A
+25 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+4 input RIGHT A
+24 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+4 input RIGHT A
+25 input RIGHT
+4 input RIGHT A
+24 input RIGHT
+4 input RIGHT A
+23 input RIGHT
+5 input RIGHT A
+22 input RIGHT
+5 input RIGHT A
+21 input RIGHT
+4 input RIGHT A
+24 input RIGHT
+4 input RIGHT A
+22 input RIGHT
+6 input RIGHT A
+24 input RIGHT
+4 input RIGHT A
+24 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+4 input RIGHT A
+25 input RIGHT
+4 input RIGHT A
+26 input RIGHT
+5 input RIGHT A
+26 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+6 input RIGHT A
+26 input RIGHT
+6 input RIGHT A
+26 input RIGHT
+5 input RIGHT A
+25 input RIGHT
+10 input RIGHT A
+33 input RIGHT
+5 input RIGHT A
+29 input RIGHT
+6 input RIGHT A
+26 input RIGHT
+5 input RIGHT A
+28 input RIGHT
+4 input RIGHT A
+26 input RIGHT
+5 input RIGHT A
+27 input RIGHT
+5 input RIGHT A
+26 input RIGHT
+5 input RIGHT A
+26 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+5 input RIGHT A
+25 input RIGHT
+4 input RIGHT A
+24 input RIGHT
+5 input RIGHT A
+23 input RIGHT
+5 input RIGHT A
+23 input RIGHT
+4 input RIGHT A
+23 input RIGHT
+5 input RIGHT A
+21 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+5 input RIGHT A
+23 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+4 input RIGHT A
+25 input RIGHT
+5 input RIGHT A
+25 input RIGHT
+5 input RIGHT A
+28 input RIGHT
+5 input RIGHT A
+26 input RIGHT
+5 input RIGHT A
+26 input RIGHT
+6 input RIGHT A
+26 input RIGHT
+5 input RIGHT A
+27 input RIGHT
+9 input RIGHT A
+1 boss-hp5 RIGHT
+38 input RIGHT
+6 input RIGHT A
+28 input RIGHT
+5 input RIGHT A
+26 input RIGHT
+5 input RIGHT A
+27 input RIGHT
+5 input RIGHT A
+25 input RIGHT
+5 input RIGHT A
+27 input RIGHT
+5 input RIGHT A
+26 input RIGHT
+5 input RIGHT A
+25 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+5 input RIGHT A
+23 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+4 input RIGHT A
+23 input RIGHT
+5 input RIGHT A
+22 input RIGHT
+5 input RIGHT A
+21 input RIGHT
+4 input RIGHT A
+24 input RIGHT
+4 input RIGHT A
+23 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+5 input RIGHT A
+23 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+5 input RIGHT A
+26 input RIGHT
+5 input RIGHT A
+28 input RIGHT
+4 input RIGHT A
+26 input RIGHT
+5 input RIGHT A
+25 input RIGHT
+6 input RIGHT A
+25 input RIGHT
+5 input RIGHT A
+26 input RIGHT
+9 input RIGHT A
+40 input RIGHT
+10 input RIGHT A
+27 input RIGHT
+5 input RIGHT A
+49 input RIGHT
+11 input RIGHT A
+36 input RIGHT
+11 input RIGHT A
+34 input RIGHT
+6 input RIGHT A
+28 input RIGHT
+5 input RIGHT A
+26 input RIGHT
+5 input RIGHT A
+27 input RIGHT
+5 input RIGHT A
+25 input RIGHT
+5 input RIGHT A
+26 input RIGHT
+5 input RIGHT A
+26 input RIGHT
+5 input RIGHT A
+25 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+5 input RIGHT A
+25 input RIGHT
+4 input RIGHT A
+24 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+5 input RIGHT A
+23 input RIGHT
+5 input RIGHT A
+23 input RIGHT
+5 input RIGHT A
+21 input RIGHT
+5 input RIGHT A
+23 input RIGHT
+4 input RIGHT A
+24 input RIGHT
+5 input RIGHT A
+23 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+5 input RIGHT A
+23 input RIGHT
+5 input RIGHT A
+25 input RIGHT
+5 input RIGHT A
+26 input RIGHT
+5 input RIGHT A
+29 input RIGHT
+5 input RIGHT A
+26 input RIGHT
+5 input RIGHT A
+25 input RIGHT
+6 input RIGHT A
+25 input RIGHT
+6 input RIGHT A
+26 input RIGHT
+9 input RIGHT A
+1 boss-hp3 RIGHT
+39 input RIGHT
+5 input RIGHT A
+29 input RIGHT
+5 input RIGHT A
+27 input RIGHT
+5 input RIGHT A
+27 input RIGHT
+5 input RIGHT A
+25 input RIGHT
+6 input RIGHT A
+26 input RIGHT
+6 input RIGHT A
+25 input RIGHT
+5 input RIGHT A
+25 input RIGHT
+6 input RIGHT A
+23 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+4 input RIGHT A
+23 input RIGHT
+5 input RIGHT A
+23 input RIGHT
+5 input RIGHT A
+21 input RIGHT
+4 input RIGHT A
+24 input RIGHT
+4 input RIGHT A
+24 input RIGHT
+5 input RIGHT A
+23 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+5 input RIGHT A
+23 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+6 input RIGHT A
+25 input RIGHT
+5 input RIGHT A
+28 input RIGHT
+5 input RIGHT A
+25 input RIGHT
+5 input RIGHT A
+25 input RIGHT
+6 input RIGHT A
+25 input RIGHT
+5 input RIGHT A
+26 input RIGHT
+9 input RIGHT A
+33 input RIGHT
+5 input RIGHT A
+28 input RIGHT
+6 input RIGHT A
+25 input RIGHT
+5 input RIGHT A
+27 input RIGHT
+5 input RIGHT A
+25 input RIGHT
+5 input RIGHT A
+26 input RIGHT
+5 input RIGHT A
+25 input RIGHT
+5 input RIGHT A
+25 input RIGHT
+6 input RIGHT A
+23 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+4 input RIGHT A
+25 input RIGHT
+5 input RIGHT A
+23 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+4 input RIGHT A
+23 input RIGHT
+4 input RIGHT A
+23 input RIGHT
+4 input RIGHT A
+22 input RIGHT
+4 input RIGHT A
+23 input RIGHT
+5 input RIGHT A
+23 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+4 input RIGHT A
+26 input RIGHT
+5 input RIGHT A
+26 input RIGHT
+5 input RIGHT A
+28 input RIGHT
+5 input RIGHT A
+26 input RIGHT
+5 input RIGHT A
+25 input RIGHT
+6 input RIGHT A
+25 input RIGHT
+5 input RIGHT A
+26 input RIGHT
+10 input RIGHT A
+44 input RIGHT
+9 input RIGHT A
+33 input RIGHT
+10 input RIGHT A
+35 input RIGHT
+6 input RIGHT A
+26 input RIGHT
+6 input RIGHT A
+27 input RIGHT
+5 input RIGHT A
+25 input RIGHT
+6 input RIGHT A
+26 input RIGHT
+5 input RIGHT A
+25 input RIGHT
+5 input RIGHT A
+25 input RIGHT
+6 input RIGHT A
+23 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+5 input RIGHT A
+25 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+4 input RIGHT A
+24 input RIGHT
+4 input RIGHT A
+23 input RIGHT
+4 input RIGHT A
+22 input RIGHT
+4 input RIGHT A
+24 input RIGHT
+4 input RIGHT A
+23 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+4 input RIGHT A
+25 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+4 input RIGHT A
+26 input RIGHT
+5 input RIGHT A
+26 input RIGHT
+5 input RIGHT A
+28 input RIGHT
+5 input RIGHT A
+25 input RIGHT
+5 input RIGHT A
+26 input RIGHT
+5 input RIGHT A
+25 input RIGHT
+5 input RIGHT A
+26 input RIGHT
+9 input RIGHT A
+33 input RIGHT
+5 input RIGHT A
+29 input RIGHT
+5 input RIGHT A
+26 input RIGHT
+5 input RIGHT A
+27 input RIGHT
+5 input RIGHT A
+25 input RIGHT
+5 input RIGHT A
+26 input RIGHT
+5 input RIGHT A
+26 input RIGHT
+5 input RIGHT A
+25 input RIGHT
+5 input RIGHT A
+23 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+5 input RIGHT A
+23 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+4 input RIGHT A
+23 input RIGHT
+4 input RIGHT A
+23 input RIGHT
+4 input RIGHT A
+22 input RIGHT
+4 input RIGHT A
+23 input RIGHT
+5 input RIGHT A
+23 input RIGHT
+5 input RIGHT A
+24 input RIGHT
+4 input RIGHT A
+25 input RIGHT
+5 input RIGHT A
+23 input RIGHT
+4 input RIGHT A
+25 input RIGHT
+5 input RIGHT A
+26 input RIGHT
+4 input RIGHT A
+28 input RIGHT
+5 input RIGHT A
+25 input RIGHT
+6 input RIGHT A
+25 input RIGHT
+6 input RIGHT A
+25 input RIGHT
+6 input RIGHT A
+26 input RIGHT
+10 input RIGHT A
+23 boss-hp0 RIGHT
+10 input RIGHT
+6 input RIGHT A
+30 input RIGHT
+6 input RIGHT A
+12 act3-boss-exit RIGHT
+14 input RIGHT
+5 input RIGHT A
+25 input RIGHT
+4 input RIGHT A
+26 input RIGHT
+35 input RIGHT A
+92 input RIGHT
+1 act3-tally RIGHT
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT A
+1 input RIGHT A
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT A
+1 input RIGHT A
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT A
+1 input RIGHT A
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT
+1 input RIGHT
+95 act4-spawn RIGHT
+5 input RIGHT
+23 input RIGHT A
+19 act4-entry RIGHT

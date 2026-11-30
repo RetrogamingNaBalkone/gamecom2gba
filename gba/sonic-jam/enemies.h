@@ -31,6 +31,10 @@ enum {
 void world_clear(void);
 void world_sprite(unsigned layer, unsigned desc, int x, int y, unsigned flips);
 void world_sprite_shade(unsigned layer, unsigned desc, int x, int y, unsigned flips, unsigned shade);
+/* 26:7A02: queue an ordered cloud list with one shared origin and palette,
+ * returning the descriptor after the cartridge's four-frame cycle. */
+unsigned world_cloud_parts(unsigned layer, unsigned desc, const unsigned char *points, unsigned count,
+                           int x, int y, unsigned flips, unsigned shade);
 /* Draw the layers from `first` to `last` (inclusive), front first. */
 void world_draw(unsigned first, unsigned last, int camera_x, int camera_y);
 #endif

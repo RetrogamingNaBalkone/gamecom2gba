@@ -7,7 +7,7 @@ using System.Reflection;
 // section table that follows its code. Offsets are relative to that table.
 internal static class SonicConversion
 {
-    internal const int Sections = 5;
+    internal const int Sections = 6;
     static byte[] cart;
 
     internal static int Offset(int bank, int pc) { return (bank << 13) | (pc & 0x1fff); }
@@ -28,7 +28,7 @@ internal static class SonicConversion
     }
 
     internal static void Blit(byte[,] canvas, int page, int sx, int sy, int w, int h, int x, int y,
-                              bool masked, bool flipX = false, bool flipY = false)
+                              bool masked, bool flipX = false, bool flipY = false, bool zeroTransparent = false)
     {
         int height = canvas.GetLength(0), width = canvas.GetLength(1);
         for (int row = 0; row < h; row++) {
@@ -40,6 +40,7 @@ internal static class SonicConversion
                 if (tx < 0 || tx >= width) continue;
                 int u = sx + (flipX ? w - 1 - col : col);
                 byte p = masked ? Masked(page, u, v) : Opaque(page, u, v);
+                if (zeroTransparent && !masked && p == 1) continue;
                 if (p != 0) canvas[ty, tx] = p;
             }
         }
@@ -47,10 +48,10 @@ internal static class SonicConversion
 
     // Five-byte rectangle descriptors in bank 22: width, height, source X/Y, page.
     internal static void Descriptor(byte[,] canvas, int desc, int x, int y, bool masked,
-                                    bool flipX = false, bool flipY = false)
+                                    bool flipX = false, bool flipY = false, bool zeroTransparent = false)
     {
         Blit(canvas, B(0x22, desc + 4), B(0x22, desc + 2), B(0x22, desc + 3), B(0x22, desc),
-             B(0x22, desc + 1), x, y, masked, flipX, flipY);
+             B(0x22, desc + 1), x, y, masked, flipX, flipY, zeroTransparent);
     }
 
     internal static void Align(BinaryWriter output)
@@ -91,6 +92,8 @@ internal static class SonicConversion
                 // Banks 20-2F hold the scene, action, level, collision and ring
                 // tables that the runtime interprets. Code in them is not executed.
                 output.Write(cart, Offset(0x20, 0), 16 * 0x2000);
+                begin(5);
+                SonicAudio.Write(output, cart);
                 Align(output);
                 file.Position = header;
                 foreach (var offset in offsets) output.Write(offset);
