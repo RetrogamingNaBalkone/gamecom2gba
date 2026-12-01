@@ -14,7 +14,9 @@ static struct Re2Actor player, foes[3];
 static const uint8_t *data;
 static unsigned camera, elapsed, fire_pressed, tile_slots, last_clock;
 static unsigned enemy_delay[3];
+static unsigned fresh_enemy_pose;
 static unsigned armed, grabbed, pending_grab, player_delay, struck;
+static unsigned escape_taps,escape_window,escape_pressed;
 static unsigned random_calls;
 static unsigned encounter_mask,encounter_byte;
 static unsigned paint_id;
@@ -150,14 +152,19 @@ static void load_foes(void)
         const uint8_t *p=re2_progress+0x217+9*i;
         foes[i]=(struct Re2Actor){p[0],p[1]>>4,p[1]&15,p[4],p[5],
                                  p[2],p[3],p[6],0,0};
-        enemy_delay[i]=0;
+        enemy_delay[i]=(p[0]==10 || p[0]==11)?p[8]+1:0;
     }
 }
 
 static void spawn(void)
 {
+    fresh_enemy_pose=0;
     struck=0;
     pending_grab=0;
+    grabbed=escape_taps=escape_window=escape_pressed=0;
+    re2_progress[0xc5]&=7;
+    re2_progress[0xc6]=0;
+    re2_progress[0xd2]=0;
     re2_progress[0xc3]&=0x1f;
     snap_walk();
     store_player();
@@ -201,6 +208,7 @@ static void spawn(void)
         static const unsigned idle[]={0x10,0x12,0x11,0x1a};
         *e=(struct Re2Actor){kind,dir,lane,(kind<=3?idle[dir/2]:0),0,
                           list[2],lane_y[lane],list[3],0,0};
+        if (kind==10 || kind==11) enemy_delay[i]=5;
         /* 22:642A selects a side and initial pose for the larger actors
          * from Leon's entry position instead of the nominal table fields. */
         if (kind>=7) {
@@ -377,6 +385,7 @@ static void store_player(void)
         uint8_t *p=re2_progress+0x217+i*9;
         p[0]=e->kind; p[1]=(e->facing<<4)|e->depth; p[2]=e->x; p[3]=e->y;
         p[4]=e->action; p[5]=e->frame; p[6]=e->health;
+        if (e->kind==10 || e->kind==11) p[8]=enemy_delay[i]?enemy_delay[i]-1:0;
     }
 }
 
@@ -526,22 +535,12 @@ static void wound(struct Re2Actor *target)
     }
     unsigned damage=knife?3:re2_inventory_state.weapon==2?20:6;
     if (target->kind>=7) {
-        unsigned left=target->facing==6,action;
-        if (target->kind==10) damage>>=1;
-        /* 22:6E1E kills the diving attacker during its crossing. */
-        if (target->kind==7) {
-            if (target->action>=2 || !target->frame) return;
-            damage=target->health;
+        re2_large_hit(target,re2_inventory_state.weapon);
+        if (target->kind==10 || target->kind==11) {
+            unsigned slot=(unsigned)(target-foes);
+            enemy_delay[slot]=4;
+            fresh_enemy_pose|=1u<<slot;
         }
-        target->health=target->health>damage?target->health-damage:0;
-        switch (target->kind) {
-            case 7: action=(target->health?0:4)+left; break;
-            case 8: action=(target->health?14:10)+left; break;
-            case 9: action=(target->health?15:7)-left; break;
-            default: action=(target->health?30:2)+left; break;
-        }
-        re2_actor_action(target,action);
-        target->frame=0;
         return;
     }
     /* 22:68BC makes the next hit lethal at ten HP or below. */
@@ -634,15 +633,11 @@ static void weapon(void)
     }
 }
 
-static unsigned firing(void)
-{
-    return player.action>=0x48 && player.action<0x60;
-}
-
 static void grab_zombie(struct Re2Actor *enemy)
 {
     TRACE_WEAPON(7);
     grabbed=(unsigned)(enemy-foes)+1;
+    escape_taps=escape_window=0;
     /* A depth step selects its destination lane before its feet land.
      * If a grab interrupts frames 1/2, keep the occupied source plane;
      * using the destination's side grab makes Leon jump in size. */
@@ -661,16 +656,23 @@ static void update_player(unsigned held)
     if (pending_grab) {
         struct Re2Actor *enemy=&foes[pending_grab-1];
         pending_grab=0;
-        if (firing() && !struck && !grabbed && player.health && enemy->health &&
-            (enemy->action==0x24 || enemy->action==0x25)) {
-            grab_zombie(enemy);
-            return;
+        if (!struck && player.health && enemy->health &&
+            (!grabbed || (enemy->kind==10 && grabbed==2))) {
+            if (enemy->kind<=3) grab_zombie(enemy);
+            else if (!grabbed) {
+                grabbed=(unsigned)(enemy-foes)+1;
+                escape_taps=escape_window=0;
+                re2_licker_grab_pose(&player,enemy);
+                re2_actor_advance(&player);
+                return;
+            } else grabbed=(unsigned)(enemy-foes)+1;
+            if (enemy->kind<=3) return;
         }
     }
     if (struck) {
         player.x+=re2_actor_advance(&player);
         if (player.action<0x80 && player.frame==3) {
-            unsigned damage=struck==7?5:struck==10 || struck==12?20:15;
+            unsigned damage=re2_attack_damage(struck);
             player.health=player.health>damage?player.health-damage:0;
             if (!player.health) {
                 struck=0;
@@ -698,7 +700,7 @@ static void update_player(unsigned held)
         if (!player.frame) re2_actor_action(&player,0x89);
         return;
     }
-    if (player.action==0x76 || player.action==0x77) {
+    if (player.action>=0x76 && player.action<=0x79) {
         player.x+=re2_actor_advance(&player);
         if (!player.frame) {
             TRACE_WEAPON(4);
@@ -716,9 +718,7 @@ static void update_player(unsigned held)
         int shift=re2_actor_advance(&player);
         player.x+=shift;
         if (player.action>=0x72 && player.action<=0x75 && player.frame==3) {
-            unsigned damage=attacker->kind<=3?10:
-                attacker->kind==7 || attacker->kind==11?5:
-                attacker->kind==10 || attacker->kind==12?20:15;
+            unsigned damage=re2_attack_damage(attacker->kind);
             player.health=player.health>damage?player.health-damage:0;
             if (!player.health) {
                 re2_actor_action(&player,0x80+direction);
@@ -824,6 +824,127 @@ static void catch_player(struct Re2Actor *enemy)
     player_delay=player_hold();
 }
 
+static void sense_zombies(void)
+{
+    if (grabbed || pending_grab || struck || !player.health ||
+        (player.action>=0x76 && player.action<=0x79)) return;
+    for (unsigned i=0;i<3;++i) {
+        struct Re2Actor *enemy=&foes[i];
+        if ((enemy->kind!=1 && enemy->kind!=3) || enemy->stagger ||
+            (re2_progress[0xc3]&(0x20u<<i))) continue;
+        if (!re2_zombie_contact(&player,enemy)) continue;
+        re2_actor_action(enemy,enemy->facing==6?0x25:0x24);
+        pending_grab=i+1;
+        return;
+    }
+}
+
+static void sense_licker(void)
+{
+    if (foes[0].kind!=10 || struck || !player.health || pending_grab ||
+        (player.action>=0x76 && player.action<=0x79)) return;
+    unsigned action=foes[0].action;
+    if ((action>=18 && action<=21) || action==28 || action==29) return;
+    if (grabbed!=1) {
+        unsigned attack=re2_licker_contact(&player,&foes[0],&foes[1]);
+        if (attack==1) {
+            pending_grab=1;
+            player_delay=1;
+            if (!(re2_progress[0xc6]&4)) {
+                re2_actor_action(&foes[0],(foes[0].depth==player.depth?6:10)+
+                                 (foes[0].facing==6));
+                re2_progress[0xc6]|=4;
+                enemy_delay[0]=4;
+                fresh_enemy_pose|=1;
+            }
+        }
+        if (attack==2) {
+            static const uint8_t tongue[]={27,25,23};
+            re2_actor_action(&foes[0],tongue[player.depth]-(foes[0].facing==6));
+            re2_progress[0xc5]&=127;
+            re2_progress[0xc6]&=191;
+            /* The body handler starts pose 0 with counter 3. The newborn
+             * tip has counter 0 and advances immediately on this iteration. */
+            enemy_delay[0]=4;
+            fresh_enemy_pose|=1;
+            enemy_delay[1]=0;
+        }
+    }
+    if (!pending_grab && !grabbed && foes[1].kind==11 &&
+        re2_tongue_contact(&player,&foes[1])) {
+        pending_grab=2;
+        player_delay=1;
+        re2_actor_action(&foes[1],foes[1].facing==6?2:3);
+        foes[1].x=player.x+(foes[1].facing==6?10:-10);
+        enemy_delay[1]=4;
+        fresh_enemy_pose|=2;
+    }
+}
+
+static void escape_grab(void)
+{
+    if (!grabbed || !player.health) {
+        escape_taps=escape_window=escape_pressed=0;
+        return;
+    }
+    if (escape_window && ++escape_window>10) escape_taps=escape_window=0;
+    unsigned pressed=escape_pressed;
+    escape_pressed=0;
+    struct Re2Actor *enemy=&foes[grabbed-1];
+    unsigned kind=enemy->kind;
+    if (!pressed || player.action<0x72 || player.action>0x75 ||
+        (kind!=1 && kind!=3 && kind!=10 && kind!=11 &&
+         !(kind==8 && (re2_progress[0xc6]&4)))) return;
+    /* 23:624E-6329: two C edges during the damage poses, within ten
+     * scene ticks. An early press in the initial grab is ignored. */
+    if (!escape_taps) {escape_taps=escape_window=1;player_delay=1;return;}
+    grabbed=0;armed=0;escape_taps=escape_window=0;
+    re2_progress[0xc5]&=7;
+    re2_progress[0xc6]&=~0x16;
+    if (kind==11) {
+        re2_actor_action(enemy,enemy->facing==6?4:5);
+        enemy->health=0;
+    } else {
+        unsigned recoil=kind==8?17-(enemy->facing==6):
+                        (kind==10?36:0x26)+(enemy->facing==6);
+        re2_actor_action(enemy,recoil);
+        enemy->stagger=word(sequence(enemy));
+    }
+    if (kind==10 || kind==11) {
+        unsigned delay;
+        do {delay=re2_actor_random(30);} while (delay<15);
+        re2_progress[0xd2]=delay;
+        unsigned slot=(unsigned)(enemy-foes);
+        enemy_delay[slot]=4;
+        fresh_enemy_pose|=1u<<slot;
+    }
+    static const uint8_t push[]={0x79,0x76,0x78,0x77};
+    re2_actor_action(&player,push[player.facing/2]);
+    player.x+=re2_actor_advance(&player);
+    player_delay=player_hold();
+}
+
+static void update_tongue(struct Re2Actor *enemy)
+{
+    if (!enemy->health) {
+        enemy->x+=re2_actor_advance(enemy);
+        if (!enemy->frame) enemy->kind=0;
+        return;
+    }
+    if (grabbed==2 || pending_grab==2) {
+        re2_actor_action(enemy,enemy->facing==6?2:3);
+        enemy->x=player.x+(enemy->facing==6?10:-10);
+        re2_actor_advance(enemy);
+        return;
+    }
+    enemy->x+=re2_actor_advance(enemy);
+    if (!enemy->frame) {
+        re2_actor_action(enemy,enemy->facing==6?5:4);
+        enemy->health=0;
+        enemy->x+=re2_actor_delta(enemy);
+    }
+}
+
 static void update_large_enemy(struct Re2Actor *enemy)
 {
     unsigned kind=enemy->kind,left=enemy->facing==6;
@@ -842,36 +963,29 @@ static void update_large_enemy(struct Re2Actor *enemy)
         re2_actor_action(enemy,end);
         return;
     }
+    if ((kind==8 || kind==10) && enemy->stagger) {--enemy->stagger;return;}
     int distance=player.x-enemy->x;
     unsigned range=(unsigned)(distance<0?-distance:distance);
     unsigned aligned=enemy->depth==player.depth;
-    static const uint8_t reach[]={50,45,40};
     int towards=left?distance<=0:distance>=0;
     if (kind==7 && aligned && range<=30 &&
         (action<=1 || action==6 || action==7)) strike(enemy);
-    if (kind==9 && aligned && towards && action<=1 &&
-        range>=20 && range<=reach[player.depth]) strike(enemy);
     if (!grabbed && !struck && player.health && kind==8 && aligned &&
         towards && range<=35 && action<=3) {
         re2_actor_action(enemy,4+left);
+        re2_progress[0xc6]|=4;
         player.x=enemy->x+(left?-40:40);
         catch_player(enemy);
         return;
     }
     if (grabbed==(unsigned)(enemy-foes)+1 && kind==8) return;
-    if (kind==10 && !grabbed && !struck && player.health &&
-        action<=1 && range>20 && range<=90 && enemy->frame==2 && !aligned) {
-        /* 22:7399 and the lane-indexed tongue table at 22:7573. */
-        static const uint8_t tongue[]={27,25,23};
-        re2_actor_action(enemy,tongue[player.depth]-left);
-        return;
-    }
-    if (kind==10 && action>=22 && action<=27 && enemy->frame==3 && !grabbed)
-        catch_player(enemy);
     if (kind==10 && grabbed==(unsigned)(enemy-foes)+1) {
-        if (action<=1 && range<=55) { re2_actor_action(enemy,10+left); return; }
-        if (!enemy->frame && action==10+left) { re2_actor_action(enemy,34+left); return; }
-        if (action==34+left) return;
+        unsigned first=aligned?6:10,sustained=aligned?32:34;
+        if (!(re2_progress[0xc6]&4)) {
+            re2_actor_action(enemy,first+left);
+            re2_progress[0xc6]|=4;
+        } else if (!enemy->frame) re2_actor_action(enemy,sustained+left);
+        return;
     }
     if (enemy->frame) return;
     if (kind==10) {
@@ -911,7 +1025,7 @@ static void update_large_enemy(struct Re2Actor *enemy)
             re2_actor_action(enemy,(!aligned && re2_actor_random(17)==15?0:2)+left);
             break;
         case 9:
-            if (aligned && !towards && range>=reach[player.depth]) {
+            if (aligned && !towards && range>=(unsigned[]){50,40,35}[player.depth]) {
                 left=!left;
                 enemy->facing=left?6:2;
                 re2_actor_action(enemy,4+!left);
@@ -946,6 +1060,7 @@ static int zombie_depth_clear(const struct Re2Actor *enemy,unsigned next)
 static void update_enemy(struct Re2Actor *enemy)
 {
     if (!enemy->kind) return;
+    if (enemy->kind==11) {update_tongue(enemy);return;}
     if (enemy->kind==12 || enemy->kind==13) {
         re2_final_ai(enemy,&player);
         unsigned action=enemy->action;
@@ -1016,7 +1131,7 @@ static void update_enemy(struct Re2Actor *enemy)
         }
         return;
     }
-    if (grabbed==(unsigned)(enemy-foes)+1 || !player.health) {
+    if (grabbed==(unsigned)(enemy-foes)+1 || pending_grab==(unsigned)(enemy-foes)+1 || !player.health) {
         re2_actor_advance(enemy);
         if (!enemy->frame) re2_actor_action(enemy,dx>=0?0x22:0x23);
         return;
@@ -1037,9 +1152,7 @@ static void update_enemy(struct Re2Actor *enemy)
         move_zombie(enemy,re2_actor_advance(enemy));
         return;
     }
-    unsigned shot=firing();
-    int grab_range=shot && !player.depth?35:30;
-    if (range>grab_range || enemy->depth!=player.depth) {
+    {
         enemy->facing=dx>0?2:6;
         if (!rising) move_zombie(enemy,re2_actor_advance(enemy));
         if (rising || !enemy->frame) {
@@ -1057,21 +1170,13 @@ static void update_enemy(struct Re2Actor *enemy)
                 move_zombie(enemy,re2_actor_delta(enemy));
             }
         }
-    } else {
-        re2_actor_action(enemy,dx>=0?0x24:0x25);
-        if (!grabbed && player.health) {
-            /* A grab can interrupt the shot at Leon's next pose update
-             * (23:60FB), even though the zombie commits to it earlier. */
-            if (!shot) grab_zombie(enemy);
-            else if (!pending_grab) pending_grab=(unsigned)(enemy-foes)+1;
-        }
     }
 }
 
 void re2_street_resume(void)
 {
     TRACE_WEAPON(6);
-    last_clock=clock_now();
+    last_clock=re2_audio_game_clock();
     snap_walk();
     player.health=re2_progress[0x238];
     if (re2_inventory_state.weapon>=3) armed=0;
@@ -1108,13 +1213,8 @@ void re2_street_tick(unsigned held,unsigned pressed)
     trace_pressed=pressed;
 #endif
     if (pressed&256) TRACE_WEAPON(1);
-    if ((pressed&256) && grabbed && foes[grabbed-1].kind<=3 && player.health) {
-        struct Re2Actor *e=&foes[grabbed-1];
-        grabbed=0; armed=0;
-        re2_actor_action(e,e->facing==2?0x26:0x27);
-        e->stagger=word(sequence(e));
-        re2_actor_action(&player,player.facing==6?0x77:0x76);
-        player.x+=re2_actor_advance(&player);
+    if ((pressed&256) && grabbed && player.health) {
+        escape_pressed=1;
     } else if ((pressed&256) && !grabbed && !struck && re2_inventory_state.weapon<=2) {
         armed^=1;
         fire_pressed=0;
@@ -1149,12 +1249,13 @@ void re2_street_tick(unsigned held,unsigned pressed)
         player_delay=1;
     }
     if (!(held&1)) fire_pressed=0;
-    unsigned now=clock_now();
-    elapsed+=(uint16_t)(now-last_clock);
+    unsigned now=re2_audio_game_clock();
+    elapsed+=now-last_clock;
     last_clock=now;
-    /* The original bank-21 scene loop ticks every 3.35 LCD periods,
-     * slowing to about 4.45 while PCM interrupts run. */
-    unsigned hold=re2_audio_active()?19531u:14746u;
+    /* The original scene loop waits eleven BIOS units. During PCM those
+     * units follow the decoder's actual sample cadence, including source
+     * bank changes and starts/ends between display frames. */
+    const unsigned hold=RE2_GAME_TICK;
     int moved=advance_walk_display();
     if (elapsed<hold) {
         if (moved) paint();
@@ -1162,8 +1263,14 @@ void re2_street_tick(unsigned held,unsigned pressed)
     }
     do {
         elapsed-=hold;
+        fresh_enemy_pose=0;
         actor_audio();
         follow_cached_enemy();
+        sense_zombies();
+        sense_licker();
+        if (foes[0].kind==9 && !grabbed && !pending_grab && !struck && player.health &&
+            re2_dog_contact(&player,&foes[0])) strike(&foes[0]);
+        escape_grab();
         if (--player_delay==0) {
             int old_x=player.x;
             unsigned old_camera=camera;
@@ -1178,9 +1285,13 @@ void re2_street_tick(unsigned held,unsigned pressed)
                 re2_sound(1);
             if (camera==old_camera && old_x!=player.x &&
                 (player.action>=0x60 && player.action<=0x69)) {
-                unsigned fast=hold<15000;
-                unsigned periods=player_delay==2?(fast?7:9):
-                    player_delay==3?(fast?10:13):(fast?13:18);
+                unsigned span=player_delay*hold;
+                unsigned remaining=elapsed<span?span-elapsed:0;
+                unsigned periods=re2_audio_game_frames(remaining);
+                /* Present the landed position before the next logical pose.
+                 * The next tick may fall on this VBlank's phase boundary. */
+                if (periods>1) --periods;
+                else periods=1;
                 blend_walk(periods);
             } else snap_walk();
         }
@@ -1189,6 +1300,18 @@ void re2_street_tick(unsigned held,unsigned pressed)
         for (unsigned i=0;i<3;++i) {
             unsigned kind=foes[i].kind;
             if (kind>=12) re2_final_sense(&foes[i],&player);
+            if (kind==10 || kind==11) {
+                /* 21:6660 tests zero before decrementing. The handlers at
+                 * 22:7538/78A4 start a pose with counter 3; subsequent frames
+                 * reload 2 (body) or 4 (tip) through 22:6BDE. Do not advance
+                 * a freshly selected body pose past its frame-zero PCM cue. */
+                if (fresh_enemy_pose&(1u<<i)) continue;
+                if (enemy_delay[i] && --enemy_delay[i]) continue;
+                enemy_delay[i]=delay[kind]+1;
+                update_enemy(&foes[i]);
+                if (!foes[i].frame) enemy_delay[i]=4;
+                continue;
+            }
             if (kind && ++enemy_delay[i]>delay[kind]) {
                 enemy_delay[i]=0;
                 update_enemy(&foes[i]);
@@ -1197,17 +1320,12 @@ void re2_street_tick(unsigned held,unsigned pressed)
         /* 22:76CF checks the jumping enemy's approach independently of its
          * animation cue table. It is the first encounter actor only. */
         const struct Re2Actor *jumper=&foes[0];
-        if (jumper->kind==9 && jumper->health && player.depth==jumper->depth &&
-            (player.action<0x6a || player.action>0x6d)) {
-            static const uint8_t reach[]={50,45,40};
-            int distance=jumper->facing==6?jumper->x-player.x:player.x-jumper->x;
-            if (distance>=20 && distance<=reach[player.depth]) re2_sound(12);
-        }
+        if (jumper->kind==9 && re2_dog_contact(&player,jumper)) re2_sound(12);
         if (grabbed || struck) snap_walk();
-        hold=re2_audio_active()?19531u:14746u;
     } while (elapsed>=hold);
     store_player();
-    if (encounter_mask && !foes[0].health && !foes[1].health && !foes[2].health) {
+    if (encounter_mask && (!foes[0].kind || !foes[0].health) &&
+        (!foes[1].kind || !foes[1].health) && (!foes[2].kind || !foes[2].health)) {
         re2_progress[encounter_byte]&=(uint8_t)~encounter_mask;
         encounter_mask=0;
     }

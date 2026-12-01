@@ -1,5 +1,11 @@
 # Sonic Jam audio and system text
 
+Music now mixes with effects instead of being replaced by them. Each song
+uses the nominal tempo of its identified Mega Drive source; effects no
+longer change the score clock or delay a song loop. See the
+[track identities, tempo calculations and arrangement limits](music-tempo.md).
+The transcribed note data and wavetable instruments are retained.
+
 The port plays the cartridge's effects and both wavetable music channels
 through GBA Direct Sound at 8,192 samples/s. A timer interrupt keeps the
 FIFO running during level updates, menu uploads and drawing. No BIOS is
@@ -58,10 +64,11 @@ from `20:5ED1`, low nibble first. The envelope follows `20:59E4`, advances
 three entries per envelope tick, stops on a zero or neutral entry, and
 uses the gain scaling of `20:59A1`/`20:59BE`.
 
-The normal timer tick is 200 Hz. During raw PCM the original timer supplies
+The cartridge's normal timer tick is 200 Hz. During raw PCM the original timer supplies
 one tick per 94 interrupts of 255 cycles. During differential PCM it runs
-one tick per 40 DAC samples. PCM owns the speaker while a sample plays;
-the music sequencer continues. Pause cancels the active effect and stops
+one tick per 40 DAC samples. PCM owns the cartridge speaker while a sample plays;
+the cartridge music sequencer continues. The native port mixes music and
+PCM together with independent score and sample clocks. Pause cancels the active effect and stops
 the music; resuming restarts the selected track, following
 `20:52F4` → `20:5F47` and `20:5EE1`.
 
@@ -70,7 +77,10 @@ is **600 game.com crystal cycles**. The mixer uses the latter unit for
 pitch, sample positions and timer ticks, so the two clock frequencies
 must not be substituted for one another.
 
-## Verification and cost
+## Earlier cartridge-tempo verification and cost
+
+The measurements below precede the music tempo and mixing correction.
+Current validation is in [the port status](sonic-jam.md).
 
 `scripts/sonic-jam/check-audio.py` compares every extracted sample against
 the supported cartridge, using the user's verified BIOS delta table as

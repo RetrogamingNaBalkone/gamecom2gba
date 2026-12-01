@@ -35,6 +35,8 @@ def pushed_weapons(core,rom):
             actions=set()
             final=[]
             enemy_address=None
+            escape_start=None
+            pushed=None
             def probe(frame,memory):
                 nonlocal enemy_address
                 if frame<2244:return
@@ -45,13 +47,28 @@ def pushed_weapons(core,rom):
                     patch_record(memory,(2,4,0,4,0,100,155,100),
                                  (2,6,depth,6,0,100,(155,123,97)[depth],100))
                     enemy_address=patch_record(memory,(1,0,0,16),(1,2,depth,0x15,0,75,(155,123,97)[depth],100,0,0))
-                if frame>=2360:actions.add(ram[0x236])
-                if frame==2490:
+                if pushed is not None:actions.add(ram[0x236])
+                if pushed is not None and frame==pushed+100:
                     # Isolate the post-push aim/fire from a second grab.
                     ctypes.c_uint32.from_address(enemy_address).value=0
-                if frame==2850:final.append(tuple(ram[i] for i in (0x268,0x295)))
-            render(core,rom,walk=[(2092,2100,A),(2197,2200,A),(2250,2258,R),
-                   (2360,2368,R),(2500,2508,R),(2620,2630,A)],final_frame=2850,video_probe=probe)
+            def control(frame,memory):
+                nonlocal escape_start,pushed
+                if 2092<=frame<2100 or 2197<=frame<2200:return (A,)
+                if frame<2245:return ()
+                ram=progress.read(memory)
+                if 0x72<=ram[0x236]<=0x75 and pushed is None:
+                    if escape_start is None:escape_start=frame
+                    return (R,) if (frame-escape_start)%30<20 else ()
+                if ram[0x236]==0x77 and pushed is None:pushed=frame
+                if pushed is not None:
+                    elapsed=frame-pushed
+                    if 120<=elapsed<128:return (R,)
+                    if 240<=elapsed<250:return (A,)
+                    if elapsed>=500:
+                        final.append(tuple(ram[i] for i in (0x268,0x295)))
+                        return None
+                return ()
+            render(core,rom,controller=control,final_frame=4000,video_probe=probe)
             assert {0x77,ready,draw,fire}<=actions,(depth,weapon,sorted(actions))
             forbidden={0x1e,0x26,0x2e,0x36,0x3e,0x46,0x4e,0x56,0x5e}-{ready,draw,fire}
             assert not actions&forbidden,(depth,weapon,actions&forbidden)
@@ -66,6 +83,8 @@ def weapon_recorder(core,rom):
     progress=Progress(bytes.fromhex("01 03 07 00 00 00 01"))
     enemy_address=None
     report=None
+    escape_start=None
+    pushed=None
     def probe(frame,memory):
         nonlocal enemy_address,report
         if frame<2244:return
@@ -78,17 +97,32 @@ def weapon_recorder(core,rom):
         if frame==2330:
             import struct
             ctypes.memmove(enemy_address,struct.pack("<10I",1,2,0,0x15,0,75,155,100,0,0),40)
-        if frame==2570:
+        if pushed is not None and frame==pushed+100:
             ctypes.c_uint32.from_address(enemy_address).value=0
-        if frame==2940:
-            report=records(save_state(ctypes.CDLL(str(core))))
-    render(core,rom,walk=[(2092,2100,A),(2197,2200,A),(2250,2258,R),
-           (2440,2448,R),(2600,2608,R),(2720,2730,A)],final_frame=2940,video_probe=probe)
+    def control(frame,memory):
+        nonlocal escape_start,pushed,report
+        if 2092<=frame<2100 or 2197<=frame<2200:return (A,)
+        if 2250<=frame<2258:return (R,)
+        if frame<2331:return ()
+        ram=progress.read(memory)
+        if 0x72<=ram[0x236]<=0x75 and pushed is None:
+            if escape_start is None:escape_start=frame
+            return (R,) if (frame-escape_start)%30<20 else ()
+        if ram[0x236]==0x77 and pushed is None:pushed=frame
+        if pushed is not None:
+            elapsed=frame-pushed
+            if 120<=elapsed<128:return (R,)
+            if 240<=elapsed<250:return (A,)
+            if elapsed>=500:
+                report=records(save_state(ctypes.CDLL(str(core))))
+                return None
+        return ()
+    render(core,rom,controller=control,final_frame=4000,video_probe=probe)
     rows=report["records"]
     assert {"R before","R after","grab started","push finished","draw pose","weapon update"}<={r["event"] for r in rows}
     pushes=[r for r in rows if r["event"]=="R before" and r["grabbed"]]
-    assert len(pushes)==1, pushes
-    after=next(r for r in rows if r["event"]=="R after" and r["tick"]==pushes[0]["tick"])
+    assert len(pushes)>=2, pushes
+    after=next(r for r in rows if r["event"]=="push finished")
     assert (after["equipped"],after["weapon"],after["armed"],after["grabbed"])==(2,2,0,0),after
     assert any(r["event"]=="draw pose" and r["action"]==0x5e and r["pose"]!="0x0" for r in rows)
     for row in rows:

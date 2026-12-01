@@ -169,6 +169,30 @@ def main():
                         assert original[0x233:0x238]==native[0x233:0x238],(pd,ed,left,original[0x233:0x238],native[0x233:0x238])
                         grabs+=1
             print(grabs,'grab placements and own-plane poses matched bank 23',flush=True)
+            for pd in range(3):
+                for ed in range(3):
+                    for sector in range(4):
+                        state=bytearray(0x29c);state[0xc5]=8;state[0xc6]=sector<<6
+                        state[0x217:0x220]=bytes((1,0x20+ed,75,(155,123,97)[ed],0x24,0,100,0,4))
+                        state[0x233:0x239]=bytes((0x60+pd,100,(155,123,97)[pd],6,0,100))
+                        original=bytes(lib.original(bytes(state),3,0)[:0x29c])
+                        native=bytes(lib.native(bytes(state),3,0)[:0x29c])
+                        assert original[0x233:0x238]==native[0x233:0x238],('sector pose',pd,ed,sector,original[0x233:0x238].hex(),native[0x233:0x238].hex())
+            print('All four cross-plane grab sectors matched bank 23',flush=True)
+            count=0
+            for kind in (10,11):
+                for pd in range(3):
+                    for ed in range(3):
+                        for face in (2,6):
+                            for ex in (5,75,195):
+                                state=bytearray(0x29c);state[0xc5]=8
+                                state[0x217:0x220]=bytes((kind,face*16+ed,ex,(155,123,97)[ed],0,0,110,0,4))
+                                state[0x233:0x239]=bytes((0x60+pd,100,(155,123,97)[pd],6,0,100))
+                                original=bytes(lib.original(bytes(state),3,0)[:0x29c])
+                                native=bytes(lib.native(bytes(state),3,0)[:0x29c])
+                                assert original[0x233:0x238]==native[0x233:0x238],('licker pose',kind,pd,ed,face,ex,original[0x233:0x238].hex(),native[0x233:0x238].hex())
+                                count+=1
+            print(count,'licker body/tongue grab placements matched bank 23',flush=True)
         finally:
             import _ctypes
             _ctypes.FreeLibrary(lib._handle)

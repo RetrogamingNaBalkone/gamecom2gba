@@ -10,6 +10,7 @@ from pathlib import Path
 from test_gameplay import A, B, DOWN, LEFT, R, RIGHT, SELECT, UP, ROOT, Progress, first_checkpoint, campaign_replay, render
 from campaign_fight import find_winning_inputs,save_state
 from capture import staging_directory
+from campaign_shotgun import ShotgunReload
 
 HERE = Path(__file__).resolve().parent
 BUTTONS = {A:"A", B:"B", UP:"UP", DOWN:"DOWN", LEFT:"LEFT", RIGHT:"RIGHT", R:"R", SELECT:"SELECT"}
@@ -60,6 +61,8 @@ class Pilot:
         self.visited_crocodile = False
         self.crocodile_done = False
         self.aiming = False
+        self.shotgun = ShotgunReload()
+        self.detours=set()
 
     def queue(self,keys,delay):
         for key in keys:
@@ -153,8 +156,13 @@ class Pilot:
         x,lane = self.x,self.plane
         age = self.frame-self.entered
         # Walk around furniture on the appropriate plane, then approach the door.
-        if self.room==(4,79) and plane==2 and lane==0 and x>=115:
-            return self.walk(6)
+        if self.room==(5,14) and self.objective==3 and self.room not in self.detours:
+            if lane:return self.walk(4)
+            if x<165:return self.walk(2,True)
+            self.detours.add(self.room)
+        if self.room==(4,79) and plane==2:
+            if lane<2:return self.walk(6) if x>=85 else self.walk(0)
+            return self.walk(2,True)
         if self.room==(4,78) and direction==2:
             return self.walk(4) if lane else self.walk(2,True)
         if self.room==(4,81) and self.objective==20:
@@ -246,20 +254,32 @@ class Pilot:
         if self.room!=self.previous_room:
             self.previous_room=self.room
             self.entered=frame
-        if frame-self.entered>(4000 if self.room==(6,25) else 1600) or not ram[0x238]:
-            raise RuntimeError(f"Stopped at {self.room}, frame {frame}, x={self.x}, plane={self.plane}, y={ram[0x235]}, facing={self.facing}, pose={self.action}, equipped={ram[0x268]}, HP={ram[0x238]}")
+        limit=5000 if self.objective==1 and self.room==(1,15) else 6000 if self.room==(5,14) else 4000 if self.room in ((6,25),(4,79)) else 1600
+        if frame-self.entered>limit or not ram[0x238]:
+            raise RuntimeError(f"Stopped at {self.room}, frame {frame}, objective={self.objective}, x={self.x}, plane={self.plane}, y={ram[0x235]}, facing={self.facing}, pose={self.action}, equipped={ram[0x268]}, HP={ram[0x238]}, bag={ram[0x262:0x268].hex()}, flags={ram[0xd3:0xd7].hex()}, pending={ram[0x270]}")
         if self.menu:
             return self.menu.popleft()
         if ram[0x20b]&2:
             return (A,) if frame%24<5 else ()
         if 0x6e<=self.action<=0x75:
             return (R,) if frame%10==1 else ()
+        if self.objective==1 and self.room==(1,15) and (self.shotgun.phase<5 or self.shotgun.menu) and not (0<ram[0x270]<128):
+            keys=self.shotgun.update(self)
+            if keys is not None:return keys
         if ram[0x270]&128:
             if self.objective==1 and self.room==(1,15):
-                self.queue((RIGHT,A,A,DOWN,A,DOWN,DOWN,DOWN,A,SELECT,SELECT,RIGHT,A,A,A,A,SELECT),8)
+                # The shotgun exercise already stored the ribbons. Exchange
+                # only the knife, use the spray, then equip the handgun again.
+                self.queue((RIGHT,A,A,SELECT,SELECT,RIGHT,A,A,A,A,SELECT,
+                            SELECT,A,A,A,SELECT),8)
                 self.advance()
             if self.objective==14 and self.room==(3,27):
-                self.queue((DOWN,A,DOWN,DOWN,DOWN,DOWN,A,A,DOWN,A,SELECT),9)
+                # Exchange the used key for the second original box spray.
+                # Use it through the inventory before crossing the sewers.
+                if ram[0x238]<=85:
+                    self.queue((DOWN,A,DOWN,A,SELECT,SELECT,DOWN,A,A,A,A,SELECT),9)
+                else:
+                    self.queue((DOWN,A)+(DOWN,)*6+(A,SELECT),9)
                 self.advance()
             return ()
         if ram[0x270]:
@@ -287,13 +307,23 @@ class Pilot:
 
 
 def generate(core,rom,output):
-    player_save,previous=first_checkpoint(core,rom)
+    player_save,previous=first_checkpoint(core,rom,shotgun=True)
     pilot=Pilot(rom,previous)
     boss=[]
+    boss_entry_hp=None
     def control(frame,memory):
+        nonlocal boss_entry_hp
         if pilot.progress.address and pilot.objective==20:
             ram=ctypes.string_at(pilot.progress.address,0x29c)
             if ram[0x208:0x20a]==bytes([4,107]):
+                if boss_entry_hp is None:boss_entry_hp=ram[0x238]
+                if ram[0x238]==boss_entry_hp:
+                    # Exercise a natural boss strike before finding the rest
+                    # of the ordinary-input fight. HP is never patched.
+                    pilot.inputs.append(())
+                    return ()
+                assert ram[0x238] and ram[0x238]==boss_entry_hp-20,('boss strike',boss_entry_hp,ram[0x238])
+                print(f"Final boss struck Leon naturally: {boss_entry_hp}->{ram[0x238]} HP",flush=True)
                 engine=ctypes.CDLL(str(core))
                 boss.append((save_state(engine),pilot.progress.address-memory[0x02000000]))
                 print(f"Reached final encounter at {frame}, HP {ram[0x238]}",flush=True)

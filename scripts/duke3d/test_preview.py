@@ -167,7 +167,7 @@ def fight_campaign(ram,plan,rom):
 
 def render(core_path, rom, start=False, firing=False, walk=(), final_frame=0, stage_cards=None,
            campaign=None,tail=(),observed=None,episode=0,audio_samples=None,save=None,audio_start=120,audio_end=320,
-           intro_frames=1000,video_probe=None,controller=None,pixel_probe=None):
+           intro_frames=1000,video_probe=None,controller=None,pixel_probe=None,media=None):
     core = c.CDLL(str(core_path))
     frames = []
     capture=False
@@ -192,6 +192,8 @@ def render(core_path, rom, start=False, firing=False, walk=(), final_frame=0, st
         return False
 
     def video(ptr, width, height, pitch):
+        if ptr and media is not None and frame>=0:
+            media.video(ptr,width,height,pitch,pixel_format)
         if ptr and video_probe and frame>=0:
             video_probe(frame,memory)
         if ptr and pixel_probe and frame>=0:
@@ -204,6 +206,8 @@ def render(core_path, rom, start=False, firing=False, walk=(), final_frame=0, st
     audible=set()
     frame=-1
     def audio_batch(ptr,n):
+        if ptr and media is not None and frame>=0:
+            media.audio(ptr,n)
         if ptr and audio_samples is not None and audio_start<=frame<audio_end:
             audio_samples.setdefault(frame,bytearray()).extend(c.string_at(ptr,4*n))
         if firing and frame>=119 and ptr:
@@ -232,6 +236,17 @@ def render(core_path, rom, start=False, firing=False, walk=(), final_frame=0, st
         core.retro_load_game.restype = c.c_bool
         assert core.retro_load_game(c.byref(info))
         try:
+            if media is not None:
+                class Geometry(c.Structure):
+                    _fields_=[("width",c.c_uint),("height",c.c_uint),
+                              ("max_width",c.c_uint),("max_height",c.c_uint),("aspect",c.c_float)]
+                class Timing(c.Structure):
+                    _fields_=[("fps",c.c_double),("sample_rate",c.c_double)]
+                class AVInfo(c.Structure):
+                    _fields_=[("geometry",Geometry),("timing",Timing)]
+                av=AVInfo()
+                core.retro_get_system_av_info(c.byref(av))
+                media.configure(av.timing.fps,av.timing.sample_rate)
             if save is not None:
                 core.retro_get_memory_data.restype=c.c_void_p
                 size=core.retro_get_memory_size(0)

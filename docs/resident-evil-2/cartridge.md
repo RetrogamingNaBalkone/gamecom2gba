@@ -62,6 +62,12 @@ The ending path at `20:4F79` runs scene 28 (hexadecimal) and updates the record 
 
 ## Hidden and unused content
 
+The cartridge also retains disconnected Desert Eagle, VP70 Burst and MAC-11
+inventory resources and two M79 ammunition entries. Their original inventory
+screens render, but equipment and aim handlers reject them. See the
+[unused weapon investigation](unused-weapons.md) for IDs, ROM addresses and
+reproducible original-cartridge tests.
+
 | Category | Finding |
 |---|---|
 | Sounds | All 24 sample offsets and block ends are valid. The completed campaign requested 20 of the 24 IDs. A separate knife and defeat route added 01 and 06. Scene slots explicitly request 03, 10, 12, 13, 14, 15, 16 and 18 (all hexadecimal). IDs 11 and 17 have valid sample data. Their use and active use of the two-voice score engine remain unconfirmed. |

@@ -1,5 +1,8 @@
 # Enemy pursuit and street collision verification
 
+The build identities below are historical. See the [subsequent combat and
+game-clock audit](enemy-combat.md) for the current ROM and additional checks.
+
 The native engine now retains enemies from two previous camera views and admits pursuers through the cartridge's links. Zombie movement checks street obstacles, and a grab that interrupts a depth step keeps Leon on his occupied plane.
 
 ## Ghidra evidence
@@ -58,9 +61,9 @@ Tests remove temporary working files. `test_enemy_walls.py --evidence <directory
 
 ## Current build and limits
 
-The verified BIOS-font ROM is now `dist/resident-evil-2.gba`, SHA-256 `3b3acaed214cd0816a15f2bf57c3f338926faa5c4a941b4867fe61a32fdc21ad`, 7,177,176 bytes. It was promoted unchanged from the tested candidate on 2026-11-29. The former image was 7,173,884 bytes; the increase is 3,292 bytes. The duplicate candidate ROM was removed after its hash matched the canonical copy.
+The pursuit fix was promoted on 2026-11-29 as SHA-256 `3b3acaed214cd0816a15f2bf57c3f338926faa5c4a941b4867fe61a32fdc21ad`, 7,177,176 bytes. On 2026-11-30 the [final-boss positioning fix](final-boss-position.md) superseded it. The canonical `dist/resident-evil-2.gba` is now SHA-256 `a83fa6072d2ef56294fa56f2cc535ea4146f84f6639bc9c9f4ff00dbbdee5b46`, 7,177,328 bytes, copied unchanged from the tested candidate.
 
-The tested converter remains at `build/resident-evil-2/pursuit-candidate/gamecom2gba.exe`. Supply the cartridge and external BIOS to reproduce this ROM beside that executable. The shared `dist/gamecom2gba.exe` and the existing release ZIP were not replaced: they include separate work on other ports. The candidate converter's RE2 conversion and the canonical ROM were verified; this promotion does not publish a new shared converter package.
+`dist/gamecom2gba.exe` now contains the tested RE2 runtime. Its other embedded game runtimes were retained from the current shared converter. Supply the cartridge and external BIOS to reproduce the canonical ROM. The full campaign route now includes actual shotgun combat and an automatic reload; the earlier pursuit-only campaign figures above are historical.
 
 In a matched four-actor scene (Leon turning with three spiders), 301 mGBA display periods contained 52 visible picture changes before and 51 after: 10.35 and 10.15 changes/s. Both had 17 heading changes, with a median interval of 17 periods. These are presentation changes and action cadence, not 60 unique animation frames/s. Repeat with `py -3 scripts/resident-evil-2/reference/measure_encounters.py <baseline.gba> <candidate.gba>`.
 

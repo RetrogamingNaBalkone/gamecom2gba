@@ -110,6 +110,10 @@ def actor_poses(core,rom):
                     enemy=(1,0 if inward else 4,int(inward),14 if inward else 15,0,60,155 if inward else 123,25)
                 if licker:
                     enemy=(10,2,3-plane,8,4,100,y[3-plane],110)
+                    # Isolate the perspective sequence from the independently
+                    # tested contact sensor (otherwise it may interrupt it).
+                    assert progress.read(memory) is not None
+                    ctypes.c_uint8.from_address(progress.address+0xd2).value=255
                 patch_record(memory,(1,0,0,16),enemy)
                 if name=="knife":patch_record(memory,(18,45,0),(0,63,1))
             ram=progress.read(memory)
@@ -335,7 +339,9 @@ def inventory_pause(core,rom):
     print("Start froze and resumed play; the ammunition code kept one loaded round and all 45 in reserve")
 
 
-def first_checkpoint(core,rom):
+def first_checkpoint(core,rom,shotgun=False):
+    from campaign_shotgun import ShotgunExercise
+    shotgun_run=ShotgunExercise() if shotgun else None
     start=2220
     tape={}
     def add(frame,duration,*keys):
@@ -361,7 +367,8 @@ def first_checkpoint(core,rom):
         x=data[0x234];action=data[0x236]
         if room!=last_room:
             rooms.append(room);last_room=room;since=frame
-        assert frame-since<3000 and data[0x238],(frame,room,x,lane,facing,action)
+        assert frame-since<3000 and data[0x238],(frame,room,x,lane,facing,action,data[0x235],data[0x262:0x269].hex(),data[0x270],
+            (shotgun_run.phase,shotgun_run.shots,shotgun_run.damage) if shotgun_run else None)
         if data[0xcc]==29 and data[0x298]==3:
             if checkpoint is None: checkpoint=(frame,data)
             if frame-checkpoint[0]>=20:return None
@@ -370,11 +377,14 @@ def first_checkpoint(core,rom):
         if data[0x270]:return (A,) if frame%12<3 else ()
         if data[0x20b]&2:return ()
         if 0x6e<=action<=0x75:
+            if shotgun_run is not None:shotgun_run.armed=False
             if frame%10==1:
                 armed=False
                 return (R,)
             return ()
-        if action in (0x76,0x77):return ()
+        if action in (0x76,0x77):
+            if shotgun_run is not None:shotgun_run.armed=False
+            return ()
         def turn_to(target):
             return (RIGHT if (target-facing)%8<=4 else LEFT,)
         def walk(target,run=False):
@@ -387,6 +397,9 @@ def first_checkpoint(core,rom):
                 armed=False;last_action=frame
                 return (R,)
             return (A,) if frame%24<8 else ()
+        if shotgun_run is not None:
+            keys=shotgun_run.opening(data,frame,walk,interact)
+            if keys is not None:return keys
         if room==(1,4):
             if not data[0x298]:
                 if lane and 140<x<177:return walk(4)
@@ -418,6 +431,10 @@ def first_checkpoint(core,rom):
     data=checkpoint[1]
     assert data[0x298]==3 and 11 in data[0x262:0x268] and data[0x296]>=40, data[0x290:0x29c].hex()
     assert save[:4]==bytes([0xa5,ord('R'),ord('2'),1])
+    if shotgun_run is not None:
+        assert shotgun_run.shots>=2 and shotgun_run.damage and 2 in data[0x262:0x268], \
+            (shotgun_run.phase,shotgun_run.shots,shotgun_run.damage,data[0x262:0x269].hex())
+        print('Picked up the shotgun and damaged street enemies with it using ordinary controls')
     # Same TIME legend as the original typewriter. The six dynamic digits are
     # the session's actual elapsed time; independent routes can take different times.
     assert lcd(image,32,140,44,14)=="fe8798103fda7f9539e4db3fa5923af1fbc11dbc18326c8fba155f0287a26c13"
@@ -464,11 +481,20 @@ def campaign_replay(core,rom,save,previous,tape=None):
     boss_entry=None
     title_frame=None
     end_picture_frame=None
+    previous_weapon=None
+    shotgun_shots=shotgun_reloads=0
     def controls(frame,memory):
         nonlocal index,final,title_frame,end_picture_frame,crocodile_frame,boss_entry
+        nonlocal previous_weapon,shotgun_shots,shotgun_reloads
         if frame>2250:
             state=progress.read(memory)
             if state:
+                weapon=(state[0x268],state[0x295],state[0x297])
+                if previous_weapon and weapon[0]==previous_weapon[0]==2:
+                    spent=previous_weapon[1]+previous_weapon[2]-weapon[1]-weapon[2]
+                    if spent>0:shotgun_shots+=spent
+                    if weapon[1]>previous_weapon[1] and weapon[2]<previous_weapon[2]:shotgun_reloads+=1
+                previous_weapon=weapon
                 if crocodile_frame is None and state[0x208:0x20a]==bytes([6,25]) and state[0xc2]&64:
                     crocodile_frame=frame
                 if boss_entry is None and state[0x208:0x20a]==bytes([4,107]) and state[0x217]==12:
@@ -495,6 +521,8 @@ def campaign_replay(core,rom,save,previous,tape=None):
     assert {0x11,0x14,0x15,0x16,0x17,0x18,0x1a,0x1b,0x1c}<=items,sorted(items)
     assert crocodile_frame,"The crocodile encounter did not finish"
     assert boss_entry and boss_entry[1]==125,"Final boss did not spawn with full health"
+    assert shotgun_shots>=6 and shotgun_reloads>=1,(shotgun_shots,shotgun_reloads)
+    print('Post-load shotgun fire consumed',shotgun_shots,'shells and reloaded',shotgun_reloads,'times')
     print("Defeated the crocodile on frame",crocodile_frame,"and reached the final boss on frame",boss_entry[0])
     assert final,"The gameplay tape did not reach the ending"
     frame,state=final
@@ -528,7 +556,7 @@ def main():
     menus(core,rom,args.bios_font)
     combine_navigation(core,rom)
     inventory_pause(core,rom)
-    save,state=first_checkpoint(core,rom)
+    save,state=first_checkpoint(core,rom,shotgun=args.campaign or bool(args.campaign_tape))
     reload_checkpoint(core,rom,save,state)
     if args.campaign or args.campaign_tape:
         campaign_replay(core,rom,save,state,args.campaign_tape)

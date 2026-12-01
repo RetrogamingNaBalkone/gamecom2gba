@@ -1,5 +1,13 @@
 # Resident Evil 2 rendering and timing
 
+The fixed two-rate gameplay clock described in the historical measurements
+below is superseded by the [PCM-driven game clock correction](enemy-combat.md).
+One original game tick is eleven BIOS units: 55 ms while idle or 440 actual
+DAC values during PCM. The corrected port integrates the cascaded sample counter
+and idle timer across audio starts, preemption, source-bank rate changes and
+playback completion. Interpolated walking now finishes before its next logical
+pose using the remaining duration from this clock, including an upcoming PCM end.
+
 The GBA presents at each hardware VBlank. The game.com cartridge advances individual animation poses much less frequently. The port retains the original poses, runs gameplay on a separate clock and moves Leon's hardware sprites between confirmed walking and running positions. Room transitions, collisions, hit detection, inventory and camera selection use his logical position. The renderer interpolates a completed horizontal displacement within the same camera. It snaps to the current position on a camera change, hit or grab.
 
 ## Visible movement

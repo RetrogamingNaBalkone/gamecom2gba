@@ -59,8 +59,12 @@ const uint8_t *original(const uint8_t *state,unsigned operation,unsigned value)
         if (cpu.pc==0x4dca) memcpy(debug,cpu.reg,16);
         if (cpu.pc==0x4e6b) { memcpy(debug+16,cpu.reg,16); debug[32]=cpu.ps1; }
         if (step>10000 || cpu.trapped) return 0;
-        if (cpu.pc==0x42e4 || cpu.pc==0x7b61) {
+        if (cpu.pc==0x42e4 || cpu.pc==0x7b61 ||
+            (operation==3 && (cpu.pc==0x435a || cpu.pc==0x43cc))) {
             if (cpu.pc==0x42e4) { cpu.reg[3]=value%cpu.reg[3]; ++random_count; }
+            /* Isolate placement from the subsequent room-movement probe.
+             * Collision and projection are compared separately above. */
+            if (cpu.pc==0x43cc) cpu.reg[1]=memory[0x209];
             cpu.pc=(memory[cpu.sp]<<8)|memory[cpu.sp+1];
             cpu.sp+=2; memory[0x1c]=cpu.sp>>8; memory[0x1d]=cpu.sp;
         } else sm8521_step(&cpu);
@@ -96,7 +100,8 @@ const uint8_t *native(const uint8_t *state,unsigned operation,unsigned value)
                                state[0x234],state[0x235],state[0x238],0,0};
         struct Re2Actor attacker={state[0x217],state[0x218]>>4,state[0x218]&15,state[0x21b],0,
                                  state[0x219],state[0x21a],state[0x21d],0,0};
-        re2_zombie_grab_pose(&victim,&attacker);
+        if (attacker.kind==10 || attacker.kind==11) re2_licker_grab_pose(&victim,&attacker);
+        else re2_zombie_grab_pose(&victim,&attacker);
         re2_progress[0x233]=(victim.facing<<4)|victim.depth;
         re2_progress[0x234]=victim.x; re2_progress[0x236]=victim.action; re2_progress[0x237]=victim.frame;
     }

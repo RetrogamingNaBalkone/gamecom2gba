@@ -4,9 +4,48 @@ Native GBA port of the supported US game.com cartridge. All twelve acts have bee
 
 The converter needs your own 2 MiB cartridge dump or ZIP. It checks the [supported SHA-256](cartridge.md) before extracting resources. No BIOS is required. Original graphics, sound, tables and generated ROMs stay outside Git.
 
-## Checked ROM, 2026-11-30
+## Music correction, 2026-11-30
 
-Ready image: `dist/sonic-jam.gba` (8,197,848 bytes). SHA-256:
+Ready image: `dist/sonic-jam.gba` (8,197,824 bytes). SHA-256:
+
+`1168d836c13a797150b2435c6047e3231b82bba8b38af46edc7d1b373a8c2b0a`
+
+The matching converter, ELF and compact validation reports are in
+`build/sonic-jam/audio-final/`. Music and effects now mix simultaneously;
+effects do not change music tempo or hold up a song loop. Each track has
+its own source-score tempo. See [the track and tempo study](music-tempo.md)
+for the eight identities, the Act 1 tempo choices, and remaining differences
+inside the cartridge arrangements. Wavetable pitch and PCM sample rates
+are unchanged; effects use half amplitude for mixing headroom.
+
+Windows mGBA ordinary controller replays completed all three campaign tapes,
+including boss/tally transitions and menu return. Maximum complete frame
+work is 277,480 / 215,734 / 266,861 cycles for Sonic 3 / Sonic 2 / S&K,
+within 280,896; maximum VBlank work is 62,745 / 32,977 / 39,995 cycles.
+All have zero allocation/OAM/terrain failures and at least 2,260 bytes of
+measured stack margin. Six cold-menu phases also pass, worst 278,838 cycles.
+The 36 presentation checkpoints, title guard, pause/code effect dispatch,
+Tails and Knuckles input comparisons pass. All 23 extracted effect samples
+remain byte-exact. The host mixer regression checks all eight songs with
+every effect and loops during PCM. Six complete two-channel note streams
+match the cartridge after normalizing the intentional tempo change.
+
+On the same heavy scene (updates 1590-1740), before and after both take
+829 display periods for 150 logic updates: 10.807 logic updates/s and
+46.759 whole-LCD changes/s, with identical endpoint positions/actions.
+ROM size changes from 8,197,848 to 8,197,824 bytes. The Sonic 3 route's
+worst frame falls from 278,657 to 277,480 cycles; peak audio IRQ work falls
+from 2,215 to 2,186 cycles. These are emulator cycle measurements.
+No physical GBA audio or timing result is claimed.
+
+Reports: `audio-final/validation.json`, `*-performance.json`, `music.json`,
+`start-phases.json`, `effects.json`, `presentation.txt` and `abilities.txt`.
+The following complete gameplay-state audit belongs to the preceding ROM;
+it is retained with its original hash rather than relabeled.
+
+## Previous gameplay audit, 2026-11-30
+
+Previous image: `build/sonic-jam/accepted/sonic-jam.gba` (8,197,848 bytes). SHA-256:
 
 `dc8a354a0ff3ee24093e71a5f40230fcd8a51bd7ea3553238bae4c6b992b6ebd`
 
@@ -26,7 +65,7 @@ The 36 selected original intro/menu checkpoints (one masks changed score digits)
 
 Frame work includes camera preparation, logic/drawing, sprites, audio IRQs and VBlank commits. It is not host wall-clock FPS. The retained before/after heavy-scene measurement uses identical updates 1590-1740 and endpoints: Tails at world (7516,25), action 21h, to (7684,594), action 00h. ROM size falls from 8,349,280 to 8,197,848 bytes; worst prefix work falls from 323,199 to 277,681 cycles. The 150 logic updates take 830 display periods before and 829 after (10.794/10.807 updates/s), preserving the five/six-period logic cadence. Whole-LCD hash changes are 47.134/46.759 per second; that count includes the changed synchronization of HUD clock updates and is not an isolated movement-FPS metric.
 
-Reports are `accepted/*-performance.json`, the three gameplay-state reports, `*-score-clock.json`/`sk-clock.json`, `presentation.json`, `common-gates.json`, `start-phases.json` and selected screenshots. Earlier allocation/metadata equivalence and waterfall reports retain their actual candidate hashes; they are not relabeled as tests of another ROM. The current ordinary routes, state comparisons and common gates identify the SHA-256 above.
+Reports are `accepted/*-performance.json`, the three gameplay-state reports, `*-score-clock.json`/`sk-clock.json`, `presentation.json`, `common-gates.json`, `start-phases.json` and selected screenshots. Earlier allocation/metadata equivalence and waterfall reports retain their actual candidate hashes; they are not relabeled as tests of another ROM. The ordinary routes, state comparisons and common gates of that audit identify its SHA-256 above.
 
 ## Build
 

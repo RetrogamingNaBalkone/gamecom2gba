@@ -137,19 +137,30 @@ int re2_final_ai(struct Re2Actor *boss, struct Re2Actor *player)
         else if (range<=40) re2_actor_action(boss,attack[lane]);
         else re2_actor_action(boss,re2_actor_random(7)==5 ? 9 : 1);
     } else {
-        unsigned left=distance<0;
+        /* 22:6761 updates the persistent movement flags before 22:70E5
+         * chooses a direction. A close player on another plane makes the
+         * boss move toward the arena centre, keeping its attack distance;
+         * simply chasing the player's X creates a harmless point-blank loop. */
+        unsigned flags=re2_progress[0xc7]&0xe0;
+        if (range<=120 || (flags&64)) flags|=65;
+        if (range<70) flags|=32;
+        if (flags&64) flags|=distance<0?8:16;
+        if ((re2_progress[0xc5]&0x38) && (re2_progress[0xc6]&0xc0)) flags&=~1u;
+        if (player->depth!=boss->depth && (flags&64))
+            (void)re2_actor_random(10); /* optional depth probe; type 12 stays on its plane */
+        (void)re2_actor_random(150); /* 22:70C7; its result is overwritten at 70E5 */
+        int signed_range=(int8_t)(boss->x-player->x);
+        unsigned close=(unsigned)(signed_range<0?-signed_range:signed_range)<=40;
+        if (close && re2_actor_random(7)==2) flags&=~1u;
+        re2_progress[0xc7]=flags|64;
+        unsigned left;
+        if (player->depth!=boss->depth && close) left=boss->x>=100;
+        else left=(flags&8)!=0 || !(flags&16);
         unsigned action;
-        if (boss->action>=4 && boss->action<=11) {
-            left=boss->facing==6;
-            action=left;
-            boss->stagger=2;
-        } else if (boss->stagger) {
-            left=boss->facing==6;
-            --boss->stagger;
-            action=boss->stagger ? left : 2+left;
-        } else if (left!=(boss->facing==6)) action=left ? 13 : 12;
-        else action=2+left;
-        boss->facing=left ? 6 : 2;
+        if (left!=(boss->facing==6)) {
+            action=left?13:12;
+            boss->facing=left?6:2;
+        } else action=((flags&1)?2:0)+left;
         re2_actor_action(boss,action);
     }
     boss->x+=re2_actor_delta(boss);

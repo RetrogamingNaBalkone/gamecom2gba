@@ -36,9 +36,9 @@ def choose_input(tactic,frame,pressed,ram):
         if argument and plane==1 and frame<30:
             target=0 if argument[0]==1 else 4
             return turn(target) if direction!=target else (UP,)
-        if direction!=target and (action<8 or ready):
+        if direction!=target and (action<0x18 or ready):
             return turn(target)
-        if action<8 and frame%20==5:
+        if action<0x18 and frame%20==5:
             return (R,)
         return (A,) if ready and not pressed else ()
     if name=="back":
@@ -46,7 +46,7 @@ def choose_input(tactic,frame,pressed,ram):
     if name=="rearm" and not frame:
         return (R,)
     if name in ("keep","auto","rearm"):
-        if name=="auto" and action<8 and frame==6:
+        if name=="auto" and action<0x18 and frame==6:
             return (R,)
         return (A,) if ready and not pressed else ()
     return ()

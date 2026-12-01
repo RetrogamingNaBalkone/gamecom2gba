@@ -1,4 +1,4 @@
-"""Compare each music stream's native note clock with the original driver.
+"""Compare each music stream with the cartridge, normalizing restored tempo.
 
 Explicit audio diagnostic: overrides the original title's music selector, and
 calls the actual native C sequencer in a host harness. This establishes note
@@ -119,20 +119,23 @@ def main():
             native_end = next(int(r[0]) for r in native if r[1] == "0" and r[2] == "00")
             for channel in (0, 1):
                 a = [(int(r[0]) * 82287 + int(r[1]), int(r[3], 16)) for r in reference if int(r[2]) == channel]
-                b = [(int(r[0]) * 600, int(r[2], 16)) for r in native if int(r[1]) == channel and (not channel or int(r[0]) < native_end)]
+                modifiers = {1:31, 2:57, 3:0, 4:37, 5:0, 8:64}
+                period = round(3145728 / (256 - modifiers[music]))
+                b = [(int(r[0]) * 600 * 24576 / period, int(r[2], 16)) for r in native if int(r[1]) == channel and (not channel or int(r[0]) < native_end)]
                 assert a and b
                 assert [v for _, v in a] == [v for _, v in b], f"music {music:02x} channel {channel}: pitches differ"
                 errors.extend(abs((x[0] - a[0][0]) - (y[0] - b[0][0])) for x, y in zip(a, b))
                 counts.append(len(a))
             result = {"music": f"{music:02x}", "notes": counts, "max_error_crystal_cycles": max(errors),
-                      "max_error_display_periods": round(max(errors) / 82287, 3)}
+                      "max_error_display_periods": round(max(errors) / 82287, 3),
+                      "native_bpm": round(1843200 / period, 3), "timing_comparison": "normalized to cartridge clock"}
             results.append(result)
             print(json.dumps(result), flush=True)
             assert max(errors) <= 82287, "music clock drift exceeds one display period"
     if args.report:
         args.report.write_text(json.dumps({"rom_sha256": hashlib.sha256(rom).hexdigest(),
                                           "native_source_sha256": hashlib.sha256((ROOT / "gba/sonic-jam/audio.c").read_bytes()).hexdigest(),
-                                          "diagnostic": "forced original title selector; actual native audio.c host sequencer",
+                                          "diagnostic": "forced original title selector; native audio.c host sequencer; restored tempo normalized to cartridge clock",
                                           "results": results}, indent=2) + "\n")
 
 

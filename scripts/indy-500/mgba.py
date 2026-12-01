@@ -35,7 +35,7 @@ def png(path, width, height, rgb):
                      + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
 
 
-def run(rom, tape, output=None, core_path=None, probe=None, video_probe=None, audio_probe=None):
+def run(rom, tape, output=None, core_path=None, probe=None, video_probe=None, audio_probe=None, media=None):
     core_path = core_path or os.environ.get("MGBA_LIBRETRO") or next(
         (Path(os.environ["LOCALAPPDATA"]) / "Programs/mGBA").glob("libretro-*/mgba_libretro.dll"))
     core = c.CDLL(str(core_path))
@@ -65,6 +65,8 @@ def run(rom, tape, output=None, core_path=None, probe=None, video_probe=None, au
             state["frame"] = (width, height, b"".join(c.string_at(ptr + y * pitch, width * step) for y in range(height)))
 
     def audio_batch(ptr, count):
+        if media:
+            media.audio(ptr, count)
         if audio_probe:
             audio_probe(c.string_at(ptr, count * 4))
         return count
@@ -90,6 +92,17 @@ def run(rom, tape, output=None, core_path=None, probe=None, video_probe=None, au
     shots = []
     frame = 0
     try:
+        if media:
+            class Geometry(c.Structure):
+                _fields_ = [("width", c.c_uint), ("height", c.c_uint), ("max_width", c.c_uint),
+                            ("max_height", c.c_uint), ("aspect", c.c_float)]
+            class Timing(c.Structure):
+                _fields_ = [("fps", c.c_double), ("sample_rate", c.c_double)]
+            class AVInfo(c.Structure):
+                _fields_ = [("geometry", Geometry), ("timing", Timing)]
+            av = AVInfo()
+            core.retro_get_system_av_info(c.byref(av))
+            media.configure(av.timing.fps, av.timing.sample_rate)
         core.retro_set_controller_port_device(0, 1)  # RETRO_DEVICE_JOYPAD
         for line in tape:
             words = line.partition("#")[0].split()
@@ -100,6 +113,8 @@ def run(rom, tape, output=None, core_path=None, probe=None, video_probe=None, au
             for _ in range(int(duration)):
                 core.retro_run()
                 frame += 1
+                if media and state["frame"]:
+                    media.video(*state["frame"], state["format"])
                 if probe:
                     probe(frame, state["memory"])
                 if video_probe and state["frame"]:

@@ -16,12 +16,13 @@ def verify_audio_clock(bank, timelines):
     image=diagnostic_rom(HERE/"audio_clock.c",driver="audio.c")+bank
     observed=set()
     worst=0
+    previous=None;pcm_clocks=quiet_clocks=0
     def inspect(frame,memory):
-        nonlocal worst
+        nonlocal worst,previous,pcm_clocks,quiet_clocks
         if 0x03000000 not in memory:
             return
         address=memory[0x03000000]+0x7000
-        sound,age,count=struct.unpack("<III",ctypes.string_at(address,12))
+        sound,age,count,clock,active,raw=struct.unpack("<6I",ctypes.string_at(address,24))
         if not 1<=sound<=len(timelines):
             return
         timeline=timelines[sound-1]
@@ -31,11 +32,23 @@ def verify_audio_clock(bank, timelines):
             worst=max(worst,abs(elapsed-expected))
             if count>len(timeline)*0.85:
                 observed.add(sound)
+        if previous is not None:
+            old_sound,old_count,old_clock,old_active,old_raw=previous
+            delta=(clock-old_clock)&0xffffffff
+            if sound==old_sound and active and old_active and count<len(timeline) and count>=old_count:
+                assert abs(delta-(count-old_count)*4096)<=4096,('PCM game clock',sound,old_count,count,delta)
+                pcm_clocks+=1
+            if sound==old_sound and not active and not old_active:
+                assert abs(delta-((raw-old_raw)&65535)*125)<=250,('Idle game clock',delta,raw,old_raw)
+                quiet_clocks+=1
+        previous=(sound,count,clock,active,raw)
     total=sum((t[-1]-t[0])/4915200 for t in timelines)
     frame_runner().render(core,image,final_frame=int(total*60)+90,video_probe=inspect)
     assert observed==set(range(1,25)),observed
     assert worst<=0.004,("maximum FIFO timing error",worst)
     print(f"All 24 GBA FIFO sample clocks matched the cartridge within {worst*1000:.2f} ms.")
+    assert pcm_clocks>1000 and quiet_clocks>=20,(pcm_clocks,quiet_clocks)
+    print(pcm_clocks,'PCM and',quiet_clocks,'idle game-clock intervals followed the original clock rates.')
 
 
 def replay_to(lib,tape,limit):

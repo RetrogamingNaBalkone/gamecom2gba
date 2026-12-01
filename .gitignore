@@ -1,6 +1,7 @@
 /originals/
 /build/
 /dist/
+/analysis/resident-evil-2/screenshots/
 *.gba
 *.tgc
 *.gpr

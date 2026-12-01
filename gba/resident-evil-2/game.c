@@ -48,16 +48,20 @@ void play(void)
     const unsigned ticks_per_frame=4389;
     REG16(0x0400010a)=0x81;   /* Timer 2: 262144 ticks/s, 4389 per display period. */
     unsigned last_clock=REG16(0x04000108);
+    unsigned last_game_clock=re2_audio_game_clock();
     re2_cinema_start(1);
     title(3);
     for (;;) {
         unsigned clock=REG16(0x04000108);
         unsigned elapsed=(uint16_t)(clock-last_clock);
+        unsigned game_clock=re2_audio_game_clock();
+        unsigned game_elapsed=game_clock-last_game_clock;
+        last_game_clock=game_clock;
         time += elapsed;
         if (!(mode==INVENTORY && manual_inventory) && mode!=TITLE_WAIT &&
             !(mode==OPENING && movie==1 && time<299*ticks_per_frame) &&
             !(mode==ENDING_FADE && fade_step==0))
-            re2_progress_time(elapsed,re2_audio_active() ? 19400u : 14410u);
+            re2_progress_time(game_elapsed,RE2_GAME_TICK);
         last_clock=clock;
         unsigned held=(~REG16(0x04000130))&1023;
         unsigned pressed=held & ~previous;

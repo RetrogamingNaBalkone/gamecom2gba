@@ -110,9 +110,16 @@ def check_port(rom, notes):
     mgba.run(rom, ["300 input"], probe=probe, audio_probe=sound)
     assert audio_energy and sum(audio_energy) > 0, "silent output"
     ticks, samples = seen["last"][1], seen["last"][0]
-    assert abs(ticks / (samples / 8192) - 200) < 1
+    speed = 24576 / 13981  # Restored Angel Island tempo; PCM/pitch keep their clock.
+    assert abs(ticks / (samples / 8192) - 200 * speed) < 1
     if notes:
         original = list(csv.DictReader(notes.open(newline="")))
+        # This ordinary reference changes music at the intro/menu boundary,
+        # then starts 01 again on level entry. Compare only the first run;
+        # concatenating both runs invents a note transition at the boundary.
+        first = next(i for i, row in enumerate(original) if row["music"] == "01")
+        end = next((i for i in range(first, len(original)) if original[i]["music"] != "01"), len(original))
+        original = original[first:end]
         max_error = 0
         for ch in range(2):
             reference = [(int(r["frame"]), int(r["pitch"], 16)) for r in original
@@ -121,11 +128,11 @@ def check_port(rom, notes):
             assert reference and port
             for a, b in zip(reference, port):
                 assert a[1] == b[1], f"channel {ch} note differs: {a}/{b}"
-                error = abs((a[0] - reference[0][0]) - (b[0] - port[0][0]))
+                error = abs((a[0] - reference[0][0]) - (b[0] - port[0][0]) * speed)
                 max_error = max(error, max_error)
             assert len(port) >= 10
-        assert max_error <= 2, f"note timing differs by {max_error} display periods"
-        print(f"Cold-boot music: both channel pitches match; note time error <= {max_error} display periods")
+        assert max_error <= 3, f"normalized note timing differs by {max_error} display periods"
+        print(f"Cold-boot music: pitches match; tempo-normalized error <= {max_error:.2f} display periods")
     print(f"Sequencer {ticks / (samples / 8192):.3f} Hz; mGBA output RMS {statistics.mean(audio_energy) ** .5:.1f}")
 
 

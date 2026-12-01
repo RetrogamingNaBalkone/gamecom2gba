@@ -14,6 +14,15 @@ static uint32_t pitch_increment[70] IWRAM;
 static uint8_t envelope[256] IWRAM;
 static volatile unsigned pending_sound, paused;
 static unsigned music_id, tick_phase, note_tick;
+static unsigned score_period;
+/* Restore the source scores' nominal 60 Hz SMPS tempos, independently of
+ * wavetable pitch and PCM playback. See docs/sonic-jam/music-tempo.md.
+ * One quarter is 32 duration units here versus 24 ticks in those scores.
+ * Period = 24576 * 75 / (150 * (256 - tempo_modifier) / 256). */
+static const uint16_t score_periods[9] = {
+    24576, 13981, 15808, 12288, 14364, 12288, 12533, 12385, 16384
+};
+static union { int8_t samples[16]; uint32_t words[4]; } mix_buffer IWRAM;
 static struct Channel {
     unsigned pc, delay, active, period, volume, envelope_position, envelope_end;
     unsigned phase, increment, gain;
@@ -51,6 +60,7 @@ AUDIO_CODE static void note(unsigned ch)
 AUDIO_CODE static void begin_music(unsigned id)
 {
     music_id = id;
+    score_period = score_periods[id];
     note_tick = tick_phase = 0;
     for (unsigned ch = 0; ch < 2; ++ch) {
         struct Channel *c = &channels[ch];
@@ -64,7 +74,7 @@ AUDIO_CODE static void begin_music(unsigned id)
 AUDIO_CODE static void music_tick(void)
 {
     sonic_audio_debug.ticks++;
-    /* 20:584B advances a three-byte note every fifth 200 Hz tick.
+    /* 20:584B advances a three-byte note every fifth system tick (retimed per song in this port).
      * The first tick also loads the envelope (0176 starts at zero). */
     if (!note_tick) {
         note_tick = 5;
@@ -126,42 +136,42 @@ AUDIO_CODE static void audio_irq(void)
     }
     unsigned phase0 = channels[0].phase, phase1 = channels[1].phase;
     unsigned increment0 = channels[0].increment, increment1 = channels[1].increment;
-    const int16_t *wave0 = waveform[channels[0].volume], *wave1 = waveform[channels[1].volume];
     unsigned clock = tick_phase, is_paused = paused;
-    unsigned count = pcm.count, position = pcm.position, pcm_phase = pcm.phase, period = pcm.period;
-    const int8_t *data = pcm.data;
-    for (unsigned word = 0; word < HALF_FIFO / 4; ++word) {
-        uint32_t packed = 0;
-        for (unsigned lane = 0; lane < 4; ++lane) {
-            unsigned tick_period = count ? (period == 510 ? 23970 : period * 40) : 24576;
-            if (!is_paused) {
-                clock += GC_SAMPLE_CYCLES;
-                if (clock >= tick_period) {
-                    clock -= tick_period;
-                    music_tick();
-                    increment0 = channels[0].increment; increment1 = channels[1].increment;
-                    wave0 = waveform[channels[0].volume]; wave1 = waveform[channels[1].volume];
-                }
+    const int16_t *wave0 = waveform[increment0 && !is_paused ? channels[0].volume : 0];
+    const int16_t *wave1 = waveform[increment1 && !is_paused ? channels[1].volume : 0];
+    unsigned tick_period = score_period;
+    /* Separate the two passes to keep the music and PCM cursors in ARM
+     * registers instead of spilling both sets in the inner sample loop. */
+    for (unsigned i = 0; i < HALF_FIFO; ++i) {
+        if (!is_paused) {
+            clock += GC_SAMPLE_CYCLES;
+            if (clock >= tick_period) {
+                clock -= tick_period;
+                music_tick();
+                increment0 = channels[0].increment; increment1 = channels[1].increment;
+                wave0 = waveform[increment0 ? channels[0].volume : 0];
+                wave1 = waveform[increment1 ? channels[1].volume : 0];
             }
-            int sample = 0;
-            if (count) {
-                sample = data[position];
-                pcm_phase += GC_SAMPLE_CYCLES;
-                while (pcm_phase >= period) { pcm_phase -= period; ++position; }
-                if (position >= count) count = 0;
-            } else if (!is_paused) {
-                int a = increment0 ? wave0[phase0 >> 16] : 0;
-                int b = increment1 ? wave1[phase1 >> 16] : 0;
-                sample = (a + b) / 4;
-            }
-            phase0 = (phase0 + increment0) & ((32u << 16) - 1);
-            phase1 = (phase1 + increment1) & ((32u << 16) - 1);
-            packed |= (uint32_t)(uint8_t)sample << (8 * lane);
         }
-        REG32(0x040000a0) = packed;
+        mix_buffer.samples[i] = (int8_t)((wave0[phase0 >> 16] + wave1[phase1 >> 16]) / 4);
+        phase0 = (phase0 + increment0) & ((32u << 16) - 1);
+        phase1 = (phase1 + increment1) & ((32u << 16) - 1);
     }
+    if (pcm.count) {
+        unsigned count = pcm.count, position = pcm.position, pcm_phase = pcm.phase, period = pcm.period;
+        const int8_t *data = pcm.data;
+        for (unsigned i = 0; i < HALF_FIFO && count; ++i) {
+            /* Keep both music voices audible. Half-level signed PCM
+             * leaves headroom: music [-60,52] + effect [-64,63]. */
+            mix_buffer.samples[i] += data[position] / 2;
+            pcm_phase += GC_SAMPLE_CYCLES;
+            while (pcm_phase >= period) { pcm_phase -= period; ++position; }
+            if (position >= count) count = 0;
+        }
+        pcm.position = position; pcm.phase = pcm_phase; pcm.count = count;
+    }
+    for (unsigned i = 0; i < HALF_FIFO / 4; ++i) REG32(0x040000a0) = mix_buffer.words[i];
     channels[0].phase = phase0; channels[1].phase = phase1;
-    pcm.position = position; pcm.phase = pcm_phase; pcm.count = count;
     tick_phase = clock;
     sonic_audio_debug.samples += HALF_FIFO;
     /* Timer 2/3 is a cascaded free-running cycle counter in the level. */
@@ -174,6 +184,7 @@ AUDIO_CODE static void audio_irq(void)
 
 void sonic_audio_init(void)
 {
+    score_period = score_periods[0];
     audio_assets = section(SECTION_AUDIO);
     static const char magic[16] = "SONIC-AUDIO-V1";
     for (unsigned i = 0; i < 16; ++i) sonic_audio_debug.magic[i] = magic[i];
@@ -202,7 +213,7 @@ void sonic_audio_init(void)
 void sonic_audio_frame(void)
 {
     /* 20:5EE1 restarts a completed two-channel song from its directory. */
-    if (music_id && !channels[0].active && !pcm.count && !paused) {
+    if (music_id && !channels[0].active && !paused) {
         REG16(0x04000208) = 0;
         begin_music(music_id);
         REG16(0x04000208) = 1;
