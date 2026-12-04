@@ -12,8 +12,8 @@ No game data is included. You supply the ROM, and the converter checks that it i
 
 | Game | Status |
 |---|---|
-| **Duke Nukem 3D** | Playable, in development. Tested in mGBA and on real GBA hardware. → [How to play](docs/duke3d/duke-nukem-3d.md) |
-| **Resident Evil 2** | Complete. Tested on real GBA hardware. The full campaign was completed in mGBA. → [Port status and controls](docs/resident-evil-2/resident-evil-2.md) · [Enemy pursuit and collision verification](docs/resident-evil-2/enemy-pursuit.md) |
+| **Duke Nukem 3D** | Complete. Tested in mGBA and on real GBA hardware. → [How to play](docs/duke3d/duke-nukem-3d.md) |
+| **Resident Evil 2** | Complete. Tested on real GBA hardware. The full campaign was completed in mGBA. → [Port status and controls](docs/resident-evil-2/resident-evil-2.md) |
 | Batman & Robin | Planned |
 | Castlevania | Planned |
 | Fighters Megamix | Planned |
@@ -39,17 +39,18 @@ For Indy 500, pass your US cartridge dump and US external BIOS, in that order. T
 
 For Sonic Jam, pass your US cartridge dump. No BIOS is required. The converter writes `sonic-jam.gba`; see the port guide for the isolated Sonic build and current verified ROM.
 
-## Documentation
+## Cartridge research and port verification
 
-- [Duke Nukem 3D: player guide](docs/duke3d/duke-nukem-3d.md)
-- [Duke Nukem 3D: bonus maps and sounds on the original cartridge](docs/duke3d/duke-nukem-3d-original-assets.md)
-- [Indy 500: port status](docs/indy-500/indy-500.md) and [cartridge research](docs/indy-500/cartridge.md)
-- [Duke Nukem 3D: development notes](docs/duke3d/duke-nukem-3d-development.md): building, tests, rendering, and Ghidra research
-
-## Cartridge research
-
-- [Unlock codes in the original game.com library](docs/gamecom-unlock-codes.md) covers the 21 game ROMs in the audit.
-- [Tiger Web Link](docs/tiger-web-link/README.md) covers the original cartridge's PC protocol, high scores, and saved games.
+- **Duke Nukem 3D** — [Bonus maps and digitized sound samples](docs/duke3d/duke-nukem-3d-original-assets.md) · [Rendering, timing, and Ghidra notes](docs/duke3d/duke-nukem-3d-development.md)
+- **Resident Evil 2**
+  - [Cartridge research](docs/resident-evil-2/cartridge.md) covers camera records, graphics, audio, and saves. The [unused weapons audit](docs/resident-evil-2/unused-weapons.md) documents the Desert Eagle, VP70 Burst, MAC-11, and M79 ammo entries.
+  - [Campaign and cartridge replays](docs/resident-evil-2/reference.md) · [Enemy combat](docs/resident-evil-2/enemy-combat.md) · [Zombie pursuit and street collisions](docs/resident-evil-2/enemy-pursuit.md) · [Final-boss positioning](docs/resident-evil-2/final-boss-position.md) · [Rendering and timing measurements](docs/resident-evil-2/performance.md)
+- **Indy 500** — [Cartridge research](docs/indy-500/cartridge.md) covers menus, road rendering, race state, sound, and the secret area that unlocks cars D and E.
+- **Sonic Jam**
+  - [Cartridge research](docs/sonic-jam/cartridge.md) covers ROM banks, all twelve acts, and game logic. The [presentation and resource audit](docs/sonic-jam/presentation-and-content.md) traces the opening, menus, and character abilities, and records the evidence for hidden content such as the `PASSWORD` string.
+  - [Cartridge audio formats and sound effects](docs/sonic-jam/audio.md) · [Track identification and tempo comparison](docs/sonic-jam/music-tempo.md) · [Character acceleration and slopes](docs/sonic-jam/acceleration.md) · [Scenery, transitions, and boss comparisons](docs/sonic-jam/scenery.md)
+  - Campaign replays for [Sonic 3](docs/sonic-jam/sonic3-route.md), [Sonic 2](docs/sonic-jam/sonic2-route.md), and [Sonic & Knuckles](docs/sonic-jam/sonic-knuckles-route.md) · [Earlier verification and performance measurements](docs/sonic-jam/verification-history.md)
+- **Across the game.com library** — [Unlock codes for 21 audited game ROMs](docs/gamecom-unlock-codes.md) · [Tiger Web Link PC protocol, high scores, and saves](docs/tiger-web-link/README.md)
 
 ## AI disclosure
 
