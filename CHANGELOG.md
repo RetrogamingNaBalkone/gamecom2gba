@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0
+
+- **Sonic Jam** is now playable through all 12 acts across Sonic 3, Sonic 2, and Sonic & Knuckles, including the bosses and final scores. The port now plays music and sound effects together and restores the animated opening, character selection, and scenery such as waterfalls and parallax clouds. Tails can fly, and the original pause codes work with GBA buttons. [Controls and game guide](docs/sonic-jam/sonic-jam.md)
+- **Resident Evil 2** brings enemy behavior closer to the cartridge. Zombies can follow Leon between camera views and keep their remaining health. Enemy grabs, the Licker's tongue attack, and the final boss's movement are corrected. To break a sustained grab, tap **R** twice quickly while Leon is taking damage. [Controls and game guide](docs/resident-evil-2/resident-evil-2.md)
+
 ## 0.2.0
 
 - Added **Indy 500**. Qualify and race with your choice of camera and transmission. Cars D and E are available from the start.
