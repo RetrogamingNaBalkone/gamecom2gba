@@ -7,9 +7,9 @@ These measurements describe earlier candidates. They retain the evidence behind 
 The hardware-test candidate is `build/sonic-jam/integrated/sonic-jam.gba`,
 8,349,280 bytes, SHA-256
 `cf4d2fda067ee003bac88e50be5f88da1a00b40f487fe2976765e55805907a10`.
-It remains a work in progress; the original `dist` image has not been replaced.
-The user will test this candidate on a physical GBA. No hardware result is
-recorded yet.
+At this stage the candidate was still in development and the original `dist`
+image was still in place. The evidence below records the emulator tests for
+this candidate.
 
 Validated in mGBA libretro against Tigerbyte cartridge captures:
 
@@ -63,7 +63,7 @@ The clock depends on the update pace: in the stage clear capture the cartridge t
 
 ## Verification
 
-Environment: mGBA libretro core for the port, Tigerbyte for the original. No physical GBA has been used yet.
+Environment: mGBA libretro core for the port and Tigerbyte for the original.
 
 [`trace.py`](../../scripts/sonic-jam/trace.py) compares the player state at every level update. With `--feed`, the harness gives the port the input that the original read in the same update (`00EA`) and the clock `020E`/`020F` after it, so the comparison does not depend on the update pace. `--ram FIRST:END` also lists the differing RAM bytes of a range. With `CAPTURE_TRACE`, the capture tool starts the trace of the update with the external RAM `E000-FFFF`. Captures made with the current [capture tool](../../scripts/sonic-jam/reference/capture.py) record the RAM at each entry into `23:6053` (`updates.csv`).
 

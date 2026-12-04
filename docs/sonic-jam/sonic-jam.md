@@ -1,6 +1,8 @@
 # Sonic Jam
 
-Native GBA port of the supported US game.com cartridge. All twelve acts have been completed by ordinary controller input on the cartridge and port. Physical GBA acceptance is pending; the user will test the delivered ROM. The checked image and emulator results are identified below.
+**Port status: Complete.** The user confirmed testing on real GBA hardware.
+
+Native GBA port of the supported US game.com cartridge. All twelve acts were completed by ordinary controller input in Tigerbyte and mGBA. The checked images and emulator results are identified below.
 
 The converter needs your own 2 MiB cartridge dump or ZIP. It checks the [supported SHA-256](cartridge.md) before extracting resources. No BIOS is required. Original graphics, sound, tables and generated ROMs stay outside Git.
 
@@ -36,7 +38,6 @@ On the same heavy scene (updates 1590-1740), before and after both take
 ROM size changes from 8,197,848 to 8,197,824 bytes. The Sonic 3 route's
 worst frame falls from 278,657 to 277,480 cycles; peak audio IRQ work falls
 from 2,215 to 2,186 cycles. These are emulator cycle measurements.
-No physical GBA audio or timing result is claimed.
 
 Reports: `audio-final/validation.json`, `*-performance.json`, `music.json`,
 `start-phases.json`, `effects.json`, `presentation.txt` and `abilities.txt`.
@@ -49,7 +50,7 @@ Previous image: `build/sonic-jam/accepted/sonic-jam.gba` (8,197,848 bytes). SHA-
 
 `dc8a354a0ff3ee24093e71a5f40230fcd8a51bd7ea3553238bae4c6b992b6ebd`
 
-The immutable candidate and its converter/ELF/reports are under `build/sonic-jam/accepted/`. The earlier `integrated` hardware-test image `cf4d2fda...` is superseded; it remains available only to identify any earlier user test. No physical-console result has been received.
+The immutable candidate and its converter, ELF and reports are under `build/sonic-jam/accepted/`. The earlier `integrated` candidate `cf4d2fda...` is documented in the [verification history](verification-history.md).
 
 Windows mGBA libretro replays start cold, use fixed controller tapes and do not write emulator RAM. The cartridge references use Tigerbyte and the supported US BIOS. A separate diagnostic feeds the original input and clock per update; its results are listed separately from ordinary progression.
 
@@ -108,8 +109,5 @@ The complete Sonic 3 and S&K routes each show a 500-point time-bonus difference;
 
 Use of the PASSWORD string, music selectors 06/07 and some graphic descriptors remains unconfirmed. The audit records their addresses and the evidence for that status. The natural type-14 column contact is verified on act01 entry0; every other placement has not been individually exercised. These limits do not imply that unseen assets are unused.
 
-## Physical GBA acceptance
-
-No physical result is claimed. Test a cold launch and intro skip, all three game choices and characters, jump and Tails flight, pause/resume, a natural hit and checkpoint restart, then a boss/tally transition. Check the animation, side panels, sound and heavy-scene scrolling. Record the ROM SHA-256, console model, flash cart and any visible or audible difference. Emulator cycle measurements are separate from this test.
 
 [Earlier verification and optimization measurements](verification-history.md) retain the historical candidate evidence; their missing-feature statements do not describe the current port.

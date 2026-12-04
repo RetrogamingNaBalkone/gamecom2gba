@@ -1,6 +1,6 @@
 # Sonic 2 campaign route
 
-Current accepted emulator candidate (2026-11-30): `dc8a354a0ff3ee24093e71a5f40230fcd8a51bd7ea3553238bae4c6b992b6ebd`. The final section supersedes the earlier candidate measurements. Physical GBA acceptance is pending.
+This emulator audit records the 2026-11-30 candidate `dc8a354a0ff3ee24093e71a5f40230fcd8a51bd7ea3553238bae4c6b992b6ebd`. The final section supersedes the earlier candidate measurements. See the [port status](sonic-jam.md) for user-reported hardware testing.
 
 ## First act: level 04 to level 05
 
@@ -108,7 +108,7 @@ Complete frame work peaks at 225,776/280,896 cycles and VBlank at 35,944/83,776.
 
 The final score picture matches all 32,000 LCD pixels. The canonical final A leaves the animated title visible, matching the original title-0 picture exactly. The earlier cartridge Sonic 2 replay crossed directly to Game Select because its pending BIOS scanner event survived the raw poll. Both branches are real outcomes of the independent scanner/raw-poll timing; the implementation contains no game-specific return rule. The presentation suite separately verifies both branches and a fresh confirmation. No opening is replayed on return.
 
-Reports: `build/sonic-jam/final/sonic2-performance.json`, `sonic2-state-check.txt`, `sonic2-score-clock.json`, `sonic2-pixels.json` and selected `sonic2-images/`. These are Windows mGBA/Tigerbyte results; physical GBA acceptance remains pending.
+The Windows mGBA and Tigerbyte reports are `build/sonic-jam/final/sonic2-performance.json`, `sonic2-state-check.txt`, `sonic2-score-clock.json`, `sonic2-pixels.json` and selected `sonic2-images/`.
 
 ## Accepted rerun, 2026-11-30
 

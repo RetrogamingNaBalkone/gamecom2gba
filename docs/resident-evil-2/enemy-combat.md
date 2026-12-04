@@ -4,7 +4,7 @@ Reference: supported US game.com cartridge, SHA-256
 `80d449b89d02ba07ec386c54724e02033eb5373cb6621d5762f7184029ff2cac`.
 The original runs in Tigerbyte; the native port runs in Windows mGBA.
 Ghidra bank exports identify the handlers executed by the differential tests.
-Physical GBA verification of these changes is pending.
+See the [port status](resident-evil-2.md) for user-reported hardware testing.
 
 Current verified BIOS-font ROM: 7,179,488 bytes, SHA-256
 `aeba1835aa73bb0ab0aa190cf5ba7bd39d65657a020c0e1dcfa275db1601b1ad`.

@@ -3,7 +3,7 @@
 Current accepted emulator candidate (2026-11-30): SHA-256
 `dc8a354a0ff3ee24093e71a5f40230fcd8a51bd7ea3553238bae4c6b992b6ebd`.
 The final section records the complete rerun; earlier candidates below are
-historical evidence. Physical GBA acceptance remains pending.
+historical evidence. See the [port status](sonic-jam.md) for user-reported hardware testing.
 
 The US cartridge route selects Tails through the normal character carousel and
 completes acts `00`–`03`, the result screen and a fresh A return to the animated
@@ -94,7 +94,7 @@ return rule. No opening is replayed.
 Reports retained outside Git under `build/sonic-jam/final/`:
 `sonic3-performance.json`, `sonic3-trace.txt`, `sonic3-score.json`,
 `sonic3-pixels.json`, `sonic3-effect-dispatch.json` and selected
-`sonic3-images/` snapshots. Physical GBA acceptance is separate and remains open.
+`sonic3-images/` snapshots.
 
 ## Clock and score accounting
 
@@ -183,9 +183,7 @@ below that peak. Report: `build/sonic-jam/final-render/sonic3-performance.json`.
 
 The full state, clock-freeze, score, effect and selected-pixel reports above were
 run on the preceding clock-corrected `b168...` game implementation. They are
-retained under that exact hash rather than relabeled as new runs. Physical GBA
-acceptance remains open; the small worst-case emulator margin does not establish
-acceptance on an untested device.
+retained under that exact hash.
 
 
 ## Accepted integrated candidate, 2026-11-30
@@ -218,5 +216,4 @@ ordinary effect-dispatch check for `80/89/8A` also passes on this hash.
 Final UTF-8 reports under `build/sonic-jam/accepted/` are
 `sonic3-performance.json`, `sonic3-state-check.txt`, `sonic3-score-clock.json`,
 `sonic3-effect-dispatch.json` and `sonic3-pixels.json`, with selected final images
-in `sonic3-images/`. The emulator gate is complete; physical GBA acceptance is
-still separate and unverified.
+in `sonic3-images/`.

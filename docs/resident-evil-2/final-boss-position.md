@@ -52,7 +52,7 @@ preserved.
 The fixed BIOS-font ROM is SHA-256
 `a83fa6072d2ef56294fa56f2cc535ea4146f84f6639bc9c9f4ff00dbbdee5b46`.
 Verification used Windows mGBA `libretro-20261024` and Tigerbyte with the
-whitelisted original cartridge and BIOS files. Physical GBA testing is pending.
+whitelisted original cartridge and BIOS files. See the [port status](resident-evil-2.md) for user-reported hardware testing.
 
 - `test_final_boss.py` executed cartridge handler `22:708C` and compared 21,600
   decisions over both arena halves, all plane pairs, facing, prior attack,

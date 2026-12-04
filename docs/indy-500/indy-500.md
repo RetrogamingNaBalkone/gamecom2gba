@@ -1,6 +1,6 @@
 # Indy 500
 
-**Port status: Complete.** The native port launches on physical GBA, and hardware testing is complete.
+**Port status: Complete.** The user confirmed testing on real GBA hardware.
 
 In mGBA, the port runs from the menu through qualifying, the ranked race and the standings at real-time speed. It includes chase and cockpit views, engine audio, race cues and Sound Test.
 
@@ -16,7 +16,7 @@ The converter accepts the ZIP files or their raw images, verifies both SHA-256 v
 
 `-IndyNative` puts the same converter under `build/indy-500/native`. `-IndyLegacyNative` builds the earlier fixed-step native runtime under `build/indy-500/native-legacy` for comparisons. `-IndyScheduledThrottle` still selects the scheduled native runtime explicitly and writes it under `build/indy-500/native-scheduled-throttle`.
 
-For a build without the in-development Sonic Jam runtime, use `.\scripts\build.ps1 -SkipSonicJam`. This build includes Indy 500, Duke Nukem 3D and Resident Evil 2.
+For a build without the Sonic Jam runtime, use `.\scripts\build.ps1 -SkipSonicJam`. This build includes Indy 500, Duke Nukem 3D and Resident Evil 2.
 
 The title sequence opens with the Indy 500 credits, then plays the split logo, balloons over the stadium and final logo reveal. A skips the sequence. Release A and press it again to confirm a menu choice. Up/Down select Start or Options. In Options, Up/Down select a row and Left/Right change difficulty, sound or weather. A plays the selected Sound Test effect or confirms Exit. B returns to the title. During race setup, A confirms and B goes back. Left/Right select a car or transmission. All five cars are available from the first visit, including D and E. The chosen transmission has a voiced introduction, followed by the qualifying roll at 160 mph. A accelerates from the line, B brakes, Left/Right steer, Up toggles the camera and L/R shift in manual mode. The HUD shows the current car, lap, speed and transmission. Ranked races also display place and time. After 32 points of damage in a ranked race, the speed limiter applies a 160 mph cap to all cars.
 
