@@ -19,7 +19,7 @@ No game data is included. You supply the ROM, and the converter checks that it i
 | Fighters Megamix | Planned |
 | **Indy 500** | Complete. Tested on real GBA hardware. Qualifying, the race and standings pass on all three difficulties in mGBA. → [Port status and controls](docs/indy-500/indy-500.md) |
 | Jurassic Park | Planned |
-| Mortal Kombat Trilogy | Planned |
+| **Mortal Kombat Trilogy** | Playable on GBA. All four tournaments and two-player cable battles tested in mGBA. Ermac and Noob Saibot are unlocked from the start. [Controls and current limits](docs/mortal-kombat-trilogy/port.md) |
 | **Sonic Jam** | Complete. Tested on real GBA hardware. All twelve acts were completed in mGBA. → [Port status and controls](docs/sonic-jam/sonic-jam.md) |
 
 ## Quick start
@@ -36,6 +36,8 @@ No game data is included. You supply the ROM, and the converter checks that it i
 For Resident Evil 2, pass your US cartridge dump to the same converter. It writes `resident-evil-2.gba` next to the executable. See the game guides for controls and tested routes.
 
 For Indy 500, pass your US cartridge dump and US external BIOS, in that order. The converter writes `indy-500.gba`. [Build and input details](docs/indy-500/indy-500.md#native-rewrite)
+
+For Mortal Kombat Trilogy, pass your US cartridge dump to create `mortal-kombat-trilogy.gba`. [Controls and verification](docs/mortal-kombat-trilogy/port.md)
 
 For Sonic Jam, pass your US cartridge dump. No BIOS is required. The converter writes `sonic-jam.gba`; see the port guide for the isolated Sonic build and current verified ROM.
 

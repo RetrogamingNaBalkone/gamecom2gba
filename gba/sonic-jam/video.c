@@ -764,24 +764,30 @@ SONIC_HOT __attribute__((noinline)) static unsigned sprite_compact(unsigned id, 
 {
     if (frame_tiles + total > OBJ_TILES) return 0xffff;
     sonic_video_debug.compactions++;
-    /* New destinations invalidate the earlier upload list. Requeue all
-     * retained descriptors, including virtual clipped pictures, below. */
-    sprite_upload_count = sprite_upload_all = 0;
-    for (unsigned s = 0; s < CACHE_SLOTS; ++s) sprite_dirty[s] = 0;
-    for (unsigned i = 0; i < OBJ_TILES; ++i) tile_owner[i] = 0;
+    /* Walk occupied spans in address order. Moving a survivor down
+     * cannot overwrite the next span. Tiles already in place retain
+     * their VRAM contents and their pending upload, if any. */
     unsigned cursor = 0;
-    for (unsigned s = 0; s < CACHE_SLOTS; ++s) {
-        if (slot[s] == 0xffff) continue;
-        if (sprite_frame[s] != sprite_epoch) { slot[s] = 0xffff; continue; }
-        unsigned count = sprite_tiles[s], old = slot[s];
-        for (unsigned k = 0; k < count; ++k) {
-            tile_remap[old + k] = (uint16_t)(cursor + k);
-            tile_owner[cursor + k] = (uint16_t)(s + 1);
+    for (unsigned old = 0; old < OBJ_TILES;) {
+        unsigned owner = tile_owner[old];
+        if (!owner) { ++old; continue; }
+        unsigned s = owner - 1, count = sprite_tiles[s];
+        if (sprite_frame[s] != sprite_epoch) {
+            slot[s] = 0xffff;
+        } else {
+            for (unsigned k = 0; k < count; ++k) {
+                tile_remap[old + k] = (uint16_t)(cursor + k);
+                tile_owner[cursor + k] = (uint16_t)owner;
+            }
+            if (cursor != old) {
+                slot[s] = (uint16_t)cursor;
+                sprite_queue(s);
+            }
+            cursor += count;
         }
-        slot[s] = (uint16_t)cursor;
-        sprite_queue(s);
-        cursor += count;
+        old += count;
     }
+    for (unsigned k = cursor + total; k < OBJ_TILES; ++k) tile_owner[k] = 0;
     for (unsigned i = 0; i < object_count; ++i) {
         unsigned tile = objects[i][2] & 0x3ff;
         if (tile < FONT_BASE) objects[i][2] = (objects[i][2] & ~0x3ff) | tile_remap[tile];
@@ -806,18 +812,19 @@ SONIC_HOT __attribute__((noinline)) static unsigned sprite_allocate(unsigned id,
 {
     /* Keep useful previous-frame descriptors when a free span exists. */
     for (unsigned pass = sprite_used + total > OBJ_TILES ? 1 : 0; pass < 2; ++pass)
-    for (unsigned start = 0; start + total <= OBJ_TILES;) {
+    for (unsigned skipped = 0; skipped + total <= OBJ_TILES;) {
+        /* Reserve opposite ends for long texture spans and small actors
+         * to limit fragmentation as scroll-edge variants change size. */
+        int reverse = total >= 32;
+        unsigned start = reverse ? OBJ_TILES - skipped - total : skipped;
         unsigned end = start + total, blocked = 0;
         for (unsigned i = start; i < end; ++i) {
             unsigned owner = tile_owner[i];
             if (owner && (!pass || sprite_frame[owner - 1] == sprite_epoch)) {
-                start = slot[owner - 1] + sprite_tiles[owner - 1];
+                skipped = reverse ? OBJ_TILES - slot[owner - 1] : slot[owner - 1] + sprite_tiles[owner - 1];
                 blocked = 1;
                 break;
             }
-            /* An unpinned descriptor owns one contiguous span. Every
-             * remaining tile in it has the same eligibility, so inspect
-             * its successor rather than rereading its frame tag per tile. */
             if (owner) i = slot[owner - 1] + sprite_tiles[owner - 1] - 1;
         }
         if (blocked) continue;

@@ -92,6 +92,12 @@ try {
     Run $fix @("$stage/indy.bin",'-tINDY-GAMECOM','-cGIND','-m00')
     $resources = @("/resource:$stage/runtime.bin,runtime","/resource:$stage/re2.bin,resident-evil-2","/resource:$stage/indy.bin,$indyResource")
     $sources = @(Get-ChildItem "$root/converter/*.cs","$root/converter/duke3d/*.cs","$root/converter/resident-evil-2/*.cs","$root/converter/indy-500/*.cs" | ForEach-Object FullName)
+    Run $zig @('cc','-target','thumb-freestanding-eabi','-mcpu=arm7tdmi','-O2','-ffreestanding','-Wall','-Werror','-c',"$root/gba/mortal-kombat-trilogy/main.c",'-o',"$stage/mkt.o")
+    Run $zig @('cc','-target','thumb-freestanding-eabi','-mcpu=arm7tdmi','-c',"$root/gba/mortal-kombat-trilogy/div.S",'-o',"$stage/mkt-div.o")
+    Run $zig @('ld.lld','--oformat=binary','-T',"$root/gba/duke3d/rom.ld","$stage/start.o","$stage/mkt-div.o","$stage/mkt.o",'-o',"$stage/mkt.bin")
+    Run $fix @("$stage/mkt.bin",'-tMK-TRILOGY','-cGMKT','-m00')
+    $resources += "/resource:$stage/mkt.bin,mortal-kombat-trilogy"
+    $sources += @(Get-ChildItem "$root/converter/mortal-kombat-trilogy/*.cs" | ForEach-Object FullName)
     $defines = @()
     if (!$SkipSonicJam) {
         Run $zig @('cc','-target','arm-freestanding-eabi','-mcpu=arm7tdmi','-c',"$root/gba/sonic-jam/start.S",'-o',"$stage/sonic-start.o")

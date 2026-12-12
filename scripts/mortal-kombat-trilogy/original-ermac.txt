@@ -1,0 +1,52 @@
+1200 input
+8 input @2,2
+400 boot
+250 intro
+250 intro2
+250 title
+8 input A
+50 menu
+8 input A
+100 default
+4 input B
+8 input
+4 input C
+8 input
+4 input B
+8 input
+4 input B
+8 input
+4 input D
+8 input
+4 input D
+8 input
+4 input D
+8 input
+4 input C
+8 input
+4 input D
+8 input
+4 input B
+8 input
+5 input LEFT
+18 s0
+5 input LEFT
+18 s1
+5 input RIGHT
+18 s2
+5 input RIGHT
+18 s3
+5 input RIGHT
+18 s4
+5 input RIGHT
+18 s5
+5 input DOWN
+18 s6
+5 input LEFT
+18 s7
+5 input LEFT
+18 ermac
+8 input A
+180 destiny
+8 input A
+160 round

@@ -14,6 +14,7 @@ int objects_contact(void);
 /* 25:638E: record the sprites of one object layer (25:638A, 25:6375,
  * 25:636F). */
 void objects_draw_back(void);
+void objects_show_clouds(int camera_x, int camera_y);
 void objects_draw_middle(void);
 void objects_draw_front(void);
 /* 24:66C6 / 24:6717: debris of a broken rock. 20:4E8A: the blocks of

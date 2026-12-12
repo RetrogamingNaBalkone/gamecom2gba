@@ -1,0 +1,18 @@
+1200 input
+8 input @2,2
+400 boot
+250 intro
+250 intro2
+250 title
+8 input A
+50 menu
+8 input A
+100 select
+8 input A
+180 match
+8 input A
+160 ladder
+180 fight
+40 walk RIGHT
+12 hit A
+90 after

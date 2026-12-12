@@ -12,6 +12,8 @@ internal static class Program
         "58cc3a3a4c33fec49bb9260ae83650a6d22b1004b4767a61307d197f6e423d5a");
     static readonly Cartridge SonicJam = new Cartridge("Sonic Jam (USA)", 2097152,
         "72ec035f7225ad962639dbc07a9ad712d1e94a07c30ea7714fc5d772b3f06abe");
+    static readonly Cartridge MortalKombat = new Cartridge("Mortal Kombat Trilogy (USA)", 2097152,
+        "8b7a4382d1a4042b5d693a0b6694d949c3f818ca762d713c4b7b7659a8ba3044");
     static readonly Cartridge SystemFontBios = new Cartridge("game.com US external BIOS",262144,
         "4cade226b44f09ebf5897b137d5564e5579b4d11b23dcabacd308fb0d18e7077");
 
@@ -48,8 +50,13 @@ internal static class Program
             string input = Path.GetFullPath(args[0]);
             string directory = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
             Cartridge identified;
-            byte[] cart = Cartridge.Open(input, out identified, Duke, ResidentEvil, Indy500, SonicJam);
-            if (identified == Indy500) {
+            byte[] cart = Cartridge.Open(input, out identified, Duke, ResidentEvil, Indy500, SonicJam, MortalKombat);
+            if (identified == MortalKombat) {
+                if (Assembly.GetExecutingAssembly().GetManifestResourceInfo("mortal-kombat-trilogy")==null)
+                    throw new InvalidOperationException("This converter was built without Mortal Kombat Trilogy.");
+                if (args.Length != 1) throw new ArgumentException("Mortal Kombat Trilogy takes only a cartridge dump.");
+                MortalConversion.Write(cart, directory, input);
+            } else if (identified == Indy500) {
                 if (args.Length != 2) throw new ArgumentException("Indy 500 needs the US external BIOS as the second input.");
                 string biosPath = Path.GetFullPath(args[1]);
                 Cartridge matched;

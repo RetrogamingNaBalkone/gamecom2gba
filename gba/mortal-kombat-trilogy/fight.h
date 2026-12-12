@@ -1,0 +1,529 @@
+#include <stdint.h>
+
+enum { MOVE_IDLE, MOVE_BACK, MOVE_JUMP=5, MOVE_FORWARD=11, MOVE_BLOCK=13,
+       MOVE_HIGH_KICK, MOVE_LOW_KICK, MOVE_CROUCH=17, MOVE_PUNCH=22, MOVE_HIT=35,
+       MOVE_LAND=37, MOVE_TUMBLE=38, MOVE_SPECIAL_HIT=41 };
+enum { ACT_COUNT=46, ACTOR_SLOTS=22 };
+struct Fighter {
+    const uint8_t *frame, *sequence, *uploaded;
+    int command_step[2], deadline[2], prior_keys, held_punch, cart_id, emitted;
+    int motion_remainder[2], intro, laugh_step, laugh_time;
+    int id, x, y, facing, action, step, left, hp, landed, meter, knockdown;
+};
+struct Match {
+    struct Fighter player, cpu, effects[2], spray;
+    int blood;
+    int frames, paused, wins, losses, round, over, timer, aggressor;
+    int opponents[12], floor, floors, difficulty, low_damage, instant;
+    unsigned random;
+    int linked, one_button, finishing, finish_move, finish_step[4], finish_previous, finish_wait, finish_idle;
+    int think, last_hp[2], last_seconds, flawless_played;
+};
+static const uint8_t *directories(void)
+{
+    return assets+32+SCENES*SCREEN_BYTES+13*FIGHTER_BYTES+1024+10*128+13*1024+26*64;
+}
+static unsigned word(const uint8_t *p)
+{
+    return *(const uint32_t *)p;
+}
+static const uint8_t *combat_data(void)
+{
+    const uint8_t *base=directories();
+    return base+word(base);
+}
+static unsigned sample_end __attribute__((section(".ewram")));
+static void silence(void)
+{
+    MMIO16(0x040000c6)=0;
+    MMIO16(0x04000102)=0;
+    MMIO16(0x04000106)=0;
+    MMIO16(0x04000082)=0x0b04;
+    sample_end=0;
+}
+static void sound(int id)
+{
+    const uint8_t *base=directories();
+    const uint8_t *audio=base+word(base+4);
+    const uint8_t *clip=audio+word(audio+4*id);
+    silence();
+    sample_end=word(clip);
+    volatile uint32_t *dma=(volatile uint32_t *)0x040000bc;
+    dma[0]=(uintptr_t)(clip+4);
+    dma[1]=0x040000a0;
+    dma[2]=0xb6400004;
+    MMIO16(0x04000100)=(uint16_t)-2840;
+    MMIO16(0x04000104)=0;
+    MMIO16(0x04000106)=0x84;
+    MMIO16(0x04000102)=0x80;
+}
+static int clamp(int x,int lo,int hi)
+{
+    return x<lo?lo:x>hi?hi:x;
+}
+// LCD refreshes per pose. The countdown runs slower during the round announcement.
+// Calibrated against CE (pose), CB (action) and C5 (feet) on the first Novice bout.
+static int pose_duration(const struct Fighter *f)
+{
+    int ticks=f->frame[0], a=f->action;
+    if(a==MOVE_JUMP) return (ticks*18+2)/5;
+    if(a==4 || a==10) {
+        // Takeoff overlaps the FIGHT announcement on the reference route.
+        return (ticks*13+2)/4+(f->step==0?4:0);
+    }
+    if((a==MOVE_IDLE && !f->intro) || a==12 || a==MOVE_HIGH_KICK || a==MOVE_LOW_KICK)
+        return (ticks*16+2)/5;
+    return (ticks*25+3)/6;
+}
+static void enter_frame(struct Fighter *f)
+{
+    f->left=pose_duration(f);
+    f->motion_remainder[0]=f->motion_remainder[1]=0;
+    f->x=clamp(f->x+f->facing*(int8_t)f->frame[3]*16,8*16,192*16);
+    f->y=clamp(f->y+(int8_t)f->frame[4]*16,20*16,155*16);
+}
+static void action(struct Fighter *f,int id)
+{
+    const uint8_t *data=combat_data();
+    const uint8_t *table=data+4+4*f->id*ACT_COUNT;
+    unsigned offset=word(table+4*id);
+    // Motaro and Shao Khan have empty records for several human actions.
+    if(!offset || !data[offset]) { id=MOVE_IDLE; offset=word(table); }
+    const uint8_t *seq=data+offset;
+    f->sequence=seq;
+    f->frame=seq+1;
+    f->step=0;
+    f->action=id;
+    f->emitted=0;
+    f->landed=0;
+    f->knockdown=0;
+    enter_frame(f);
+}
+static void init_fighter(struct Fighter *f,int id,int x,int facing)
+{
+    static const uint8_t cartridge_id[]={3,4,8,0,2,5,11,12,1,7,10,9,6};
+    f->command_step[0]=f->command_step[1]=f->deadline[0]=f->deadline[1]=0;
+    f->held_punch=f->prior_keys=0;
+    f->laugh_step=f->laugh_time=0;
+    f->cart_id=cartridge_id[id];
+    f->intro=0;
+    f->id=id;
+    f->x=x*16;
+    f->y=155*16;
+    f->hp=75; f->meter=0;
+    f->uploaded=0;
+    f->facing=facing;
+    action(f,MOVE_IDLE);
+}
+static void tournament(struct Match *m,int player,int ladder,unsigned seed)
+{
+    // The cartridge generates ten distinct challengers followed by the two bosses.
+    // The three shorter ladders move the bosses into the final two slots.
+    int n=0;
+    for(int id=0;id<13;id++) if(id!=player && id!=10 && id!=11) m->opponents[n++]=id;
+    for(int i=n-1;i>0;i--) {
+        seed=1664525u*seed+1013904223u;
+        int j=(seed>>16)%(unsigned)(i+1);
+        int temp=m->opponents[i]; m->opponents[i]=m->opponents[j]; m->opponents[j]=temp;
+    }
+    m->random=seed;
+    m->floor=0;
+    m->floors=6+2*ladder;
+    m->opponents[m->floors-2]=11;
+    m->opponents[m->floors-1]=10;
+}
+static void tower(const struct Match *m,int fighter)
+{
+    const uint8_t *portraits=directories()-26*64-13*1024;
+    int first=clamp(m->floor,0,m->floors-4);
+    for(int i=0;i<4;i++) {
+        upload(portraits+m->opponents[first+i]*1024,0x06010000+1024*i,1024);
+        object(i,123,124-40*i,2,3,32*i);
+    }
+    upload(portraits+fighter*1024,0x06011000,1024);
+    object(4,89,124-40*(m->floor-first),2,3,128);
+}
+static void init_round(struct Match *m,int player,int opponent)
+{
+    init_fighter(&m->player,player,40,1);
+    init_fighter(&m->cpu,opponent,160,-1);
+    m->player.intro=m->cpu.intro=1;
+    m->player.left=pose_duration(&m->player);
+    m->cpu.left=pose_duration(&m->cpu);
+    m->effects[0].sequence=m->effects[1].sequence=m->spray.sequence=0;
+    m->last_hp[0]=m->last_hp[1]=m->last_seconds=-1;
+    m->finishing=m->finish_move=m->finish_previous=m->finish_wait=0;
+    m->finish_idle=0;
+    for(int i=0;i<4;i++) m->finish_step[i]=0;
+    m->think=0;
+    m->frames=0;
+    m->over=0;
+    m->flawless_played=0;
+    m->paused=0;
+    m->round++;
+}
+static void draw_parts(struct Fighter *f,int first,int slots,int tilebase)
+{
+    const uint8_t *p=f->frame+16;
+    const uint8_t *data=combat_data();
+    const uint8_t *tiles=data+word(data);
+    int count=f->frame[5];
+    // Accessory blocks follow the torso. Lower OAM indices draw in front.
+    for(int i=0;i<slots;i++) {
+        int slot=first+slots-i-1;
+        if(i>=count) { hide(slot); continue; }
+        int dx=(p[3]&128)?p[0]:(int8_t)p[0], dy=-(uint8_t)(-p[1]);
+        int tile=(p[2]|((p[3]&127)<<8));
+        int index=tilebase+i*16;
+        // Each actor owns twelve fixed 32x32 tile blocks. A torso change
+        // frequently reuses the legs from the preceding pose.
+        if(f->uploaded!=f->frame) {
+            const uint8_t *old=f->uploaded;
+            if(!old || i>=old[5] || old[18+4*i]!=p[2] || old[19+4*i]!=p[3])
+                copies[copy_count++]=(struct TileCopy){tiles+512*tile,0x06010000+32*index};
+        }
+        int x=(f->x>>4)+(f->facing>0?dx:-dx-32);
+        // BG1 labels have priority 0. Both arena layers are behind these objects.
+        object(slot,20+x,(f->y>>4)+dy,0,2,index|(1<<10));
+        if(f->facing<0) shadow_oam[slot][1]|=0x1000;
+        p+=4;
+    }
+    f->uploaded=f->frame;
+}
+static void draw_fighter(struct Fighter *f,int first)
+{
+    draw_parts(f,first,ACTOR_SLOTS,first?192:0);
+}
+#include "commands.h"
+
+static int controllable(int a)
+{
+    return a==MOVE_IDLE || a==MOVE_FORWARD || a==MOVE_BACK || a==MOVE_BLOCK || a==MOVE_CROUCH;
+}
+static void control(struct Fighter *f,int keys,int pressed,int separation)
+{
+    // PlayStation D,D,LP. The cartridge has only one punch button.
+    if(f->cart_id==10) {
+        int direction=keys&(LEFT|RIGHT|UP|DOWN);
+        if(f->laugh_time && !--f->laugh_time) f->laugh_step=0;
+        if(direction==DOWN && !(f->prior_keys&DOWN)) {
+            f->laugh_step=f->laugh_step==1?2:1;
+            f->laugh_time=15;
+        }
+        if(f->laugh_step==2 && (pressed&A) && controllable(f->action) && (!direction || direction==DOWN)) {
+            f->laugh_step=f->command_step[0]=f->command_step[1]=0;
+            f->prior_keys=keys;
+            action(f,MOVE_IDLE);
+            sound(20);
+            return;
+        }
+        if((direction && direction!=DOWN) || (pressed&(A|B|256|512))) f->laugh_step=0;
+    }
+    int special=special_input(f,keys);
+    if(special && f->y==155*16 && f->action!=28 && f->action!=29) {
+        action(f,special);
+        sound(9);
+        return;
+    }
+    if(f->action==MOVE_JUMP || f->action==10 || f->action==4) {
+        if(pressed&A) action(f,6);
+        else if(pressed&(B|256)) action(f,f->action==MOVE_JUMP?7:9);
+        return;
+    }
+    if(!controllable(f->action) && f->action!=21) return;
+    int forward=f->facing>0?RIGHT:LEFT;
+    int back=f->facing>0?LEFT:RIGHT;
+    int move=MOVE_IDLE;
+    int crouched=f->action==MOVE_CROUCH || f->action==21;
+    if(pressed&A) move=crouched?18:separation<=23?MOVE_PUNCH:12;
+    else if(pressed&B) move=crouched?19:f->action==MOVE_BACK?2:separation<=23?23:MOVE_HIGH_KICK;
+    else if(pressed&256) move=crouched?20:f->action==MOVE_BACK?3:separation<=23?24:MOVE_LOW_KICK;
+    else if(keys&512) move=crouched?21:MOVE_BLOCK;
+    else if(pressed&UP) move=keys&forward?10:keys&back?4:MOVE_JUMP;
+    else if(keys&DOWN) move=MOVE_CROUCH;
+    else if(keys&forward) move=MOVE_FORWARD;
+    else if(keys&back) move=MOVE_BACK;
+    if(move!=f->action) action(f,move);
+}
+// A movement byte is the timer interval between one-pixel steps (RAM C8/C9).
+// When it is six, Ermac moves 21 pixels in the first 44 LCD refreshes.
+static int displacement(struct Fighter *f,int axis)
+{
+    int period=(int8_t)f->frame[1+axis];
+    if(!period) return 0;
+    int magnitude=period<0?-period:period;
+    int speed=48;
+    if(axis && f->action==MOVE_JUMP) speed=45;
+    if(axis && (f->action==4 || f->action==10) && !f->step && f->cart_id!=9 && f->cart_id!=10)
+        speed=(f->cart_id==6 || f->cart_id==7) && f->action==4?44:53;
+    int elapsed=f->motion_remainder[axis]+speed;
+    int distance=elapsed/magnitude;
+    f->motion_remainder[axis]=elapsed-distance*magnitude;
+    return period<0?-distance:distance;
+}
+static void advance(struct Fighter *f)
+{
+    f->x=clamp(f->x+f->facing*displacement(f,0),8*16,192*16);
+    f->y=clamp(f->y+displacement(f,1),20*16,155*16);
+    if(--f->left>0) return;
+    if(++f->step>=f->sequence[0]) {
+        if(f->action>=42) { f->sequence=0; return; }
+        if(f->action!=MOVE_IDLE && f->action!=MOVE_FORWARD && f->action!=MOVE_BACK)
+            f->y=155*16;
+        // Bank 20:5227 consumes the knockdown flag set by 22:6BF6.
+        if(f->knockdown) action(f,MOVE_LAND);
+        else action(f,controllable(f->action)?f->action:MOVE_IDLE);
+    } else {
+        f->frame+=16+4*f->frame[5];
+        enter_frame(f);
+    }
+}
+static void advance_opposed(struct Fighter *f,const struct Fighter *other,int second)
+{
+    int step=f->step;
+    advance(f);
+    if(f->step==step) return;
+    if((f->cart_id==4 && f->action==28 && f->step==2) ||
+       (f->cart_id==12 && f->action==29 && f->step==1)) {
+        f->y=70*16;
+        f->x=clamp(other->x+(other->facing>0?19:-23)*16,8*16,192*16);
+    } else if(f->cart_id==7 && f->action==29 && f->step==(second?2:3)) {
+        f->x=clamp(other->x+other->facing*10*16,8*16,192*16);
+    }
+}
+struct Bounds { int x,y,w,h; };
+static struct Bounds bounds(const struct Fighter *f,int part)
+{
+    const uint8_t *box=f->frame+7+4*part;
+    int x=(int8_t)box[0];
+    struct Bounds b={(f->x>>4)+(f->facing>0?x:-x-box[2]),
+                     (f->y>>4)-(uint8_t)(-box[1]),box[2],box[3]};
+    return b;
+}
+// The four calls at 24:9C69 return the first intersecting pair in this order.
+static int overlap_pair(const struct Fighter *a,const struct Fighter *b)
+{
+    static const uint8_t parts[4][2]={{0,0},{0,1},{1,1},{1,0}};
+    for(int i=0;i<4;i++) {
+        struct Bounds x=bounds(a,parts[i][0]),y=bounds(b,parts[i][1]);
+        if(x.w && x.h && y.w && y.h && x.x<=y.x+y.w && y.x<=x.x+x.w &&
+           (x.y<=y.y?x.y+x.h>=y.y:x.y<y.y+y.h)) return i;
+    }
+    return -1;
+}
+static int reaches(const struct Fighter *a,const struct Fighter *b)
+{
+    int pair=overlap_pair(a,b);
+    if(pair<0) return 0;
+    int move=a->action;
+    if(move>=42 || move==3 || (move>=19 && move<=20) || (move>=22 && move<=24)) return 1;
+    int distance=(a->x-b->x)/16;
+    if(move==18 && distance>=-26 && distance<=26) return 1;
+    struct Bounds top=bounds(a,0),bottom=bounds(a,1),target=bounds(b,0);
+    int upper=a->facing>0?top.x+top.w:top.x;
+    int lower=a->facing>0?bottom.x+bottom.w:bottom.x;
+    int lead=upper;
+    if((upper-lower)*a->facing>=0) {
+        if(pair>1) return 0;
+    } else {
+        if(pair<2 || b->action==21) return 0;
+        if(move==9 && b->y==155*16 && a->y<92*16) return 0;
+        lead=lower;
+    }
+    int anchor=(uint8_t)(b->facing>0?target.x+b->frame[15]:target.x+target.w-b->frame[15]);
+    return (lead-anchor)*a->facing-2 >= -(b->cart_id==9?17:5);
+}
+static int recovering(int move)
+{
+    return move==34 || move==35 || move==36 || move==38 || move==39 || move==41;
+}
+static void blood_hit(struct Match *m,const struct Fighter *a,const struct Fighter *b)
+{
+    if(!m->blood || b->action==MOVE_BLOCK || b->action==21) return;
+    int type;
+    switch(a->action) {
+        case 18: case 33: type=0; break;
+        case 2: case 8: case 9: case 22: case 23: case 24: type=1; break;
+        case 12: case 14: type=2; break;
+        default: return;
+    }
+    const uint8_t *base=combat_data();
+    struct Fighter *f=&m->spray;
+    f->sequence=base+word(base+4+4*(13*ACT_COUNT+type));
+    f->frame=f->sequence+1;
+    f->facing=a->facing;
+    struct Bounds box=bounds(b,0);
+    f->x=b->x; f->y=(box.y+10)*16;
+    f->step=0; f->left=f->frame[0]; f->uploaded=0;
+}
+static void advance_blood(struct Fighter *f)
+{
+    if(!f->sequence) return;
+    f->x+=f->facing*8;
+    if(--f->left>0) return;
+    if(++f->step==6) { f->sequence=0; return; }
+    f->frame+=16+4*f->frame[5];
+    f->left=f->frame[0];
+}
+static void contact(struct Fighter *a,struct Fighter *b,struct Match *m)
+{
+    int attacking=a->action==2 || a->action==3 || (a->action>=6 && a->action<=9) || a->action==12 ||
+                  (a->action>=MOVE_HIGH_KICK && a->action<=MOVE_LOW_KICK) ||
+                  (a->action>=18 && a->action<=20) || (a->action>=22 && a->action<=24) || a->action==28 || a->action==29 || a->action>=42;
+    if(!attacking || !a->frame[6] || a->landed || recovering(b->action) || !reaches(a,b)) return;
+    a->landed=1;
+    blood_hit(m,a,b);
+    int reaction=MOVE_HIT, damage=5;
+    int special=a->action==28 || a->action==29 || a->action>=42;
+    int airborne=b->y<155*16;
+    int launch=(a->action>=6 && a->action<=9) || a->action==18;
+    if(special) { damage=18; reaction=airborne?MOVE_TUMBLE:MOVE_SPECIAL_HIT; }
+    else if(airborne) reaction=MOVE_TUMBLE;
+    else if(launch) { damage=8; reaction=MOVE_TUMBLE; }
+    else if(a->action==MOVE_HIGH_KICK || a->action==2) { damage=7; reaction=36; }
+    else if(a->action==3) { damage=3; reaction=40; }
+    if(b->action==MOVE_BLOCK || b->action==21) damage=1;
+    if(m->aggressor && (m->instant || a->meter>=70)) { damage+=6; a->meter=67; }
+    if(m->aggressor) a->meter+=7;
+    if(m->low_damage && damage!=1) { damage-=2; if(damage>3) damage-=3; }
+    b->hp=clamp(b->hp-damage,0,75);
+    // Cosmetic roll must not consume the CPU's random stream.
+    int toasty=a->action==18 && !m->finishing &&
+               ((unsigned)m->frames*2654435761u >> 30)==0;
+    sound((b->action==MOVE_BLOCK || b->action==21)?3:toasty?10:6);
+    if(b->action!=MOVE_BLOCK && b->action!=21) {
+        action(b,reaction);
+        b->knockdown=special || airborne || launch || a->action==2;
+    }
+}
+static void update_effect(struct Fighter *owner,struct Fighter *target,struct Fighter *effect,struct Match *m)
+{
+    int move=owner->action;
+    if((move>=28 && move<=31) && !owner->emitted && owner->frame[6]) {
+        owner->emitted=1;
+        int effect_id=42+(move-28);
+        const uint8_t *table=combat_data()+4+owner->id*ACT_COUNT*4;
+        if(word(table+effect_id*4)) {
+            effect->id=owner->id;
+            effect->facing=owner->facing;
+            effect->x=((owner->cart_id==11 && move==28) || (owner->cart_id==1 && move==29))?target->x:owner->x;
+            effect->y=owner->y;
+            effect->uploaded=0;
+            effect->meter=0;
+            action(effect,effect_id);
+        }
+    }
+    if(effect->sequence) {
+        contact(effect,target,m);
+        advance(effect);
+    }
+}
+static void draw_effects(struct Match *m)
+{
+    if(m->spray.sequence) draw_parts(&m->spray,74,12,800);
+    else for(int i=74;i<86;i++) hide(i);
+    for(int side=0;side<2;side++) {
+        struct Fighter *effect=&m->effects[side];
+        int slot=50+side*12;
+        if(effect->sequence) draw_parts(effect,slot,12,384+192*side);
+        else for(int i=0;i<12;i++) hide(slot+i);
+    }
+}
+static void hud(struct Match *m,int repaint)
+{
+    const uint8_t *sprites=assets+32+SCENES*SCREEN_BYTES;
+    const uint8_t *digits=sprites+13*FIGHTER_BYTES+1024;
+    int seconds=clamp(99-(m->timer && m->frames>150?(m->frames-150)/60:0),0,99);
+    for(int side=0;side<2;side++) {
+        const struct Fighter *f=side?&m->cpu:&m->player;
+        int tile=768+side*8, slot=44+side*2;
+        if(m->last_hp[side]<0) {
+        upload(sprites+f->id*FIGHTER_BYTES,0x06010000+32*tile,256);
+        static const uint8_t widths[]={35,35,50,30,30,20,25,55,20,30,45,30,25};
+        int x=side?211-widths[f->id]:29;
+        object(slot,x,17,1,1,tile);
+        object(slot+1,x+32,17,1,1,tile+4);
+        for(int i=slot;i<=slot+1;i++) shadow_oam[i][2]|=0x1000;
+        }
+        if(m->last_seconds!=seconds) {
+        int num=side?seconds%10:seconds/10;
+        tile=784+side*4;
+        upload(digits+128*num,0x06010000+32*tile,128);
+        object(48+side,110+side*12,6,0,1,tile);
+        }
+        if(!repaint && m->last_hp[side]==f->hp) continue;
+        m->last_hp[side]=f->hp;
+        // All eight scanlines of a health bar are identical. Compose each
+        // four-pixel word once, preserving the border in the two end words.
+        int start=side?141:28;
+        for(int col=start&~3;col<start+75;col+=4) {
+            uint16_t *v=fight_overlay+(2*30+(col>>3))*16+((col>>2)&1);
+            unsigned pixels=*v;
+            for(int i=0;i<4;i++) {
+                int x=col+i-start;
+                if((unsigned)x>=75) continue;
+                unsigned shade=(side?74-x:x)<f->hp?3:4;
+                pixels=(pixels&~(15u<<(4*i)))|(shade<<(4*i));
+            }
+            for(int y=0;y<8;y++,v+=2) *v=(uint16_t)pixels;
+        }
+    }
+    m->last_seconds=seconds;
+}
+#include "opponent.h"
+#include "finish.h"
+
+static void match_tick(struct Match *m,int keys,int pressed,int second,int edges)
+{
+    if((pressed|edges)&START) m->paused=!m->paused;
+    if(!m->paused) {
+        advance_blood(&m->spray);
+        if(m->finishing) { finish_phase(m,m->linked && m->losses>=2?second:keys,m->linked && m->losses>=2?edges:pressed); return; }
+        m->frames++;
+        if(m->frames==28) sound(14);
+        if(m->frames==128) sound(1);
+        if(m->frames>150 && !m->over) {
+            struct Fighter *p=&m->player,*cpu=&m->cpu;
+            p->intro=cpu->intro=0;
+            if(controllable(p->action)) p->facing=p->x<=cpu->x?1:-1;
+            if(controllable(cpu->action)) cpu->facing=cpu->x<=p->x?1:-1;
+            int distance=(cpu->x-p->x)*p->facing;
+            control(p,keys,pressed,distance/16);
+            if(m->linked) control(cpu,second,edges,distance/16);
+            else opponent_input(m,distance/16);
+            contact(p,cpu,m); contact(cpu,p,m);
+            update_effect(p,cpu,&m->effects[0],m);
+            update_effect(cpu,p,&m->effects[1],m);
+            if(!p->hp || !cpu->hp || (m->timer && m->frames>=150+99*60)) {
+                if(p->hp>=cpu->hp) m->wins++; else m->losses++;
+                struct Fighter *winner=p->hp>=cpu->hp?p:cpu;
+                struct Fighter *loser=winner==p?cpu:p;
+                if((m->wins==2 || m->losses==2) && winner->cart_id!=9 && winner->cart_id!=10 &&
+                   loser->cart_id!=9 && loser->cart_id!=10 && !loser->hp) {
+                    m->effects[0].sequence=m->effects[1].sequence=0;
+                    winner->y=loser->y=155*16;
+                    action(loser,25);
+                    action(winner,MOVE_IDLE);
+                    m->finishing=1;
+                    return;
+                }
+                m->effects[0].sequence=m->effects[1].sequence=0;
+                action(winner,27);
+                m->over=1;
+            }
+        }
+        if(!m->over) { advance_opposed(&m->player,&m->cpu,0); advance_opposed(&m->cpu,&m->player,1); }
+        else {
+            struct Fighter *winner=m->player.hp>=m->cpu.hp?&m->player:&m->cpu;
+            if(m->over>=12 && winner->hp==75 && m->player.hp!=m->cpu.hp &&
+               !sample_end && !m->flawless_played) {
+                sound(22);
+                m->flawless_played=1;
+            }
+            if(winner->action==27) advance(winner);
+            if(++m->over==132 && m->wins<2 && m->losses<2)
+                init_round(m,m->player.id,m->cpu.id);
+        }
+    }
+
+}

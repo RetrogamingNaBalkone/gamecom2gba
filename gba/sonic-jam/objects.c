@@ -17,6 +17,7 @@
 #include "player.h"
 #include "sonic.h"
 #include "audio.h"
+#include "video.h"
 
 enum {
     LEVEL = 0xde, ACTION = 0xdf, VX = 0xe1, VY = 0xe2, DX = 0xe3, DY = 0xe4, TICK = 0xe6,
@@ -558,36 +559,70 @@ static void draw_layer(unsigned layer, unsigned table)
  * X speed (units of 1/32 pixel), repeat width/drift, height, Y speed
  * (units of 1/16 pixel), base Y, then count * (byte X,Y,word descriptor).
  * 02C5 advances on both calls, even when the row is outside the LCD. */
-static void clouds(unsigned table)
+struct CloudRow {
+    unsigned count, drift, speed, width, height, vertical_speed, base_y, phase;
+    struct { uint8_t x, y; uint16_t id; } pieces[8];
+};
+static struct CloudRow cloud_rows[2];
+static unsigned clouds_visible;
+
+static void load_clouds(void)
 {
-    static const uint16_t single_pass[7] = {0x9252, 0x8fa5, 0x9239, 0x8ff5, 0x91e4, 0x9167, 0x90d6};
-    unsigned p = rw(0x25, table + 2 * ram[LEVEL]);
-    unsigned count = rb(0x25, p), flags = rb(0x25, p + 1);
-    if (!count) return;
-    unsigned speed = rb(0x25, p + 2), width = rb(0x25, p + 3), height = rb(0x25, p + 4);
-    unsigned phase = ++ram[0x2c5];
-    unsigned offset = (U(0xf8) * speed / 0x20 + (flags & 0x80 ? phase * width / 0x100 : 0)) & 0xffff;
-    int y = S16((U(0xfa) * rb(0x25, p + 5) / 16 + rw(0x25, p + 6)) & 0xffff);
-    int camera_y = S16(U(0xfa));
-    if (y - camera_y >= 160 || camera_y - y > (int)height || !width) return;
-    int x = S16(U(0xf8)) - (int)(offset % width);
-    for (; x - S16(U(0xf8)) < 200; x += width)
-        for (unsigned i = 0, q = p + 8; i < count; ++i, q += 4) {
+    static const uint16_t tables[] = {0x68a1, 0x6915};
+    static const uint16_t single_pass[] = {0x9252, 0x8fa5, 0x9239, 0x8ff5, 0x91e4, 0x9167, 0x90d6};
+    for (unsigned i = 0; i < COUNT(tables); ++i) {
+        struct CloudRow *row = &cloud_rows[i];
+        unsigned p = rw(0x25, tables[i] + 2 * ram[LEVEL]);
+        row->count = rb(0x25, p); /* At most eight in the supported cartridge. */
+        row->drift = rb(0x25, p + 1) & 0x80;
+        row->speed = rb(0x25, p + 2);
+        row->width = rb(0x25, p + 3);
+        row->height = rb(0x25, p + 4);
+        row->vertical_speed = rb(0x25, p + 5);
+        row->base_y = rw(0x25, p + 6);
+        for (unsigned j = 0, q = p + 8; j < row->count; ++j, q += 4) {
             unsigned desc = rw(0x25, q + 2);
+            unsigned id = video_descriptor(desc);
             if (ram[LEVEL] & 4)
                 for (unsigned k = 0; k < COUNT(single_pass); ++k)
-                    if (desc == single_pass[k]) { desc = 0x801e + 5 * (996 + k); break; }
-            /* 25:6A62 clips this drawing path to C7 x 9F, unlike the
-             * ordinary sprite path's full C8 x A0 LCD rectangle. */
-            world_sprite(LAYER_BACK, desc, x + rb(0x25, q), y + rb(0x25, q + 1), 0x80);
+                    if (desc == single_pass[k]) id = 996 + k;
+            row->pieces[j].id = id;
+            row->pieces[j].x = rb(0x25, q);
+            row->pieces[j].y = rb(0x25, q + 1);
         }
+    }
+    clouds_visible = 0;
+}
+
+/* Place the repeating rows from the displayed camera, including at the
+ * screen edges. Submit in reverse cartridge order for GBA OBJ priority. */
+void objects_show_clouds(int camera_x, int camera_y)
+{
+    if (!clouds_visible) return;
+    for (unsigned i = COUNT(cloud_rows); i--;) {
+        const struct CloudRow *row = &cloud_rows[i];
+        int y = S16((uint16_t)camera_y * row->vertical_speed / 16 + row->base_y) - camera_y;
+        if (y >= 160 || y < -(int)row->height || !row->width || !row->count) continue;
+        unsigned offset = (uint16_t)camera_x * row->speed / 32;
+        if (row->drift) offset += row->phase * row->width / 256;
+        int first = -(int)((uint16_t)offset % row->width);
+        int width = (int)row->width;
+        int last = first;
+        while (last + width < 200) last += width;
+        for (int x = last; x >= first; x -= width)
+            for (unsigned j = row->count; j--;)
+                video_sprite(row->pieces[j].id, x + row->pieces[j].x, y + row->pieces[j].y,
+                             SPRITE_CLOUD_CLIP, 3);
+    }
 }
 
 void objects_draw_back(void)
 {
     /* The far layer animation advances in 20:4D9D, before 25:6000. */
     if (ram[LEVEL] < 4 && ram[LEVEL] != 1) ram[0x258] = (ram[0x258] + 4) & 0x3f;
-    clouds(0x68a1); clouds(0x6915);
+    for (unsigned i = 0; i < COUNT(cloud_rows); ++i)
+        if (cloud_rows[i].count) cloud_rows[i].phase = ++ram[0x2c5];
+    clouds_visible = 1;
     draw_layer(LAYER_BACK, 0x6f5b);
 }
 
@@ -651,6 +686,7 @@ static unsigned lift_count, platforms, platform_desc;
  * 24:6657 draws the record +3 platforms with width index 0. */
 void objects_start(void)
 {
+    load_clouds();
     lift_count = platforms = 0;
     unsigned list = rw(0x20, 0x4df5 + 2 * ram[LEVEL]);
     if (list) {

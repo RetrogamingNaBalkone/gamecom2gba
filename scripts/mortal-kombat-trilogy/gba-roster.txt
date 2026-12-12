@@ -1,0 +1,15 @@
+30 legal
+1 input START
+4 menu
+1 input A
+20 reptile
+1 input RIGHT
+10 input
+1 input RIGHT
+4 input
+1 input DOWN
+10 ermac
+1 input RIGHT
+10 noob
+1 input A
+20 destiny

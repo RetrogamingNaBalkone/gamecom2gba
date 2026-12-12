@@ -491,6 +491,7 @@ void level_play(unsigned level, unsigned character, void (*frame)(void),
         world_draw(LAYER_RINGS, LAYER_MIDDLE, view[0], view[1]);
         draw_rings(view[0], view[1]);
         world_draw(LAYER_BACK, LAYER_BACK, view[0], view[1]);
+        objects_show_clouds(view[0], view[1]);
         shared.cycles[3] = cycles() - t3;
         frame();
     }

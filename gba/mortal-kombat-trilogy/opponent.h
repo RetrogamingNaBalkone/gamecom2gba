@@ -1,0 +1,87 @@
+/* The close attack selector at bank 22:701F consumes an eight-bit draw.
+   Bosses use the five ranges at 71AC instead of the ordinary stance tree. */
+static unsigned random_byte(struct Match *m)
+{
+    m->random=m->random*1664525u+1013904223u;
+    return m->random>>24;
+}
+// 23:76B0 writes 0271. Bank 22:6EAD adds twice the ladder index,
+// with two extra additions after the fourth opponent when P1 is ahead.
+static int decision_threshold(const struct Match *m)
+{
+    static const int base[]={0,0x30,0x90,0xf0};
+    int step=2*m->floor;
+    if(step>6 && m->player.hp>=m->cpu.hp) step*=3;
+    return (base[m->difficulty]+step)&255;
+}
+static void cpu_special(struct Fighter *cpu,int move)
+{
+    action(cpu,move);
+    sound(9);
+}
+static void opponent_input(struct Match *m,int distance)
+{
+    struct Fighter *cpu=&m->cpu;
+    struct Fighter *p=&m->player;
+    if(!controllable(cpu->action) && cpu->action!=21) return;
+    if(distance<0) distance=-distance;
+    int forward=cpu->facing>0?RIGHT:LEFT;
+    int close=cpu->cart_id==9?42:32;
+    int threshold=decision_threshold(m);
+    if(m->think>0) { m->think--; return; }
+    // At 6D34 the two upper settings also check incoming shots at range.
+    if(m->difficulty>=2 && m->effects[0].sequence) {
+        int gap=(m->effects[0].x-cpu->x)*cpu->facing;
+        if(gap>=-10*16 && gap<44*16 && random_byte(m)<=0x80) {
+            action(cpu,random_byte(m)<0x80?MOVE_BLOCK:21);
+            m->think=8;
+            return;
+        }
+    }
+    if(cpu->action==21) action(cpu,MOVE_IDLE);
+    // 6F6B checks the health deficit before the distance branches.
+    if(p->hp-cpu->hp>30 && random_byte(m)>=0x60 && (cpu->cart_id!=10 || distance<60)) {
+        int move=cpu->cart_id==9?(distance<=60?28:29):(random_byte(m)&1?28:29);
+        cpu_special(cpu,move);
+        return;
+    }
+    // Bank 22:6DF0 backs out to the 60-pixel band after a successful attack.
+    // Make this choice once, so crossing 32 again does not restart the retreat.
+    if(cpu->action==MOVE_BACK && distance<=60 && cpu->x>21*16 && cpu->x<178*16) return;
+    if(cpu->action==MOVE_IDLE && distance<=60 && cpu->hp>p->hp && random_byte(m)>threshold) {
+        action(cpu,MOVE_BACK);
+        return;
+    }
+    if(distance>close) {
+        if(distance>100 && cpu->action==MOVE_IDLE) {
+            if(random_byte(m)>threshold) return;
+            if(random_byte(m)>0xc0) { action(cpu,10); return; }
+        }
+        control(cpu,forward,0,distance);
+        return;
+    }
+    if(cpu->action==MOVE_FORWARD) action(cpu,MOVE_IDLE);
+    unsigned roll=random_byte(m);
+    if(cpu->cart_id==9 || cpu->cart_id==10) {
+        if(roll>0x99) cpu_special(cpu,roll>0xcc?28:29);
+        else { int key=roll<=0x33?A:roll<=0x66?B:256; control(cpu,key,key,distance); }
+        return;
+    }
+    if(p->action==3 && roll>0xa0) { action(cpu,MOVE_JUMP); return; }
+    if((p->action==2 || p->action==12 || p->action==14 ||
+        (p->action>=22 && p->action<=24)) && roll>=0xa0) { action(cpu,3); return; }
+    if(roll>=0xf0) {
+        int move=roll>=0xf8?28:29;
+        if(move==29 && distance>42 && (cpu->cart_id==5 || cpu->cart_id==8)) move=28;
+        if(cpu->cart_id==0 && p->x>30*16 && p->x<170*16) move=29;
+        cpu_special(cpu,move);
+    } else if(roll>=0xa0 && distance<=30) {
+        action(cpu,roll<0xba?18:roll<0xd4?19:20);
+    } else if(roll<0x50) {
+        action(cpu,roll<0x28?2:3);
+    } else {
+        if(roll>=0x6a && roll<0x84 && distance>28) { action(cpu,MOVE_FORWARD); m->think=4; return; }
+        int key=roll<0x6a?A:roll<0x84?B:256;
+        control(cpu,key,key,distance);
+    }
+}

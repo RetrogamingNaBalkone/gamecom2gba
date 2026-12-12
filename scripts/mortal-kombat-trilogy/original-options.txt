@@ -1,0 +1,20 @@
+1200 input
+8 input @2,2
+400 boot
+250 intro
+250 intro2
+250 title
+8 input
+50 menu
+6 input RIGHT
+12 versus
+6 input RIGHT
+12 options
+6 input A
+80 options-menu
+6 input A
+80 config
+6 input RIGHT
+24 right
+6 input A
+24 confirm

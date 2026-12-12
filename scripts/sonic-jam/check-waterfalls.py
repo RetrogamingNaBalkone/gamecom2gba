@@ -2,7 +2,8 @@
 
 The cartridge routes are ordinary fixed inputs. This renderer diagnostic feeds
 their recorded input and clock to GBA; it changes no camera or animation RAM.
-World-coordinate crops account for the port's intermediate scroll positions.
+Sample the committed display period with the original camera: the waterfall
+and the clouds visible through it scroll at different rates.
 """
 import argparse
 import ctypes
@@ -33,6 +34,7 @@ def check(rom_path, level, keep):
     reference = {n: r for _, n, r in trace.snapshots(capture)}
     feed = trace.inputs(capture)
     wanted = {sample["update"]: sample for sample in samples}
+    cameras = {n: list(struct.unpack_from(">hh", reference[n], 0xf8)) for n in wanted}
     state = {"base": None, "commit": None, "last": -1, "samples": {}}
 
     def probe(frame, memory):
@@ -64,6 +66,8 @@ def check(rom_path, level, keep):
         update = state.get("committed_update")
         if update not in wanted or update in state["samples"]:
             return
+        if state["camera"][:2] != cameras[update]:
+            return
         width, height, raw = shot
         if len(raw) == width * height * 4:
             native = Image.frombytes("RGB", (width, height), raw, "raw", "BGRX")
@@ -94,13 +98,11 @@ def check(rom_path, level, keep):
         before, after = scenery.shades(original), scenery.shades(native.crop((20, 0, 220, 160)))
         ram = reference[update]
         assert ram[0x258] // 4 == sample["phase"], "Cartridge phase no longer matches the checkpoint"
-        source_camera = [int.from_bytes(ram[0xf8:0xfa], "big", signed=True),
-                         int.from_bytes(ram[0xfa:0xfc], "big", signed=True)]
-        dx, dy = source_camera[0] - camera[0], source_camera[1] - camera[1]
+        source_camera = cameras[update]
         left, top, right, bottom = sample.get("region", case["region"])
-        assert 0 <= left + dx < right + dx <= 200 and 0 <= top + dy < bottom + dy <= 160
+        assert 0 <= left < right <= 200 and 0 <= top < bottom <= 160
         differences = [(x, y) for y in range(top, bottom) for x in range(left, right)
-                       if before[y * 200 + x] != after[(y + dy) * 200 + x + dx]]
+                       if before[y * 200 + x] != after[y * 200 + x]]
         results.append({"update": update, "original": sample["original"], "region": [left, top, right, bottom],
                         "original_frame": sample["frame"], "native_frame": frame,
                         "reference_camera": source_camera, "native_camera": camera[:2],

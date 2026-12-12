@@ -6,9 +6,21 @@ Native GBA port of the supported US game.com cartridge. All twelve acts were com
 
 The converter needs your own 2 MiB cartridge dump or ZIP. It checks the [supported SHA-256](cartridge.md) before extracting resources. No BIOS is required. Original graphics, sound, tables and generated ROMs stay outside Git.
 
+## Background scrolling, 2026-12-11
+
+The clouds now follow their own horizontal and vertical scroll rates between game updates. The previous build repositioned them at full terrain speed between updates, making them jump backwards during a run. The two rows still advance the cartridge's drift counter during the drawing pass. The GBA renderer positions the repeating sprites against the camera shown on each display frame.
+
+The regression starts Sonic 3 with Sonic on a cold boot, holds Right for 60 periods, then presses A while continuing right. It tracks a HUD-free cloud patch on GBA frames 1131–1170 and the equivalent 40 LCD frames on game.com (2690–2729). Across the 39 frame transitions, the old GBA build moved the clouds to the right eight times, by up to seven pixels. The corrected build and the cartridge showed zero reversals. The corrected GBA motion ranged from three pixels left to stationary. Tigerbyte showed up to four pixels left on a game update. Run `scripts/sonic-jam/check-parallax.py dist/sonic-jam.gba` to repeat the native pixel check.
+
+Tested ROM SHA-256 `a490653ff798f9a033dcf6721676d1464aa27fe2569c88dfcba72835a097237a`, 8,197,936 bytes (+112). Windows mGBA completed the three ordinary campaign tapes. Peak work was 262,909 cycles for Sonic 3, 201,641 for Sonic 2 and 263,365 for Sonic & Knuckles, within the 280,896-cycle display period. Long and short OBJ allocations start at opposite ends of tile memory. Compaction retains textures already in place, avoiding unnecessary uploads when scrolling changes the clipped cloud sprites.
+
+On the Sonic 3 heavy scene (updates 1590–1740), both builds took 829 display periods for 150 game updates, with the same endpoint positions and actions. Removing the spurious motion reduced whole-LCD changes from 46.759 to 40.995 per second. The issue-specific comparison used Tigerbyte and mGBA. Physical GBA verification of this build is pending.
+
+The waterfall test now waits for the displayed GBA camera to reach the original camera within each game update. This matters where transparent waterfall pixels reveal a cloud moving at a different speed. All 36 phase and edge crops matched at those positions. The original, previous GBA and corrected GBA frame sequences and performance reports are under `build/sonic-jam/issue1d/`.
+
 ## Music correction, 2026-11-30
 
-Ready image: `dist/sonic-jam.gba` (8,197,824 bytes). SHA-256:
+The November image was 8,197,824 bytes. SHA-256:
 
 `1168d836c13a797150b2435c6047e3231b82bba8b38af46edc7d1b373a8c2b0a`
 
