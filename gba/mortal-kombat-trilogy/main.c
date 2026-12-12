@@ -196,7 +196,7 @@ void play(void)
                 if(match.frames==0) arena_init(&arena,(1+match.floor)%10);
                 if(!match.paused) {
                     if(match.over) frame_defeat(&arena,&match);
-                    else arena_follow(&arena,&match);
+                    else if(!match.impact) arena_follow(&arena,&match);
                 }
             }
             arena_draw(&arena);
@@ -267,6 +267,7 @@ void play(void)
             shown_fighter=-1;
             age=0;
         }
+        if(scene==TOWER) tower_player(&match,age);
         int stamp=overlay_stamp(&menu,scene,&match);
         if(changed || menu.stamp!=stamp) {
             overlay_pixels=scene==ARENA?fight_overlay:(volatile uint16_t *)0x06008c00;

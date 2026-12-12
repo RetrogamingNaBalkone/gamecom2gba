@@ -50,6 +50,7 @@ static int brutality(struct Match *m,struct Fighter *winner,struct Fighter *lose
     if(!m->chain) {
         m->finish_age=16;
         action(winner,moves[m->chain++]);
+        winner->attack_left=0; // Brutality uses the script clock.
         winner->left=chain_duration(m,winner);
         // The script loads the first pose before the next contact pass.
         return 1;
@@ -95,6 +96,7 @@ static int brutality(struct Match *m,struct Fighter *winner,struct Fighter *lose
     advance(winner);
     if(winner->action==MOVE_IDLE) {
         action(winner,moves[m->chain++]);
+        winner->attack_left=0; // Brutality uses the script clock.
         if(winner->action!=18) winner->left=chain_duration(m,winner);
     } else if(step!=winner->step) {
         winner->landed=0;
@@ -167,6 +169,11 @@ static void finish_phase(struct Match *m,int keys,int pressed)
             control(m,winner,keys,pressed,dx<0?-dx:dx);
             contact(winner,loser,m,winner);
             update_effect(winner,loser,&m->effects[winner==&m->cpu],m);
+            if(m->finish_hits>=2) {
+                m->finishing=0;
+                m->impact=IMPACT_TICKS;
+                return;
+            }
         }
         if(m->finishing==1 && ++m->finish_wait<468) {
             int previous_x=winner->x,previous_y=winner->y;

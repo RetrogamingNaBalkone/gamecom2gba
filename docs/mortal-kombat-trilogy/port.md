@@ -263,8 +263,8 @@ Cold boot as Reptile on Novice. After the last ladder confirmation wait 278 refr
 
 These are deliberate changes to the cartridge controls. Keypad attacks work on either side in a linked fight. Computer decisions and scripted finishing sequences keep their previous attack timing. Physical GBA and cable verification are pending.
 
-* On the Reptile Novice opening, hold Down or Back for eight refreshes, then add the attack. In Tigerbyte the first marked uppercut pose (18) followed the action change by about nine refreshes. The sweep (3) took 31. The previous mGBA build used 12 and 42 ticks. All 11 non-boss fighters on GBA now take 8 and 12 ticks respectively, including when both buttons arrive together. Back + B and the marked crouching kicks also use 12. Cyrax action 19 now uses the same 12-tick startup with a [corrected third pose](combat-rules.md#cyrax-crouching-kick). The cartridge requires a previous stance at `22:640B` or `22:6431`. Its simultaneous Down + A selects a standing punch.
-* A marked pose can connect for up to 12 ticks. Missing prevents a special cancel. Starting out of range, Reptile can guard again at tick 46 after Down + A and 75 after Back + R (tick zero is the attack input). The corresponding recovery periods after the hit window are 26 and 51 ticks. The port retains the damage rules. With the new timing, walking for 40 refreshes before the voice test catches an airborne opponent. Walking for 44 gives the grounded 75 to 67 hit and Toasty cue.
+* On the Reptile Novice opening, hold Down or Back for eight refreshes, then add the attack. In Tigerbyte the first marked uppercut pose (18) followed the action change by about nine refreshes. The sweep (3) took 31. The previous mGBA build used 12 and 42 ticks. The sweep uses 12 ticks on GBA. Down + A follows the [individual uppercut timings](#uppercut-timing). Back + B and the marked crouching kicks also use 12. Cyrax action 19 now uses the same 12-tick startup with a [corrected third pose](combat-rules.md#cyrax-crouching-kick). The cartridge requires a previous stance at `22:640B` or `22:6431`. Its simultaneous Down + A selects a standing punch.
+* A marked pose can connect for up to 12 ticks. Missing prevents a special cancel. Starting out of range, Reptile can guard again at tick 36 after Down + A and 74 after Back + R (tick zero is the attack input). The port retains the damage rules. Walking for 43 refreshes before the voice test gives the grounded 75 to 67 hit and Toasty cue.
 * At `20:49EA` the cartridge checks positions at motion completion and resolves equal coordinates at `20:4A18`. Walk right for 40 refreshes, jump forward for six and release. In mGBA Reptile lands at x=129 with Noob at x=85, both previously facing away. Both now face each other on landing. The test checks the OAM flip bits too. On the equivalent cartridge route the CPU interrupted the jump.
 * With Ermac idle on the cartridge, the first loss ran reaction 41 while the winner entered 27. The second loss kept dizzy action 25 even through victory. On GBA, a zero-health round loss or an expired Finish Him window now plays the loser's cartridge collapse (26) through its last pose. The camera makes room for the fallen body near a wall. Finish Him still permits commands, and completed finishers retain their own victim poses. The idle Reptile regression checks two losses, including the displayed tiles at the edge of the arena.
 
@@ -277,3 +277,68 @@ On the USA cartridge, `22:6431` routes held Down through `22:653C` and `22:65CD`
 Cold boot, Reptile, Novice, first fight. Count the first Down sample as zero, hold for 44 refreshes and release for 36. The previous mGBA build (`0c34dda937238d6aa16f2957155892a206df2d028e70826f0acaad9a9f6fb903`) rose at 16 and crouched again at 33. Tigerbyte rose at 55 and returned to idle at 68. The corrected mGBA build (`396e3282687aa81c46e1685961697e64c5ce9b0200330b77170e0f153020228a`) rose at 54 and returned to idle at 68. The combat regression checks the action, pose and OBJ tiles for all 11 fighters with crouch animations. Physical GBA testing is pending.
 
 See the [combat rules audit](combat-rules.md) for the Aggressor timer, projectile limits, CPU reactions and Hard ladder replay.
+
+## Round transitions and the opening sound
+
+The reference is the USA cartridge in Tigerbyte. The silent mGBA comparison used the previous GBA image (SHA-256 `6e3335690395177ad3e0654e2fb88ae81a913b9e3de2f38aba4a6ffddb19360b`, 2,981,004 bytes) and the updated original-palette image (`c476ce985a7cdf6edf275beee43d3ae89d81811fe2314bd2aca420c3c48a047f`, 2,981,056 bytes).
+
+* **Opening sound.** On the Noob Novice cartridge replay, writes to 02A9 at refreshes 3202 and 3307 select IDs 14 and 1. In the port, round ticks 28 and 128 trigger those clips independently of input. With the opening of gba-first-fight.txt and neutral input, the short cue matches Sound Test entry 2 (ID 1, correlation 0.998). Audio buffers 264 through 278 contain the cue. The CPU takes off around refresh 289. Pressing Start after 113 additional refreshes following the 20-refresh round marker freezes the CPU on the ground and preserves the cue. See test_voices.py.
+* **Round victory.** Bank 20 at 5234 and 564D stops movement when the result bit is set. Noob's action stayed at 27 after the pose index reached zero at 4418. The port holds the final victory pose until round reset.
+* **Ordinary hits during Finish Him.** Bank 20 at 503F sets bit 2 of 02BC. Bank 26 at 8029 through 8060 checks the reaction flags in 0256 and clears that bit on the first eligible hit. The next eligible contact enters 810A and sets the result bit at 8130. In the Noob replay, after refresh 5802 wait 100, tap Right for four, release for four, hold Right for 80, then repeat four A and four neutral. At 5994 action 35 consumed the flag. At 6018 action 25 resumed. At 6050 the second punch changed F9 from 4 to 5 and the winner entered action 27. The victim held the last hit pose. The port counts two successful unscripted contacts and then plays the full collapse described below. Scripted finishers keep their own endings. The regression route in test_finish.py checks the displayed reactions and victory with fighter 4.
+* **Ladder.** All five Novice transitions move the portrait up ten four-pixel steps over about 60 refreshes. The first starts at y=124 and ends at 84, the second ends at 44 and subsequent climbs end at 4. On the first transition the reference changes only x=69 through 95 during the climb. The GBA uses the player OBJ at x=89 with the 20-pixel bezel. A still skips the tower.
+
+The updated image passed all 44 finishing commands, both boss routes, all four tournament lengths, the opening combat and voice tests and the original, grayscale and diagnostic palette frame comparisons. Physical GBA verification is pending.
+
+### Rayden holding Down after a low kick
+
+Cold boot, Rayden, Novice, no movement toward the opponent. Hold Down for eight refreshes, add D on game.com or R on GBA for five, then release only the button and keep Down for 70. Count from the first Down sample. In Tigerbyte bank 20 at 524C selects action 0 after action 20 ends. Bank 22 at 653C selects action 17 again on held Down. The original LCD shows crouch, idle, crouch on refreshes 49–51. The original state change precedes LCD presentation by one refresh. The same three images appear on refreshes 61–63 in silent mGBA with the round-transition build above. The previous build reproduced the cartridge's single standing frame.
+
+The updated port deliberately returns straight to crouch after Down + R, Down + B and Down + A while Down remains held. It preserves the original GBA attack lengths. The Rayden replay checks the displayed tiles, release during recovery and a second kick. Silent mGBA passed the combat and opening routes, Mileena and Noob finishes, Novice tournament and original, grayscale and diagnostic palette checks. The original-palette image is 2,981,092 bytes, SHA-256 `d886ec25c35f38e60ef0ee074fb97f886504094c03ed82832b1fa05b295ec132`. Physical GBA verification is pending.
+
+See [attack timing](attack-timing.md) for all 13 fighters, including contact, recovery and differences from the cartridge.
+
+## Attack timer verification
+
+The current original-palette image is 2,980,516 bytes, 576 bytes smaller than the held-crouch build. SHA-256 `fbf74f73b2fcc5d0a745995d91a4a44776894541c955c8ec6fb577c6330730d8`.
+
+From the Novice opening with Rayden, hold Down for eight refreshes, add R for five, then keep Down held for 91. Tigerbyte recorded 40 refreshes in action 20, followed by one idle refresh. Silent mGBA recorded 53 in the previous port and 36 with the timer. The new port returns directly to crouch. The shortest measured cartridge trial for this attack lasted 36 refreshes.
+
+The [timer audit](attack-timing.md) covers 954 controlled runs and 438 opening replays. Emulator checks also covered the opening, combat and guard transitions, animation sequences, special damage, voices, AI, finishers, all four tournament ladders and the original, grayscale and diagnostic palettes. Some keypad replays now need a different approach distance because the CPU recovers earlier. Exact contact timing and CPU decisions still vary from game.com. Physical GBA verification is pending.
+
+
+## Last hit and fall
+
+On the original Ermac Novice route with neutral input, the opponent switched from action 29 to victory (27) on refresh 4555, the same refresh that took Ermac from 12 HP to zero. Ermac stayed in reaction 41. The second ordinary punch during Finish Him can also leave the loser kneeling until the ladder appears.
+
+The GBA port deliberately shows the connecting pose for eight ticks and lets the winner continue moving for eight more. Damage applies once. The result or the full Finish Him command window begins after these 16 ticks. A second ordinary hit during Finish Him now leads to the same fall as a first-round knockout. A timeout with health remaining skips the impact sequence.
+
+Run `test_defeat.py ROM` for all 13 cold starts with neutral input after selecting Novice. The test checks the contact interval, displayed OBJ tiles, pose order, floor height and final hold. In mGBA the 11 human fighters showed the two intermediate poses for 11 and 12 refreshes, down from 24 and 26. Motaro showed one intermediate pose for 14 refreshes. Shao Khan has only the final pose. Run `test_finish.py ROM 4` to check two ordinary punches, the subsequent fall, ladder movement and scripted finishes.
+
+
+## Projectile contact, Motaro and Up input
+
+* **Contact.** On Novice, use Noob's Down, Down+Right, Right, L (five refreshes each). Tigerbyte keeps the effect active through the hit at tick 62. The old port applied damage at 48 and kept moving the shot past the target. On GBA a connected projectile now stops and normally disappears after three simulation ticks. The remaining effect time still prevents a second cast. Knockouts use the last-hit hold. Night Wolf against Jade with Instant Aggressor takes 3 damage guarding with L at tick 108 and 14 without guard at tick 105, unchanged from the previous build. The CPU chose a different attack on the stock cartridge.
+* **Motaro.** The USA cartridge has 16,384 zero bytes at file offset 0x1A4000 (mask page 0x69). This leaves holes in the light areas of pieces on page 0x68. They are visible on the Tigerbyte walk. The converter reconstructs narrow highlights from nearby ink and adds hand-drawn patches in the first game shade. The reconstruction covers 16 pose entries including reused pieces. It is an approximation. Action 25's separate dissolving pose and other fighters are unchanged.
+* **Jump.** Bank 22 at 653C checks the direction when movement is allowed. As Reptile, tap A for one refresh, release for 12, then hold Up. The cartridge jumps at tick 52. The previous port ignored Up until a new press. The port now takes off at tick 43 when recovery ends and repeats on held Up. A fresh tap can wait up to eight ticks for landing, recovery or the start of the round. Down or guard cancels the queued jump. The buffer does not shorten recovery.
+
+Run `test_contact_input.py ROM` with original, grayscale and diagnostic palettes. The test checks projectile OBJ positions and disappearance, the eight-tick input boundary, diagonal taps, guard cancellation and the four repaired forward walk poses in VRAM. `test_art.py ROM` checks original ink, permitted mask additions and all other converted poses. In silent mGBA, Motaro's 45 Right and 40 Left replay changed 78 of 84 frame pairs on both builds. His position at tick 40 remained x=60. Jade's blocked and unblocked routes changed 116 and 122 of 164 pairs, previously 120 and 132 with the extra projectile movement. ROM size went from 2,980,556 to 2,980,888 bytes.
+
+
+## Uppercut timing
+
+Down + A now uses each fighter's first damage tick from the USA cartridge. With the opponent stationary at a 20-pixel gap, hold Down for eight refreshes, then add A for five. Count from the first A sample as tick zero. The same timing applies to a simultaneous Down + A on GBA. The overall action deadline, 12-tick contact window, damage, AI choices and scripted Brutality sequence are unchanged.
+
+| Fighter | First damage tick |
+| --- | ---: |
+| Mileena | 1 |
+| Jade | 2 |
+| Rayden | 3 |
+| Kitana | 4 |
+| Rain | 7 |
+| Ermac, Noob Saibot | 8 |
+| Reptile, Cyrax, Night Wolf | 9 |
+| Sektor | 10 |
+
+Motaro and Shao Khan have no crouching uppercut. The previous port used eight ticks for everyone else. All 11 first-hit times matched fresh staged Tigerbyte trials. Actual contact still depends on distance, stance and movement.
+
+Run `test_uppercut.py ROM` to check both input sequences and Jade versus Sektor on Novice. On GBA, confirm the ladder after 11 refreshes, wait 169 after the tower confirmation, walk right for 44, crouch for six and press A while holding Down. Sektor starts kick 20 three ticks before A. Previously Jade lost three HP at +6. She now launches Sektor at +2 and takes him from 75 to 67. Crouching without A still costs three HP at +6. On the stock cartridge the same combat input caught a different attack at +3. Walking for 55 refreshes caught Sektor's low kick at +2.

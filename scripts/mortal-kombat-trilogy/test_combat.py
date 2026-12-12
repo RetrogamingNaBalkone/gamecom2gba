@@ -40,14 +40,14 @@ def cartridge(host, fighter, motion, inspect=None):
     return result
 
 
-def native(rom, fighter, motion, inspect=None, *, instant=False, intro=160):
+def native(rom, fighter, motion, inspect=None, *, instant=False, intro=160, destiny=20):
     lines = ["30 legal","1 input START","4 menu","1 input A","20 select"]
     if instant:
         keys="RIGHT RIGHT A UP L R B RIGHT RIGHT A DOWN RIGHT B RIGHT A LEFT LEFT".split()
         lines[3:3]=[line for key in keys for line in ("2 input "+key,"5 input")]
     for key in KEYS[:ORDER.index(fighter)]:
         lines += ["1 input "+key,"8 settle"]
-    lines += ["1 input A","20 destiny","1 input A","20 tower","1 input A",f"{intro} idle"]
+    lines += ["1 input A",f"{destiny} destiny","1 input A","20 tower","1 input A",f"{intro} idle"]
     start = sum(int(line.split()[0]) for line in lines)
     for length, keys in motion:
         buttons = " ".join({"C":"L","D":"R"}.get(k,k) for k in keys.split())
@@ -96,6 +96,33 @@ def native(rom, fighter, motion, inspect=None, *, instant=False, intro=160):
     return result
 
 
+def rayden_low_kick(rom, host):
+    # Bank 20:524C selects idle before 22:653C reads the held direction.
+    # D on game.com maps to R. Only the attack button is released.
+    motion = [(8,"DOWN"), (5,"DOWN D"), (70,"DOWN")]
+    cart = cartridge(host,2,motion)
+    def tiles(move):
+        return b"".join(tile for _,_,tile in next(records(rom,2,move)))
+    standing, low = tiles(0), tiles(17)
+    frames = []
+    def watch(actor, memory):
+        frames.append(ctypes.string_at(memory[0x06000000]+0x10000,max(len(low),len(standing))))
+    idle, = [i for i,state in enumerate(cart) if state.move==0]
+    assert [s.move for s in cart[idle-1:idle+2]]==[20,0,17]
+    for key,move in (("D",20),("B",19),("A",18)):
+        frames.clear()
+        gba = native(rom,2,[(8,"DOWN"),(5,"DOWN "+key),(70,"DOWN")],watch)
+        assert all(s.move in (17,move) for s in gba)
+        end=next(i for i,s in enumerate(gba) if i>8 and s.move==17)
+        assert gba[end-1].move==move and frames[end+1].startswith(low)
+        assert not any(data.startswith(standing) for data in frames[2:])
+        released=native(rom,2,[(8,"DOWN"),(5,"DOWN "+key),(70,"")])
+        assert released[end].move==0
+    repeat=native(rom,2,[(8,"DOWN"),(5,"DOWN D"),(52,"DOWN"),(5,"DOWN D")])
+    assert repeat[-1].move==20 and repeat[-6].move==17
+    print("Rayden returns directly to held crouch after both kicks and uppercut",flush=True)
+
+
 def held_crouch(rom, host):
     # Action 17 includes both the low stance and the rise. Checking CB
     # alone missed a periodic return to the rising pose while holding Down.
@@ -137,7 +164,10 @@ def jumps(play, gba):
         if direction=="UP" and key=="A":
             continue  # The CPU can interrupt this punch.
         end = next(i for i,s in enumerate(trace) if s.move==0)
-        assert abs(end-(43 if direction=="UP" else 61))<=3, (direction,end)
+        if gba:
+            assert end==(39 if direction=="UP" else 58), (direction,end)
+        else:
+            assert abs(end-(43 if direction=="UP" else 61))<=3, (direction,end)
         flight = trace[:end+1]
         assert min(s.y for s in flight)>35 and flight[-1].y==155
         if direction=="UP LEFT":
@@ -250,9 +280,9 @@ def combat_rules(rom,host):
 def response(rom):
     # Reptile starts out of range. Try to cancel the miss with Back,
     # Forward, R, then hold guard. Timers are sampled after advance().
-    for keys,move,startup,recovery in (("DOWN A",18,8,26),("LEFT B",2,12,42),
-                                       ("LEFT D",3,12,51),("DOWN B",19,12,43),
-                                       ("DOWN D",20,12,30)):
+    for keys,move,startup,recovery in (("DOWN A",18,9,15),("LEFT B",2,12,32),
+                                       ("LEFT D",3,12,50),("DOWN B",19,12,30),
+                                       ("DOWN D",20,12,15)):
         frames = []
         def watch(a, memory):
             frames.append((a[10],rom[a[0]-0x08000000+6]))
@@ -270,8 +300,8 @@ def response(rom):
         flips = tuple(bool(ctypes.c_ushort.from_address(
             memory[0x07000000]+slot*8+2).value&4096) for slot in (21,43))
         turns.append((a[17]>a[44],a[19],a[46],flips))
-    trace = native(rom,3,[(40,"RIGHT"),(6,"UP RIGHT"),(60,"")],facing)
-    land = next(i for i in range(46,len(trace)) if trace[i].move==0)
+    trace = native(rom,1,[(32,"RIGHT"),(6,"UP RIGHT"),(60,"")],facing)
+    land = next(i for i in range(38,len(trace)) if trace[i].move==0)
     assert trace[land-1].move==10 and trace[land].y==155
     assert turns[land][:3]==(True,-1,1) and turns[land+1][3]==(True,False), turns[land:land+2]
 
@@ -283,7 +313,7 @@ def response(rom):
         visible.append(a[20]==26 and a[18]==155*16 and a[17]>=56*16 and
                        ctypes.string_at(memory[0x06000000]+0x10000,len(fallen))==fallen)
     # A short approach selects a replay where the CPU lets Finish Him expire.
-    trace = native(rom,3,[(15,"RIGHT"),(4850,"")],defeat)
+    trace = native(rom,3,[(30,"RIGHT"),(5100,"")],defeat)
     starts = [i for i,s in enumerate(trace) if s.move==26 and trace[i-1].move!=26]
     assert len(starts)==2 and trace[starts[1]-1].move==25, starts
     for i in starts:
@@ -350,6 +380,7 @@ if __name__=="__main__":
         host = t.cartridge_host(stage)
         combat_rules(rom,host)
         held_crouch(rom,host)
+        rayden_low_kick(rom,host)
         response(rom)
         jumps(lambda f,m: native(rom,f,m), True)
         jumps(lambda f,m: cartridge(host,f,m), False)

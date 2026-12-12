@@ -6,6 +6,11 @@ from test_animations import ORDER, records
 
 
 def verify(rom, cart):
+    # Verified light-pixel additions to the empty mask on page 69.
+    highlights = {(1,3):148,(1,4):195,(1,5):230,(11,0):206,(11,1):230,
+                  (11,2):195,(11,3):148,(12,0):191,(22,0):191,(25,0):213,
+                  (26,0):165,(27,0):277,(28,0):160,(29,5):193,(37,0):77,(37,1):113}
+    assert not any(cart[0x69*16384:0x6a*16384])
     def pixel(page,x,y):
         byte = cart[page*16384+(x%256)*64+(y%256)//4]
         return (byte>>(6-2*(y%4)))&3
@@ -20,6 +25,8 @@ def verify(rom, cart):
         left = ( -offset, -offset-w, offset, -offset-w )[alignment>>6]
         for y in range(h):
             for x in range(w):
+                if fighter==9 and page&127==0x68:
+                    repairable.add((left+x,bottom-h+y))
                 ink = pixel(page&127,u+x,v+y)
                 mask = pixel((page&127)+1,u+x,v+y)
                 if ink or mask:
@@ -43,6 +50,7 @@ def verify(rom, cart):
             actions += 1
             for index, parts in enumerate(records(rom,fighter,move)):
                 expected = {}
+                repairable = set()
                 upper,lower = pointer(p),pointer(p+2)
                 bottom = 0
                 if lower:
@@ -67,10 +75,18 @@ def verify(rom, cart):
                                 actual[x,y] = byte&15
                             if byte>>4:
                                 actual[x+1,y] = byte>>4
+                if fighter==9 and (move,index) in highlights:
+                    added = actual.keys()-expected.keys()
+                    count = highlights.pop((move,index))
+                    assert added <= repairable and len(added)==count, (move,index,len(added))
+                    for pos in added:
+                        shade = actual.pop(pos)
+                        assert shade==1, (move,index,pos,shade)
                 assert actual==expected,(fighter,move,index,len(actual),len(expected))
                 p += 7+bool(cart[p+4]&64)+bool(cart[p+5]&64)+(action==0x42e74 and index>=2)
                 total += 1
-    print(f"{actions} action entries, {total} poses matched the original pixels and offsets")
+    assert not highlights, highlights
+    print(f"{actions} action entries, {total} poses matched including Motaro mask repairs")
 
 
 if __name__=="__main__":

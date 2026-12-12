@@ -56,18 +56,37 @@ def check(rom, fighter, route, sample_id, expected):
     if sample_id==10:
         assert health==([(75,75),(75,67)] if expected else [(75,75)])
     if sample_id==22:
-        assert (75 if expected else 65,0) in health
+        assert (75 if expected else 67,0) in health
+
+
+def opening_cue(rom):
+    route=(t.HERE/"gba-first-fight.txt").read_text().splitlines()
+    route=route[:route.index("20 round")+1]
+    for pause in (False,True):
+        audio=[]
+        heights=[]
+        def observe(frame, memory):
+            if 290<=frame<346:
+                oam=ctypes.string_at(memory[0x07000000]+22*8,22*8)
+                heights.append(max(oam[i] for i in range(0,len(oam),8) if not oam[i+1]&2))
+        tape=route+["113 idle","1 input"+(" START" if pause else ""),"125 wait"]
+        t.mgba.run(rom,tape,probe=observe,audio_probe=audio.append)
+        assert (min(heights)>120)==pause
+        assert correlation(rom,audio[240:285],1)>.9
+        assert np.max(np.abs(np.frombuffer(b"".join(audio[290:346]),"<i2").astype(int)))<32
+    print("Sound Test 2 precedes takeoff and also plays with the jump paused")
 
 
 if __name__=="__main__":
     rom = Path(sys.argv[1]).read_bytes()
+    opening_cue(rom)
     check(rom,10,["4 input DOWN","4 release","4 input DOWN","4 input A","100 wait"],20,True)
     check(rom,10,["4 input DOWN","4 input A","100 wait"],20,False)
     uppercut = ["4 input DOWN","4 input DOWN A","125 wait"]
-    # The faster uppercut catches an airborne opponent at 40. Wait for
+    # Reptile now connects one tick later. Approach for 43 ticks for
     # grounded contact and the one-in-four voice cue.
-    check(rom,3,["44 input RIGHT"]+uppercut,10,True)
+    check(rom,3,["43 input RIGHT"]+uppercut,10,True)
     check(rom,3,uppercut[:2]+["55 wait"],10,False)
     punches = ["4 input A","4 wait"]*180
-    check(rom,10,["40 input RIGHT"]+punches,22,True)
+    check(rom,10,["32 input RIGHT"]+punches,22,True)
     check(rom,10,["75 input RIGHT"]+punches,22,False)

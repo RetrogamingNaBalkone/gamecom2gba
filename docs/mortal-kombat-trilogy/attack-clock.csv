@@ -1,0 +1,478 @@
+fighter,input,gap,cartridge_min,before,duration,guard_run_duration,guard,marker,hit
+Kitana,A,120,28,31,28,28,29,0,
+Kitana,A,29,28,31,28,28,29,0,0
+Kitana,close A,20,48,57,48,48,49,0,0
+Kitana,B,120,32,35,32,32,33,0,
+Kitana,B,29,32,35,32,32,33,0,0
+Kitana,close B,20,15,16,15,15,16,0,0
+Kitana,R,120,23,25,23,23,24,0,
+Kitana,R,29,23,25,23,23,24,0,0
+Kitana,close R,20,15,16,15,15,16,0,0
+Kitana,back B,120,56,65,56,56,57,11,
+Kitana,back B,26,56,65,56,56,57,11,12
+Kitana,back R,120,59,53,53,53,54,11,
+Kitana,back R,26,59,53,53,53,54,11,12
+Kitana,down A,120,30,45,30,30,31,3,
+Kitana,down A,20,30,45,30,30,31,3,4
+Kitana,down B,120,54,66,54,54,55,11,
+Kitana,down B,20,54,66,54,54,55,11,12
+Kitana,down R,120,38,53,38,38,39,11,
+Kitana,down R,20,38,53,38,38,39,11,12
+Kitana,UP A,120,24,25,23,23,24,0,
+Kitana,UP A,30,24,25,23,23,24,0,15
+Kitana,UP B,120,23,25,23,23,24,0,
+Kitana,UP B,30,23,25,23,23,24,0,
+Kitana,UP R,120,23,25,23,23,24,0,
+Kitana,UP R,30,23,25,23,23,24,0,
+Kitana,UP RIGHT A,120,40,43,39,39,40,0,
+Kitana,UP RIGHT A,30,40,43,39,39,40,0,
+Kitana,UP RIGHT B,120,39,43,39,39,40,0,
+Kitana,UP RIGHT B,30,39,43,39,39,40,0,
+Kitana,UP RIGHT R,120,40,43,39,39,40,0,
+Kitana,UP RIGHT R,30,40,43,39,39,40,0,
+Kitana,UP LEFT A,120,39,43,39,39,40,0,
+Kitana,UP LEFT A,30,39,43,39,39,40,0,
+Kitana,UP LEFT B,120,41,43,39,39,40,0,
+Kitana,UP LEFT B,30,41,43,39,39,40,0,
+Kitana,UP LEFT R,120,41,43,39,39,40,0,
+Kitana,UP LEFT R,30,41,43,39,39,40,0,
+Kitana,special 28,120,85,99,85,85,86,28,81
+Kitana,special 28,28,85,99,85,85,86,28,
+Kitana,special 29,120,87,95,87,87,88,49,102
+Kitana,special 29,28,87,95,87,87,88,49,50
+Rain,A,120,44,47,44,44,45,0,
+Rain,A,29,44,47,44,44,45,0,0
+Rain,close A,20,48,57,48,48,49,0,0
+Rain,B,120,23,25,23,23,24,0,
+Rain,B,29,23,25,23,23,24,0,
+Rain,close B,20,42,49,42,42,43,0,0
+Rain,R,120,23,25,23,23,24,0,
+Rain,R,29,23,25,23,23,24,0,0
+Rain,close R,20,42,49,42,42,43,0,0
+Rain,back B,120,53,65,53,53,54,11,
+Rain,back B,26,53,65,53,53,54,11,12
+Rain,back R,120,72,74,72,72,73,11,
+Rain,back R,26,72,74,72,72,73,11,12
+Rain,down A,120,33,45,33,33,34,6,
+Rain,down A,20,33,45,33,33,34,6,7
+Rain,down B,120,51,66,51,51,52,11,
+Rain,down B,20,51,66,51,51,52,11,12
+Rain,down R,120,36,53,36,36,37,11,
+Rain,down R,20,36,53,36,36,37,11,12
+Rain,UP A,120,24,25,23,23,24,0,
+Rain,UP A,30,24,25,23,23,24,0,0
+Rain,UP B,120,23,25,23,23,24,0,
+Rain,UP B,30,23,25,23,23,24,0,18
+Rain,UP R,120,23,25,23,23,24,0,
+Rain,UP R,30,23,25,23,23,24,0,18
+Rain,UP RIGHT A,120,39,40,38,38,39,0,
+Rain,UP RIGHT A,30,39,40,38,38,39,0,31
+Rain,UP RIGHT B,120,39,40,38,38,39,0,
+Rain,UP RIGHT B,30,39,40,38,38,39,0,
+Rain,UP RIGHT R,120,38,40,38,38,39,0,
+Rain,UP RIGHT R,30,38,40,38,38,39,0,
+Rain,UP LEFT A,120,38,40,37,37,38,0,
+Rain,UP LEFT A,30,38,40,37,37,38,0,
+Rain,UP LEFT B,120,37,40,37,37,38,0,
+Rain,UP LEFT B,30,37,40,37,37,38,0,
+Rain,UP LEFT R,120,38,40,37,37,38,0,
+Rain,UP LEFT R,30,38,40,37,37,38,0,
+Rain,special 28,120,72,74,72,72,73,31,86
+Rain,special 28,28,72,74,72,72,73,31,32
+Rain,special 29,120,59,58,58,58,59,41,59
+Rain,special 29,28,59,58,58,58,59,41,59
+Rayden,A,120,34,38,34,34,35,0,
+Rayden,A,29,34,38,34,34,35,0,0
+Rayden,close A,20,31,32,31,31,32,0,0
+Rayden,B,120,31,35,31,31,32,0,
+Rayden,B,29,31,35,31,31,32,0,0
+Rayden,close B,20,43,50,43,43,44,0,0
+Rayden,R,120,23,25,23,23,24,0,
+Rayden,R,29,23,25,23,23,24,0,0
+Rayden,close R,20,42,50,42,42,43,0,0
+Rayden,back B,120,47,45,45,45,46,11,
+Rayden,back B,26,47,45,45,45,46,11,12
+Rayden,back R,120,59,74,59,59,60,11,
+Rayden,back R,26,59,74,59,59,60,11,12
+Rayden,down A,120,30,49,30,30,31,2,
+Rayden,down A,20,30,49,30,30,31,2,3
+Rayden,down B,120,51,66,51,51,52,11,
+Rayden,down B,20,51,66,51,51,52,11,12
+Rayden,down R,120,36,53,36,36,37,11,
+Rayden,down R,20,36,53,36,36,37,11,12
+Rayden,UP A,120,22,23,22,22,23,0,
+Rayden,UP A,30,22,23,22,22,23,0,
+Rayden,UP B,120,22,23,22,22,23,0,
+Rayden,UP B,30,22,23,22,22,23,0,12
+Rayden,UP R,120,22,23,22,22,23,0,
+Rayden,UP R,30,22,23,22,22,23,0,12
+Rayden,UP RIGHT A,120,41,43,41,41,42,0,
+Rayden,UP RIGHT A,30,41,43,41,41,42,0,36
+Rayden,UP RIGHT B,120,42,43,41,41,42,0,
+Rayden,UP RIGHT B,30,42,43,41,41,42,0,
+Rayden,UP RIGHT R,120,43,43,41,41,42,0,
+Rayden,UP RIGHT R,30,43,43,41,41,42,0,
+Rayden,UP LEFT A,120,41,43,40,40,41,0,
+Rayden,UP LEFT A,30,41,43,40,40,41,0,
+Rayden,UP LEFT B,120,40,43,40,40,41,0,
+Rayden,UP LEFT B,30,40,43,40,40,41,0,
+Rayden,UP LEFT R,120,41,43,40,40,41,0,
+Rayden,UP LEFT R,30,41,43,40,40,41,0,
+Rayden,special 28,120,80,83,80,80,81,15,46
+Rayden,special 28,28,80,83,80,80,81,15,16
+Rayden,special 29,120,97,112,97,97,98,17,53
+Rayden,special 29,28,97,112,97,97,98,17,18
+Reptile,A,120,42,47,42,42,43,0,
+Reptile,A,29,42,47,42,42,43,0,0
+Reptile,close A,20,47,57,47,47,48,0,0
+Reptile,B,120,21,25,21,21,22,0,
+Reptile,B,29,21,25,21,21,22,0,
+Reptile,close B,20,41,49,41,41,42,0,0
+Reptile,R,120,21,25,21,21,22,0,
+Reptile,R,29,21,25,21,21,22,0,0
+Reptile,close R,20,41,49,41,41,42,0,0
+Reptile,back B,120,55,65,55,55,56,11,
+Reptile,back B,26,55,65,55,55,56,11,12
+Reptile,back R,120,73,74,73,73,74,11,
+Reptile,back R,26,73,74,73,73,74,11,12
+Reptile,down A,120,35,45,35,35,36,8,
+Reptile,down A,20,35,45,35,35,36,8,9
+Reptile,down B,120,53,66,53,53,54,11,
+Reptile,down B,20,53,66,53,53,54,11,12
+Reptile,down R,120,38,53,38,38,39,11,
+Reptile,down R,20,38,53,38,38,39,11,12
+Reptile,UP A,120,22,25,21,21,22,0,
+Reptile,UP A,30,22,25,21,21,22,0,0
+Reptile,UP B,120,22,25,21,21,22,0,
+Reptile,UP B,30,22,25,21,21,22,0,17
+Reptile,UP R,120,21,25,21,21,22,0,
+Reptile,UP R,30,21,25,21,21,22,0,17
+Reptile,UP RIGHT A,120,37,40,36,36,37,0,
+Reptile,UP RIGHT A,30,37,40,36,36,37,0,29
+Reptile,UP RIGHT B,120,37,40,36,36,37,0,
+Reptile,UP RIGHT B,30,37,40,36,36,37,0,30
+Reptile,UP RIGHT R,120,36,40,36,36,37,0,
+Reptile,UP RIGHT R,30,36,40,36,36,37,0,30
+Reptile,UP LEFT A,120,36,40,36,36,37,0,
+Reptile,UP LEFT A,30,36,40,36,36,37,0,
+Reptile,UP LEFT B,120,36,40,36,36,37,0,
+Reptile,UP LEFT B,30,36,40,36,36,37,0,
+Reptile,UP LEFT R,120,36,40,36,36,37,0,
+Reptile,UP LEFT R,30,36,40,36,36,37,0,
+Reptile,special 28,120,140,158,140,140,141,29,74
+Reptile,special 28,28,140,158,140,140,141,29,30
+Reptile,special 29,120,88,94,88,88,89,60,
+Reptile,special 29,28,88,94,88,88,89,60,
+Mileena,A,120,30,31,30,30,31,0,
+Mileena,A,29,30,31,30,30,31,0,0
+Mileena,close A,20,67,83,67,67,68,0,0
+Mileena,B,120,32,35,32,32,33,0,
+Mileena,B,29,32,35,32,32,33,0,0
+Mileena,close B,20,16,16,16,16,17,0,0
+Mileena,R,120,23,25,23,23,24,0,
+Mileena,R,29,23,25,23,23,24,0,0
+Mileena,close R,20,17,16,16,16,17,0,0
+Mileena,back B,120,54,65,54,54,55,11,
+Mileena,back B,26,54,65,54,54,55,11,12
+Mileena,back R,120,57,53,53,53,54,11,
+Mileena,back R,26,57,53,53,53,54,11,12
+Mileena,down A,120,28,45,28,28,29,0,
+Mileena,down A,20,28,45,28,28,29,0,1
+Mileena,down B,120,52,66,52,52,53,11,
+Mileena,down B,20,52,66,52,52,53,11,12
+Mileena,down R,120,38,53,38,38,39,11,
+Mileena,down R,20,38,53,38,38,39,11,12
+Mileena,UP A,120,24,25,24,24,25,0,
+Mileena,UP A,30,24,25,24,24,25,0,16
+Mileena,UP B,120,24,25,24,24,25,0,
+Mileena,UP B,30,24,25,24,24,25,0,
+Mileena,UP R,120,24,25,24,24,25,0,
+Mileena,UP R,30,24,25,24,24,25,0,
+Mileena,UP RIGHT A,120,42,43,42,42,43,0,
+Mileena,UP RIGHT A,30,42,43,42,42,43,0,
+Mileena,UP RIGHT B,120,43,43,42,42,43,0,
+Mileena,UP RIGHT B,30,43,43,42,42,43,0,
+Mileena,UP RIGHT R,120,43,43,42,42,43,0,
+Mileena,UP RIGHT R,30,43,43,42,42,43,0,
+Mileena,UP LEFT A,120,42,43,42,42,43,0,
+Mileena,UP LEFT A,30,42,43,42,42,43,0,
+Mileena,UP LEFT B,120,42,43,42,42,43,0,
+Mileena,UP LEFT B,30,42,43,42,42,43,0,
+Mileena,UP LEFT R,120,43,43,42,42,43,0,
+Mileena,UP LEFT R,30,43,43,42,42,43,0,
+Mileena,special 28,120,55,54,54,54,55,16,22
+Mileena,special 28,28,55,54,54,54,55,16,22
+Mileena,special 29,120,53,50,50,50,51,25,55
+Mileena,special 29,28,53,50,50,50,51,25,26
+Jade,A,120,27,31,27,27,28,0,
+Jade,A,29,27,31,27,27,28,0,0
+Jade,close A,20,65,83,65,65,66,0,0
+Jade,B,120,30,35,30,30,31,0,
+Jade,B,29,30,35,30,30,31,0,0
+Jade,close B,20,14,16,14,14,15,0,0
+Jade,R,120,21,25,21,21,22,0,
+Jade,R,29,21,25,21,21,22,0,0
+Jade,close R,20,14,16,14,14,15,0,0
+Jade,back B,120,55,65,55,55,56,11,
+Jade,back B,26,55,65,55,55,56,11,12
+Jade,back R,120,58,53,53,53,54,11,
+Jade,back R,26,58,53,53,53,54,11,12
+Jade,down A,120,29,45,29,29,30,1,
+Jade,down A,20,29,45,29,29,30,1,2
+Jade,down B,120,53,66,53,53,54,11,
+Jade,down B,20,53,66,53,53,54,11,12
+Jade,down R,120,37,53,37,37,38,11,
+Jade,down R,20,37,53,37,37,38,11,12
+Jade,UP A,120,22,25,22,22,23,0,
+Jade,UP A,30,22,25,22,22,23,0,15
+Jade,UP B,120,22,25,22,22,23,0,
+Jade,UP B,30,22,25,22,22,23,0,
+Jade,UP R,120,22,25,22,22,23,0,
+Jade,UP R,30,22,25,22,22,23,0,
+Jade,UP RIGHT A,120,41,43,39,39,40,0,
+Jade,UP RIGHT A,30,41,43,39,39,40,0,
+Jade,UP RIGHT B,120,40,43,39,39,40,0,
+Jade,UP RIGHT B,30,40,43,39,39,40,0,32
+Jade,UP RIGHT R,120,39,43,39,39,40,0,
+Jade,UP RIGHT R,30,39,43,39,39,40,0,32
+Jade,UP LEFT A,120,40,43,39,39,40,0,
+Jade,UP LEFT A,30,40,43,39,39,40,0,
+Jade,UP LEFT B,120,40,43,39,39,40,0,
+Jade,UP LEFT B,30,40,43,39,39,40,0,
+Jade,UP LEFT R,120,39,43,39,39,40,0,
+Jade,UP LEFT R,30,39,43,39,39,40,0,
+Jade,special 28,120,40,41,40,40,41,20,77
+Jade,special 28,28,40,41,40,40,41,20,21
+Jade,special 29,120,51,55,51,51,52,35,
+Jade,special 29,28,51,55,51,51,52,35,36
+Cyrax,A,120,15,18,15,15,16,0,
+Cyrax,A,29,15,18,15,15,16,0,0
+Cyrax,close A,20,80,103,80,80,81,18,19
+Cyrax,B,120,21,25,21,21,22,0,
+Cyrax,B,29,21,25,21,21,22,0,
+Cyrax,close B,20,13,16,13,13,14,0,0
+Cyrax,R,120,21,25,21,21,22,0,
+Cyrax,R,29,21,25,21,21,22,0,0
+Cyrax,close R,20,13,16,13,13,14,0,0
+Cyrax,back B,120,28,41,28,28,29,11,
+Cyrax,back B,26,28,41,28,28,29,11,12
+Cyrax,back R,120,28,41,28,28,29,11,
+Cyrax,back R,26,28,41,28,28,29,11,12
+Cyrax,down A,120,34,45,34,34,35,8,
+Cyrax,down A,20,34,45,34,34,35,8,9
+Cyrax,down B,120,67,66,66,66,67,11,
+Cyrax,down B,20,67,66,66,66,67,11,12
+Cyrax,down R,120,44,61,44,44,45,11,
+Cyrax,down R,20,44,61,44,44,45,11,12
+Cyrax,UP A,120,20,25,20,20,21,0,
+Cyrax,UP A,30,20,25,20,20,21,0,0
+Cyrax,UP B,120,21,25,20,20,21,0,
+Cyrax,UP B,30,21,25,20,20,21,0,17
+Cyrax,UP R,120,22,25,20,20,21,0,
+Cyrax,UP R,30,22,25,20,20,21,0,17
+Cyrax,UP RIGHT A,120,36,40,36,36,37,0,
+Cyrax,UP RIGHT A,30,36,40,36,36,37,0,29
+Cyrax,UP RIGHT B,120,36,40,36,36,37,0,
+Cyrax,UP RIGHT B,30,36,40,36,36,37,0,30
+Cyrax,UP RIGHT R,120,36,40,36,36,37,0,
+Cyrax,UP RIGHT R,30,36,40,36,36,37,0,30
+Cyrax,UP LEFT A,120,36,40,36,36,37,0,
+Cyrax,UP LEFT A,30,36,40,36,36,37,0,
+Cyrax,UP LEFT B,120,37,40,36,36,37,0,
+Cyrax,UP LEFT B,30,37,40,36,36,37,0,0
+Cyrax,UP LEFT R,120,36,40,36,36,37,0,
+Cyrax,UP LEFT R,30,36,40,36,36,37,0,0
+Cyrax,special 28,120,69,74,69,69,70,30,135
+Cyrax,special 28,28,69,74,69,69,70,30,
+Cyrax,special 29,120,84,102,84,84,85,,
+Cyrax,special 29,28,84,102,84,84,85,,
+Sektor,A,120,35,38,35,35,36,0,
+Sektor,A,29,35,38,35,35,36,0,0
+Sektor,close A,20,88,111,88,88,89,25,26
+Sektor,B,120,23,25,23,23,24,0,
+Sektor,B,29,23,25,23,23,24,0,0
+Sektor,close B,20,16,16,16,16,17,0,0
+Sektor,R,120,23,25,23,23,24,0,
+Sektor,R,29,23,25,23,23,24,0,0
+Sektor,close R,20,16,16,16,16,17,0,0
+Sektor,back B,120,27,41,27,27,28,11,
+Sektor,back B,26,27,41,27,27,28,11,12
+Sektor,back R,120,53,70,53,53,54,11,
+Sektor,back R,26,53,70,53,53,54,11,12
+Sektor,down A,120,42,50,42,42,43,9,
+Sektor,down A,20,42,50,42,42,43,9,10
+Sektor,down B,120,69,66,66,66,67,11,
+Sektor,down B,20,69,66,66,66,67,11,12
+Sektor,down R,120,38,53,38,38,39,11,
+Sektor,down R,20,38,53,38,38,39,11,12
+Sektor,UP A,120,22,25,22,22,23,0,
+Sektor,UP A,30,22,25,22,22,23,0,
+Sektor,UP B,120,22,25,22,22,23,0,
+Sektor,UP B,30,22,25,22,22,23,0,
+Sektor,UP R,120,23,25,22,22,23,0,
+Sektor,UP R,30,23,25,22,22,23,0,
+Sektor,UP RIGHT A,120,37,40,37,37,38,0,
+Sektor,UP RIGHT A,30,37,40,37,37,38,0,30
+Sektor,UP RIGHT B,120,37,40,37,37,38,0,
+Sektor,UP RIGHT B,30,37,40,37,37,38,0,31
+Sektor,UP RIGHT R,120,37,40,37,37,38,0,
+Sektor,UP RIGHT R,30,37,40,37,37,38,0,31
+Sektor,UP LEFT A,120,36,40,36,36,37,0,
+Sektor,UP LEFT A,30,36,40,36,36,37,0,
+Sektor,UP LEFT B,120,38,40,36,36,37,0,
+Sektor,UP LEFT B,30,38,40,36,36,37,0,
+Sektor,UP LEFT R,120,38,40,36,36,37,0,
+Sektor,UP LEFT R,30,38,40,36,36,37,0,
+Sektor,special 28,120,53,49,49,49,50,24,56
+Sektor,special 28,28,53,49,49,49,50,24,25
+Sektor,special 29,120,85,88,85,85,86,30,31
+Sektor,special 29,28,85,88,85,85,86,30,31
+Night Wolf,A,120,35,38,35,35,36,0,
+Night Wolf,A,29,35,38,35,35,36,0,0
+Night Wolf,close A,20,55,67,55,55,56,13,14
+Night Wolf,B,120,23,25,23,23,24,0,
+Night Wolf,B,29,23,25,23,23,24,0,0
+Night Wolf,close B,20,43,49,43,43,44,0,0
+Night Wolf,R,120,23,25,23,23,24,0,
+Night Wolf,R,29,23,25,23,23,24,0,0
+Night Wolf,close R,20,43,49,43,43,44,0,0
+Night Wolf,back B,120,45,45,45,45,46,11,
+Night Wolf,back B,26,45,45,45,45,46,11,
+Night Wolf,back R,120,45,62,45,45,46,11,
+Night Wolf,back R,26,45,62,45,45,46,11,12
+Night Wolf,down A,120,57,79,57,57,58,8,
+Night Wolf,down A,20,57,79,57,57,58,8,9
+Night Wolf,down B,120,66,66,66,66,67,11,
+Night Wolf,down B,20,66,66,66,66,67,11,12
+Night Wolf,down R,120,36,53,36,36,37,11,
+Night Wolf,down R,20,36,53,36,36,37,11,12
+Night Wolf,UP A,120,23,25,22,22,23,0,
+Night Wolf,UP A,30,23,25,22,22,23,0,0
+Night Wolf,UP B,120,23,25,22,22,23,0,
+Night Wolf,UP B,30,23,25,22,22,23,0,17
+Night Wolf,UP R,120,22,25,22,22,23,0,
+Night Wolf,UP R,30,22,25,22,22,23,0,17
+Night Wolf,UP RIGHT A,120,38,40,37,37,38,0,
+Night Wolf,UP RIGHT A,30,38,40,37,37,38,0,30
+Night Wolf,UP RIGHT B,120,37,40,37,37,38,0,
+Night Wolf,UP RIGHT B,30,37,40,37,37,38,0,
+Night Wolf,UP RIGHT R,120,38,40,37,37,38,0,
+Night Wolf,UP RIGHT R,30,38,40,37,37,38,0,
+Night Wolf,UP LEFT A,120,38,40,38,38,39,0,
+Night Wolf,UP LEFT A,30,38,40,38,38,39,0,
+Night Wolf,UP LEFT B,120,38,40,38,38,39,0,
+Night Wolf,UP LEFT B,30,38,40,38,38,39,0,
+Night Wolf,UP LEFT R,120,38,40,38,38,39,0,
+Night Wolf,UP LEFT R,30,38,40,38,38,39,0,
+Night Wolf,special 28,120,84,101,84,84,85,0,73
+Night Wolf,special 28,28,84,101,84,84,85,0,0
+Night Wolf,special 29,120,85,104,85,85,86,16,
+Night Wolf,special 29,28,85,104,85,85,86,16,25
+Motaro,A,120,29,31,29,29,30,0,
+Motaro,A,29,29,31,29,29,30,0,0
+Motaro,close A,20,37,41,37,37,38,0,0
+Motaro,B,120,32,35,32,32,33,23,
+Motaro,B,29,32,35,32,32,33,23,24
+Motaro,close B,20,36,46,36,36,37,26,27
+Motaro,R,120,32,35,32,32,33,23,
+Motaro,R,29,32,35,32,32,33,23,24
+Motaro,close R,20,36,46,36,36,37,26,27
+Motaro,special 28,120,66,74,66,66,67,51,
+Motaro,special 28,28,66,74,66,66,67,51,52
+Motaro,special 29,120,53,53,53,53,54,28,
+Motaro,special 29,28,53,53,53,53,54,28,
+Shao Khan,A,120,25,28,25,25,26,0,
+Shao Khan,A,29,25,28,25,25,26,0,6
+Shao Khan,close A,20,33,37,33,33,34,0,0
+Shao Khan,B,120,25,29,25,25,26,8,
+Shao Khan,B,29,25,29,25,25,26,8,9
+Shao Khan,close B,20,33,38,33,33,34,10,11
+Shao Khan,R,120,25,29,25,25,26,8,
+Shao Khan,R,29,25,29,25,25,26,8,9
+Shao Khan,close R,20,34,38,34,34,35,11,12
+Shao Khan,special 28,120,58,58,58,58,59,4,
+Shao Khan,special 28,28,58,58,58,58,59,4,6
+Shao Khan,special 29,120,64,62,62,62,63,41,
+Shao Khan,special 29,28,64,62,62,62,63,41,42
+Ermac,A,120,44,47,44,44,45,0,
+Ermac,A,29,44,47,44,44,45,0,0
+Ermac,close A,20,49,57,49,49,50,0,0
+Ermac,B,120,23,25,23,23,24,0,
+Ermac,B,29,23,25,23,23,24,0,
+Ermac,close B,20,43,49,43,43,44,0,0
+Ermac,R,120,24,25,24,24,25,0,
+Ermac,R,29,24,25,24,24,25,0,0
+Ermac,close R,20,43,49,43,43,44,0,0
+Ermac,back B,120,54,65,54,54,55,11,
+Ermac,back B,26,54,65,54,54,55,11,12
+Ermac,back R,120,72,74,72,72,73,11,
+Ermac,back R,26,72,74,72,72,73,11,12
+Ermac,down A,120,34,45,34,34,35,7,
+Ermac,down A,20,34,45,34,34,35,7,8
+Ermac,down B,120,52,66,52,52,53,11,
+Ermac,down B,20,52,66,52,52,53,11,12
+Ermac,down R,120,37,53,37,37,38,11,
+Ermac,down R,20,37,53,37,37,38,11,12
+Ermac,UP A,120,25,25,24,24,25,0,
+Ermac,UP A,30,25,25,24,24,25,0,0
+Ermac,UP B,120,24,25,24,24,25,0,
+Ermac,UP B,30,24,25,24,24,25,0,19
+Ermac,UP R,120,24,25,24,24,25,0,
+Ermac,UP R,30,24,25,24,24,25,0,19
+Ermac,UP RIGHT A,120,39,40,38,38,39,0,
+Ermac,UP RIGHT A,30,39,40,38,38,39,0,31
+Ermac,UP RIGHT B,120,38,40,38,38,39,0,
+Ermac,UP RIGHT B,30,38,40,38,38,39,0,
+Ermac,UP RIGHT R,120,38,40,38,38,39,0,
+Ermac,UP RIGHT R,30,38,40,38,38,39,0,
+Ermac,UP LEFT A,120,39,40,38,38,39,0,
+Ermac,UP LEFT A,30,39,40,38,38,39,0,
+Ermac,UP LEFT B,120,38,40,38,38,39,0,
+Ermac,UP LEFT B,30,38,40,38,38,39,0,
+Ermac,UP LEFT R,120,39,40,38,38,39,0,
+Ermac,UP LEFT R,30,39,40,38,38,39,0,
+Ermac,special 28,120,54,58,54,54,55,38,
+Ermac,special 28,28,54,58,54,54,55,38,
+Ermac,special 29,120,73,74,73,73,74,32,86
+Ermac,special 29,28,73,74,73,73,74,32,33
+Noob Saibot,A,120,42,47,42,42,43,0,
+Noob Saibot,A,29,42,47,42,42,43,0,0
+Noob Saibot,close A,20,47,57,47,47,48,0,0
+Noob Saibot,B,120,21,25,21,21,22,0,
+Noob Saibot,B,29,21,25,21,21,22,0,
+Noob Saibot,close B,20,41,49,41,41,42,0,0
+Noob Saibot,R,120,21,25,21,21,22,0,
+Noob Saibot,R,29,21,25,21,21,22,0,0
+Noob Saibot,close R,20,41,49,41,41,42,0,0
+Noob Saibot,back B,120,55,65,55,55,56,11,
+Noob Saibot,back B,26,55,65,55,55,56,11,12
+Noob Saibot,back R,120,73,74,73,73,74,11,
+Noob Saibot,back R,26,73,74,73,73,74,11,12
+Noob Saibot,down A,120,35,45,35,35,36,7,
+Noob Saibot,down A,20,35,45,35,35,36,7,8
+Noob Saibot,down B,120,53,66,53,53,54,11,
+Noob Saibot,down B,20,53,66,53,53,54,11,12
+Noob Saibot,down R,120,38,53,38,38,39,11,
+Noob Saibot,down R,20,38,53,38,38,39,11,12
+Noob Saibot,UP A,120,21,25,21,21,22,0,
+Noob Saibot,UP A,30,21,25,21,21,22,0,0
+Noob Saibot,UP B,120,21,25,21,21,22,0,
+Noob Saibot,UP B,30,21,25,21,21,22,0,16
+Noob Saibot,UP R,120,21,25,21,21,22,0,
+Noob Saibot,UP R,30,21,25,21,21,22,0,16
+Noob Saibot,UP RIGHT A,120,35,40,35,35,36,0,
+Noob Saibot,UP RIGHT A,30,35,40,35,35,36,0,28
+Noob Saibot,UP RIGHT B,120,37,40,35,35,36,0,
+Noob Saibot,UP RIGHT B,30,37,40,35,35,36,0,
+Noob Saibot,UP RIGHT R,120,36,40,35,35,36,0,
+Noob Saibot,UP RIGHT R,30,36,40,35,35,36,0,
+Noob Saibot,UP LEFT A,120,36,40,36,36,37,0,
+Noob Saibot,UP LEFT A,30,36,40,36,36,37,0,
+Noob Saibot,UP LEFT B,120,37,40,36,36,37,0,
+Noob Saibot,UP LEFT B,30,37,40,36,36,37,0,
+Noob Saibot,UP LEFT R,120,37,40,36,36,37,0,
+Noob Saibot,UP LEFT R,30,37,40,36,36,37,0,
+Noob Saibot,special 28,120,74,74,74,74,75,32,78
+Noob Saibot,special 28,28,74,74,74,74,75,32,33
+Noob Saibot,special 29,120,108,125,108,108,109,61,62
+Noob Saibot,special 29,28,108,125,108,108,109,61,62

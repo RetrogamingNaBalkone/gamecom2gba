@@ -46,7 +46,7 @@ def align_fixture(mem, fighter, opponent):
 
 
 def fight(rom, core, fighter, reference=None, fixture=False, lead_in=0):
-    # The 24-refresh Noob route also exercises DANGER at 12 HP.
+    # The 24-refresh Noob route also exercises DANGER at 5 HP.
     wait = WAITS.get(fighter,20)
     lines = ["30 legal","1 input START","4 menu","1 input A","20 select"]
     for key in KEYS[:ORDER.index(fighter)]:
@@ -57,9 +57,9 @@ def fight(rom, core, fighter, reference=None, fixture=False, lead_in=0):
     wins = losses = 0
     direction,distance = "RIGHT",120
     attack = "B" if fighter==8 else "A"
-    # Noob vs opponent 0: attack before the approach loop taps forward again
-    # at refresh 148 and runs past the opening for the next punch.
-    reach = 36 if fighter==12 else 32
+    # Approach the first Novice opponent with the new recovery timings.
+    # Noob finishes at 5 HP, preserving the DANGER regression route.
+    reach = {2:35,4:33,8:34,9:33,12:33}.get(fighter,32)
     trace = None
     fx = []
     audio = []
@@ -81,6 +81,12 @@ def fight(rom, core, fighter, reference=None, fixture=False, lead_in=0):
     def art(move, who=fighter):
         return [b"".join(tile for x,y,tile in pose) for pose in records(rom,who,move)]
     victory = art(27)
+    first_result = []
+    climb = []
+    def player_tiles(mem):
+        oam = ctypes.string_at(mem[0x07000000],22*8)
+        count = sum(not oam[i*8+1]&2 for i in range(22))
+        return ctypes.string_at(mem[0x06000000]+0x10000,512*count)
     def tape():
         nonlocal trace,victim_address
         yield from lines
@@ -110,6 +116,28 @@ def fight(rom, core, fighter, reference=None, fixture=False, lead_in=0):
         size = core.retro_serialize_size()
         state = ctypes.create_string_buffer(size)
         assert core.retro_serialize(state,size)
+        if fighter==4 and not fixture:
+            # The health probe samples every four refreshes and can include
+            # the first few images of the next round.
+            assert len(first_result)>=120 and first_result[100:120]==[victory[-1]]*20
+            trace = []
+            yield "20 input "+forward
+            for _ in range(14):
+                yield "4 input A"
+                yield "4 release"
+            yield "300 result"
+            hit=art(35,opponent)
+            dizzy=art(25,opponent)
+            states=[key for key,_ in groupby(
+                "hit" if a in hit else "dizzy" if a in dizzy else "other" for a in victims)]
+            assert states==["dizzy","hit","dizzy","hit","other"], states
+            collapse = art(26,opponent)
+            start_fall = victims.index(collapse[0])
+            assert [a for a,_ in groupby(victims[start_fall:]) if a in collapse] == collapse
+            assert victims.count(collapse[-1]) >= 60
+            assert trace.index(victory[0])<200
+            assert [y for y,_ in groupby(climb)]==list(range(124,83,-4)), climb
+            print("Held victory pose, two ordinary hits and ten ladder steps")
         for move,sequence in [*COMMANDS.items(),(0,"")]:
             assert core.retro_unserialize(state,size)
             trace = []
@@ -248,6 +276,13 @@ def fight(rom, core, fighter, reference=None, fixture=False, lead_in=0):
     def observe(f,m):
         nonlocal clean,blank,wins,losses,hp,direction,distance,opponent,memory
         memory=m
+        if fighter==4 and not fixture:
+            if wins==1 and hp[1]==0:
+                first_result.append(player_tiles(m))
+            if trace is not None:
+                obj=ctypes.string_at(m[0x07000000]+32,8)
+                if not obj[1]&2 and int.from_bytes(obj[2:4],"little")&511==89 and int.from_bytes(obj[4:6],"little")&1023==128:
+                    climb.append(obj[0])
         if trace is not None:
             if fighter==12 and not fixture:
                 warning.append(hud_regions(m))
@@ -263,13 +298,11 @@ def fight(rom, core, fighter, reference=None, fixture=False, lead_in=0):
             if victim_address is not None:
                 state=(ctypes.c_int32*2).from_address(victim_address+20*4)
                 reactions.append(tuple(state))
-            oam = ctypes.string_at(m[0x07000000],22*8)
-            count = sum(not oam[i*8+1]&2 for i in range(22))
             for first,arr in ((22,victims),(50,fx)):
                 data=ctypes.string_at(m[0x07000000]+first*8,12*8 if first==50 else 22*8)
                 active=sum(not data[i+1]&2 for i in range(0,len(data),8))
                 arr.append(ctypes.string_at(m[0x06000000]+(0x13000 if first==50 else 0x11800),512*active))
-            trace.append(ctypes.string_at(m[0x06000000]+0x10000,512*count))
+            trace.append(player_tiles(m))
             return
         if f<start or (f-start)%4:
             return

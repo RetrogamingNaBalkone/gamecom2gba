@@ -1,0 +1,439 @@
+fighter,input,guard,cartridge,duration,cartridge_min
+Kitana,A,0,32,28,28
+Kitana,A,1,32,28,28
+Kitana,B,0,35,32,32
+Kitana,B,1,35,32,32
+Kitana,R,0,26,23,23
+Kitana,R,1,26,23,23
+Kitana,back B,0,60,56,56
+Kitana,back B,1,58,56,56
+Kitana,back R,0,68,53,59
+Kitana,back R,1,68,53,59
+Kitana,down A,0,31,30,30
+Kitana,down A,1,30,30,30
+Kitana,down B,0,57,54,54
+Kitana,down B,1,56,54,54
+Kitana,down R,0,41,38,38
+Kitana,down R,1,40,38,38
+Kitana,UP A,0,25,23,24
+Kitana,UP A,1,26,23,24
+Kitana,UP B,0,24,23,23
+Kitana,UP B,1,25,23,23
+Kitana,UP R,0,25,23,23
+Kitana,UP R,1,26,23,23
+Kitana,UP RIGHT A,0,,39,40
+Kitana,UP RIGHT A,1,,39,40
+Kitana,UP RIGHT B,0,,39,39
+Kitana,UP RIGHT B,1,,39,39
+Kitana,UP RIGHT R,0,46,39,40
+Kitana,UP RIGHT R,1,47,39,40
+Kitana,UP LEFT A,0,43,39,39
+Kitana,UP LEFT A,1,43,39,39
+Kitana,UP LEFT B,0,44,39,41
+Kitana,UP LEFT B,1,43,39,41
+Kitana,UP LEFT R,0,44,39,41
+Kitana,UP LEFT R,1,43,39,41
+Kitana,special 28,0,85,85,85
+Kitana,special 28,1,85,85,85
+Kitana,special 29,0,87,87,87
+Kitana,special 29,1,88,87,87
+Rain,A,0,47,44,44
+Rain,A,1,46,44,44
+Rain,B,0,25,23,23
+Rain,B,1,26,23,23
+Rain,R,0,24,23,23
+Rain,R,1,27,23,23
+Rain,back B,0,59,53,53
+Rain,back B,1,59,53,53
+Rain,back R,0,77,72,72
+Rain,back R,1,77,72,72
+Rain,down A,0,37,33,33
+Rain,down A,1,39,33,33
+Rain,down B,0,57,51,51
+Rain,down B,1,56,51,51
+Rain,down R,0,42,36,36
+Rain,down R,1,39,36,36
+Rain,UP A,0,25,23,24
+Rain,UP A,1,26,23,24
+Rain,UP B,0,25,23,23
+Rain,UP B,1,26,23,23
+Rain,UP R,0,25,23,23
+Rain,UP R,1,25,23,23
+Rain,UP RIGHT A,0,,38,39
+Rain,UP RIGHT A,1,,38,39
+Rain,UP RIGHT B,0,40,38,39
+Rain,UP RIGHT B,1,40,38,39
+Rain,UP RIGHT R,0,41,38,38
+Rain,UP RIGHT R,1,42,38,38
+Rain,UP LEFT A,0,40,37,38
+Rain,UP LEFT A,1,40,37,38
+Rain,UP LEFT B,0,42,37,37
+Rain,UP LEFT B,1,43,37,37
+Rain,UP LEFT R,0,41,37,38
+Rain,UP LEFT R,1,39,37,38
+Rain,special 28,0,73,72,72
+Rain,special 28,1,72,72,72
+Rain,special 29,0,60,58,59
+Rain,special 29,1,59,58,59
+Rayden,A,0,38,34,34
+Rayden,A,1,38,34,34
+Rayden,B,0,36,31,31
+Rayden,B,1,35,31,31
+Rayden,R,0,25,23,23
+Rayden,R,1,24,23,23
+Rayden,back B,0,50,45,47
+Rayden,back B,1,49,45,47
+Rayden,back R,0,65,59,59
+Rayden,back R,1,65,59,59
+Rayden,down A,0,33,30,30
+Rayden,down A,1,33,30,30
+Rayden,down B,0,54,51,51
+Rayden,down B,1,55,51,51
+Rayden,down R,0,38,36,36
+Rayden,down R,1,41,36,36
+Rayden,UP A,0,24,22,22
+Rayden,UP A,1,24,22,22
+Rayden,UP B,0,24,22,22
+Rayden,UP B,1,25,22,22
+Rayden,UP R,0,25,22,22
+Rayden,UP R,1,25,22,22
+Rayden,UP RIGHT A,0,,41,41
+Rayden,UP RIGHT A,1,,41,41
+Rayden,UP RIGHT B,0,43,41,42
+Rayden,UP RIGHT B,1,44,41,42
+Rayden,UP RIGHT R,0,43,41,43
+Rayden,UP RIGHT R,1,43,41,43
+Rayden,UP LEFT A,0,43,40,41
+Rayden,UP LEFT A,1,42,40,41
+Rayden,UP LEFT B,0,44,40,40
+Rayden,UP LEFT B,1,44,40,40
+Rayden,UP LEFT R,0,42,40,41
+Rayden,UP LEFT R,1,44,40,41
+Rayden,special 28,0,80,80,80
+Rayden,special 28,1,80,80,80
+Rayden,special 29,0,104,97,97
+Rayden,special 29,1,103,97,97
+Reptile,A,0,51,42,42
+Reptile,A,1,50,42,42
+Reptile,B,0,27,21,21
+Reptile,B,1,28,21,21
+Reptile,R,0,28,21,21
+Reptile,R,1,29,21,21
+Reptile,back B,0,61,55,55
+Reptile,back B,1,60,55,55
+Reptile,back R,0,86,73,73
+Reptile,back R,1,85,73,73
+Reptile,down A,0,38,35,35
+Reptile,down A,1,37,35,35
+Reptile,down B,0,55,53,53
+Reptile,down B,1,59,53,53
+Reptile,down R,0,42,38,38
+Reptile,down R,1,41,38,38
+Reptile,UP A,0,,21,22
+Reptile,UP A,1,,21,22
+Reptile,UP B,0,24,21,22
+Reptile,UP B,1,24,21,22
+Reptile,UP R,0,26,21,21
+Reptile,UP R,1,25,21,21
+Reptile,UP RIGHT A,0,,,37
+Reptile,UP RIGHT A,1,,,37
+Reptile,UP RIGHT B,0,40,36,37
+Reptile,UP RIGHT B,1,41,36,37
+Reptile,UP RIGHT R,0,40,36,36
+Reptile,UP RIGHT R,1,40,36,36
+Reptile,UP LEFT A,0,,36,36
+Reptile,UP LEFT A,1,,36,36
+Reptile,UP LEFT B,0,40,36,36
+Reptile,UP LEFT B,1,41,36,36
+Reptile,UP LEFT R,0,40,36,36
+Reptile,UP LEFT R,1,41,36,36
+Reptile,special 28,0,140,140,140
+Reptile,special 28,1,140,140,140
+Reptile,special 29,0,88,88,88
+Reptile,special 29,1,88,88,88
+Mileena,A,0,32,30,30
+Mileena,A,1,34,30,30
+Mileena,B,0,37,32,32
+Mileena,B,1,36,32,32
+Mileena,R,0,27,23,23
+Mileena,R,1,26,23,23
+Mileena,back B,0,61,54,54
+Mileena,back B,1,61,54,54
+Mileena,back R,0,62,53,57
+Mileena,back R,1,65,53,57
+Mileena,down A,0,31,28,28
+Mileena,down A,1,32,28,28
+Mileena,down B,0,59,52,52
+Mileena,down B,1,58,52,52
+Mileena,down R,0,46,38,38
+Mileena,down R,1,41,38,38
+Mileena,UP A,0,24,24,24
+Mileena,UP A,1,25,24,24
+Mileena,UP B,0,26,24,24
+Mileena,UP B,1,25,24,24
+Mileena,UP R,0,27,24,24
+Mileena,UP R,1,25,24,24
+Mileena,UP RIGHT A,0,47,42,42
+Mileena,UP RIGHT A,1,44,42,42
+Mileena,UP RIGHT B,0,44,42,43
+Mileena,UP RIGHT B,1,44,42,43
+Mileena,UP RIGHT R,0,45,42,43
+Mileena,UP RIGHT R,1,45,42,43
+Mileena,UP LEFT A,0,44,42,42
+Mileena,UP LEFT A,1,43,42,42
+Mileena,UP LEFT B,0,44,42,42
+Mileena,UP LEFT B,1,45,42,42
+Mileena,UP LEFT R,0,45,42,43
+Mileena,UP LEFT R,1,44,42,43
+Mileena,special 28,0,56,,55
+Mileena,special 28,1,55,,55
+Mileena,special 29,0,54,50,53
+Mileena,special 29,1,53,50,53
+Jade,A,0,31,27,27
+Jade,A,1,33,27,27
+Jade,B,0,34,30,30
+Jade,B,1,34,30,30
+Jade,R,0,25,21,21
+Jade,R,1,23,21,21
+Jade,back B,0,58,55,55
+Jade,back B,1,60,55,55
+Jade,back R,0,70,53,58
+Jade,back R,1,72,53,58
+Jade,down A,0,32,29,29
+Jade,down A,1,33,29,29
+Jade,down B,0,59,53,53
+Jade,down B,1,57,53,53
+Jade,down R,0,42,37,37
+Jade,down R,1,44,37,37
+Jade,UP A,0,25,22,22
+Jade,UP A,1,25,22,22
+Jade,UP B,0,24,22,22
+Jade,UP B,1,24,22,22
+Jade,UP R,0,24,22,22
+Jade,UP R,1,25,22,22
+Jade,UP RIGHT A,0,,39,41
+Jade,UP RIGHT A,1,42,39,41
+Jade,UP RIGHT B,0,42,39,40
+Jade,UP RIGHT B,1,43,39,40
+Jade,UP RIGHT R,0,43,39,39
+Jade,UP RIGHT R,1,44,39,39
+Jade,UP LEFT A,0,44,39,40
+Jade,UP LEFT A,1,43,39,40
+Jade,UP LEFT B,0,46,39,40
+Jade,UP LEFT B,1,44,39,40
+Jade,UP LEFT R,0,44,39,39
+Jade,UP LEFT R,1,42,39,39
+Jade,special 28,0,40,40,40
+Jade,special 28,1,41,40,40
+Jade,special 29,0,52,51,51
+Jade,special 29,1,52,51,51
+Cyrax,A,0,18,15,15
+Cyrax,A,1,18,15,15
+Cyrax,B,0,23,21,21
+Cyrax,B,1,24,21,21
+Cyrax,R,0,24,21,21
+Cyrax,R,1,25,21,21
+Cyrax,back B,0,30,28,28
+Cyrax,back B,1,30,28,28
+Cyrax,back R,0,30,28,28
+Cyrax,back R,1,28,28,28
+Cyrax,down A,0,34,34,34
+Cyrax,down A,1,37,34,34
+Cyrax,down B,0,71,66,67
+Cyrax,down B,1,72,66,67
+Cyrax,down R,0,46,44,44
+Cyrax,down R,1,48,44,44
+Cyrax,UP A,0,26,20,20
+Cyrax,UP A,1,27,20,20
+Cyrax,UP B,0,26,20,21
+Cyrax,UP B,1,25,20,21
+Cyrax,UP R,0,26,20,22
+Cyrax,UP R,1,25,20,22
+Cyrax,UP RIGHT A,0,41,36,36
+Cyrax,UP RIGHT A,1,42,36,36
+Cyrax,UP RIGHT B,0,40,36,36
+Cyrax,UP RIGHT B,1,40,36,36
+Cyrax,UP RIGHT R,0,40,36,36
+Cyrax,UP RIGHT R,1,40,36,36
+Cyrax,UP LEFT A,0,40,36,36
+Cyrax,UP LEFT A,1,40,36,36
+Cyrax,UP LEFT B,0,41,36,37
+Cyrax,UP LEFT B,1,41,36,37
+Cyrax,UP LEFT R,0,41,36,36
+Cyrax,UP LEFT R,1,41,36,36
+Cyrax,special 28,0,69,69,69
+Cyrax,special 28,1,69,69,69
+Cyrax,special 29,0,84,,84
+Cyrax,special 29,1,85,,84
+Sektor,A,0,39,35,35
+Sektor,A,1,39,35,35
+Sektor,B,0,26,23,23
+Sektor,B,1,25,23,23
+Sektor,R,0,25,23,23
+Sektor,R,1,25,23,23
+Sektor,back B,0,31,27,27
+Sektor,back B,1,32,27,27
+Sektor,back R,0,58,53,53
+Sektor,back R,1,60,53,53
+Sektor,down A,0,43,42,42
+Sektor,down A,1,45,42,42
+Sektor,down B,0,73,66,69
+Sektor,down B,1,73,66,69
+Sektor,down R,0,40,38,38
+Sektor,down R,1,41,38,38
+Sektor,UP A,0,26,22,22
+Sektor,UP A,1,25,22,22
+Sektor,UP B,0,26,22,22
+Sektor,UP B,1,25,22,22
+Sektor,UP R,0,26,22,23
+Sektor,UP R,1,25,22,23
+Sektor,UP RIGHT A,0,,37,37
+Sektor,UP RIGHT A,1,40,37,37
+Sektor,UP RIGHT B,0,42,37,37
+Sektor,UP RIGHT B,1,42,37,37
+Sektor,UP RIGHT R,0,42,37,37
+Sektor,UP RIGHT R,1,41,37,37
+Sektor,UP LEFT A,0,40,36,36
+Sektor,UP LEFT A,1,41,36,36
+Sektor,UP LEFT B,0,40,36,38
+Sektor,UP LEFT B,1,41,36,38
+Sektor,UP LEFT R,0,40,36,38
+Sektor,UP LEFT R,1,41,36,38
+Sektor,special 28,0,54,49,53
+Sektor,special 28,1,53,49,53
+Sektor,special 29,0,85,85,85
+Sektor,special 29,1,87,85,85
+Night Wolf,A,0,38,35,35
+Night Wolf,A,1,39,35,35
+Night Wolf,B,0,29,23,23
+Night Wolf,B,1,27,23,23
+Night Wolf,R,0,27,23,23
+Night Wolf,R,1,26,23,23
+Night Wolf,back B,0,51,45,45
+Night Wolf,back B,1,50,45,45
+Night Wolf,back R,0,50,45,45
+Night Wolf,back R,1,51,45,45
+Night Wolf,down A,0,63,57,57
+Night Wolf,down A,1,64,57,57
+Night Wolf,down B,0,73,66,66
+Night Wolf,down B,1,71,66,66
+Night Wolf,down R,0,44,36,36
+Night Wolf,down R,1,42,36,36
+Night Wolf,UP A,0,25,22,23
+Night Wolf,UP A,1,23,22,23
+Night Wolf,UP B,0,24,22,23
+Night Wolf,UP B,1,25,22,23
+Night Wolf,UP R,0,24,22,22
+Night Wolf,UP R,1,25,22,22
+Night Wolf,UP RIGHT A,0,40,37,38
+Night Wolf,UP RIGHT A,1,39,37,38
+Night Wolf,UP RIGHT B,0,,37,37
+Night Wolf,UP RIGHT B,1,,37,37
+Night Wolf,UP RIGHT R,0,,37,38
+Night Wolf,UP RIGHT R,1,41,37,38
+Night Wolf,UP LEFT A,0,39,38,38
+Night Wolf,UP LEFT A,1,40,38,38
+Night Wolf,UP LEFT B,0,39,38,38
+Night Wolf,UP LEFT B,1,38,38,38
+Night Wolf,UP LEFT R,0,41,38,38
+Night Wolf,UP LEFT R,1,41,38,38
+Night Wolf,special 28,0,95,84,84
+Night Wolf,special 28,1,92,84,84
+Night Wolf,special 29,0,99,85,85
+Night Wolf,special 29,1,98,85,85
+Motaro,A,0,31,29,29
+Motaro,A,1,32,29,29
+Motaro,B,0,34,32,32
+Motaro,B,1,34,32,32
+Motaro,R,0,35,32,32
+Motaro,R,1,34,32,32
+Motaro,special 28,0,66,66,66
+Motaro,special 28,1,67,66,66
+Motaro,special 29,0,53,53,53
+Motaro,special 29,1,53,53,53
+Shao Khan,A,0,30,25,25
+Shao Khan,A,1,30,25,25
+Shao Khan,B,0,29,25,25
+Shao Khan,B,1,28,25,25
+Shao Khan,R,0,30,25,25
+Shao Khan,R,1,28,25,25
+Shao Khan,special 28,0,58,,58
+Shao Khan,special 28,1,61,,58
+Shao Khan,special 29,0,65,62,64
+Shao Khan,special 29,1,64,62,64
+Ermac,A,0,49,44,44
+Ermac,A,1,49,44,44
+Ermac,B,0,27,23,23
+Ermac,B,1,25,23,23
+Ermac,R,0,26,24,24
+Ermac,R,1,27,24,24
+Ermac,back B,0,61,54,54
+Ermac,back B,1,58,54,54
+Ermac,back R,0,86,72,72
+Ermac,back R,1,85,72,72
+Ermac,down A,0,35,34,34
+Ermac,down A,1,36,34,34
+Ermac,down B,0,53,52,52
+Ermac,down B,1,55,52,52
+Ermac,down R,0,38,37,37
+Ermac,down R,1,38,37,37
+Ermac,UP A,0,,24,25
+Ermac,UP A,1,,24,25
+Ermac,UP B,0,25,24,24
+Ermac,UP B,1,25,24,24
+Ermac,UP R,0,26,24,24
+Ermac,UP R,1,25,24,24
+Ermac,UP RIGHT A,0,,38,39
+Ermac,UP RIGHT A,1,,38,39
+Ermac,UP RIGHT B,0,41,38,38
+Ermac,UP RIGHT B,1,42,38,38
+Ermac,UP RIGHT R,0,41,38,38
+Ermac,UP RIGHT R,1,40,38,38
+Ermac,UP LEFT A,0,,38,39
+Ermac,UP LEFT A,1,,38,39
+Ermac,UP LEFT B,0,40,38,38
+Ermac,UP LEFT B,1,39,38,38
+Ermac,UP LEFT R,0,40,38,39
+Ermac,UP LEFT R,1,41,38,39
+Ermac,special 28,0,54,54,54
+Ermac,special 28,1,55,54,54
+Ermac,special 29,0,75,73,73
+Ermac,special 29,1,73,73,73
+Noob Saibot,A,0,52,42,42
+Noob Saibot,A,1,50,42,42
+Noob Saibot,B,0,28,21,21
+Noob Saibot,B,1,27,21,21
+Noob Saibot,R,0,28,21,21
+Noob Saibot,R,1,27,21,21
+Noob Saibot,back B,0,60,55,55
+Noob Saibot,back B,1,62,55,55
+Noob Saibot,back R,0,80,73,73
+Noob Saibot,back R,1,82,73,73
+Noob Saibot,down A,0,37,35,35
+Noob Saibot,down A,1,36,35,35
+Noob Saibot,down B,0,54,53,53
+Noob Saibot,down B,1,56,53,53
+Noob Saibot,down R,0,39,38,38
+Noob Saibot,down R,1,39,38,38
+Noob Saibot,UP A,0,26,21,21
+Noob Saibot,UP A,1,25,21,21
+Noob Saibot,UP B,0,25,21,21
+Noob Saibot,UP B,1,25,21,21
+Noob Saibot,UP R,0,26,21,21
+Noob Saibot,UP R,1,26,21,21
+Noob Saibot,UP RIGHT A,0,44,,35
+Noob Saibot,UP RIGHT A,1,45,,35
+Noob Saibot,UP RIGHT B,0,44,35,37
+Noob Saibot,UP RIGHT B,1,44,35,37
+Noob Saibot,UP RIGHT R,0,45,35,36
+Noob Saibot,UP RIGHT R,1,43,35,36
+Noob Saibot,UP LEFT A,0,39,36,36
+Noob Saibot,UP LEFT A,1,38,36,36
+Noob Saibot,UP LEFT B,0,41,36,37
+Noob Saibot,UP LEFT B,1,40,36,37
+Noob Saibot,UP LEFT R,0,42,36,37
+Noob Saibot,UP LEFT R,1,41,36,37
+Noob Saibot,special 28,0,75,74,74
+Noob Saibot,special 28,1,74,74,74
+Noob Saibot,special 29,0,111,,108
+Noob Saibot,special 29,1,108,,108

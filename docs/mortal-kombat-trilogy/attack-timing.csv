@@ -1,0 +1,697 @@
+fighter,input,cart_action,gap,trial,cart_status,cart_start,cart_duration,cart_marker,cart_hit,cart_guard,gba_status,gba_start,gba_duration,gba_marker,gba_hit,gba_guard,delta,cart_guard_duration,gba_guard_duration
+Kitana,A,12,120,live,complete,0,32,0,,32,complete,0,31,0,,32,-1,32,31
+Kitana,A,12,120,staged,complete,0,28,0,,29,complete,0,31,0,,32,3,28,31
+Kitana,A,12,29,staged,complete,0,36,0,0,37,complete,0,31,0,0,32,-5,36,31
+Kitana,close A,22,20,staged,complete,0,48,0,0,49,complete,0,57,0,0,58,9,48,57
+Kitana,B,14,120,live,complete,0,35,0,,36,complete,0,35,0,,36,0,35,35
+Kitana,B,14,120,staged,complete,0,32,0,,32,complete,0,35,0,,36,3,32,35
+Kitana,B,14,29,staged,complete,0,39,0,0,40,complete,0,35,0,0,36,-4,39,35
+Kitana,close B,23,20,staged,complete,0,15,0,0,17,complete,0,16,0,0,17,1,15,16
+Kitana,R,15,120,live,complete,0,26,0,,27,complete,0,25,0,,26,-1,26,25
+Kitana,R,15,120,staged,complete,0,23,0,,23,complete,0,25,0,,26,2,23,25
+Kitana,R,15,29,staged,complete,0,30,0,0,31,complete,0,25,0,0,26,-5,30,25
+Kitana,close R,24,20,staged,complete,0,15,0,0,17,complete,0,16,0,0,17,1,15,16
+Kitana,back B,2,120,live,complete,8,60,17,,59,complete,8,65,11,,66,5,58,65
+Kitana,back B,2,120,staged,complete,8,56,17,,57,complete,8,65,11,,66,9,56,65
+Kitana,back B,2,26,staged,complete,8,65,18,18,65,complete,8,65,11,12,66,0,64,65
+Kitana,back R,3,120,live,complete,8,68,31,42,68,complete,8,53,11,,54,-15,68,53
+Kitana,back R,3,120,staged,complete,8,59,29,,60,complete,8,53,11,,54,-6,59,53
+Kitana,back R,3,26,staged,complete,8,66,29,30,68,complete,8,53,11,12,54,-13,67,53
+Kitana,down A,18,120,live,complete,8,31,1,,31,complete,8,45,7,,46,14,30,45
+Kitana,down A,18,120,staged,complete,8,30,3,,31,complete,8,45,7,,46,15,30,45
+Kitana,down A,18,20,staged,complete,8,38,3,4,39,complete,8,45,7,8,46,7,39,45
+Kitana,down B,19,120,live,complete,8,57,15,,57,complete,8,66,11,,67,9,56,66
+Kitana,down B,19,120,staged,complete,8,54,15,,55,complete,8,66,11,,67,12,54,66
+Kitana,down B,19,20,staged,complete,8,62,15,16,62,complete,8,66,11,12,67,4,62,66
+Kitana,down R,20,120,live,complete,8,41,8,,41,complete,8,53,11,,54,12,40,53
+Kitana,down R,20,120,staged,complete,8,38,9,,39,complete,8,53,11,,54,15,38,53
+Kitana,down R,20,20,staged,complete,8,46,9,9,47,complete,8,53,11,12,54,7,46,53
+Kitana,UP A,6,120,live,complete,18,25,6,,26,complete,18,25,0,,26,0,26,25
+Kitana,UP A,6,120,staged,complete,18,24,5,,25,complete,18,25,0,,26,1,24,25
+Kitana,UP A,6,30,staged,complete,18,26,4,18,28,complete,18,25,0,16,26,-1,27,25
+Kitana,UP B,7,120,live,complete,18,24,6,,26,complete,18,25,0,,26,1,25,25
+Kitana,UP B,7,120,staged,complete,18,23,4,,24,complete,18,25,0,,26,2,23,25
+Kitana,UP B,7,30,staged,complete,18,23,3,,24,complete,18,25,0,,26,2,23,25
+Kitana,UP R,7,120,live,complete,18,25,6,,26,complete,18,25,0,,26,0,26,25
+Kitana,UP R,7,120,staged,complete,18,23,4,,24,complete,18,25,0,,26,2,23,25
+Kitana,UP R,7,30,staged,complete,18,24,4,,24,complete,18,25,0,,26,1,23,25
+Kitana,UP RIGHT A,252,120,live,interrupted,,,,,,complete,22,43,0,21,44,,,43
+Kitana,UP RIGHT A,252,120,staged,complete,22,42,6,,42,complete,22,43,0,,44,1,42,43
+Kitana,UP RIGHT A,252,30,staged,complete,22,40,5,,42,complete,22,43,0,,44,3,42,43
+Kitana,UP RIGHT B,9,120,live,interrupted,,,,,,complete,22,43,0,23,44,,,43
+Kitana,UP RIGHT B,9,120,staged,complete,22,41,6,,40,complete,22,43,0,,44,2,39,43
+Kitana,UP RIGHT B,9,30,staged,complete,22,40,5,,41,complete,22,43,0,,44,3,41,43
+Kitana,UP RIGHT R,9,120,live,complete,22,46,8,34,48,complete,22,43,0,23,44,-3,47,43
+Kitana,UP RIGHT R,9,120,staged,complete,22,40,6,,42,complete,22,43,0,,44,3,41,43
+Kitana,UP RIGHT R,9,30,staged,complete,22,42,6,,41,complete,22,43,0,,44,1,41,43
+Kitana,UP LEFT A,252,120,live,complete,22,43,8,,44,complete,22,43,0,,44,0,43,43
+Kitana,UP LEFT A,252,120,staged,complete,22,39,6,,42,complete,22,43,0,,44,4,42,43
+Kitana,UP LEFT A,252,30,staged,complete,22,43,7,,42,complete,22,43,0,,44,0,41,43
+Kitana,UP LEFT B,9,120,live,complete,22,44,8,,44,complete,22,43,0,,44,-1,43,43
+Kitana,UP LEFT B,9,120,staged,complete,22,41,7,,42,complete,22,43,0,,44,2,41,43
+Kitana,UP LEFT B,9,30,staged,complete,22,41,8,,44,complete,22,43,0,,44,2,43,43
+Kitana,UP LEFT R,9,120,live,complete,22,44,8,,44,complete,22,43,0,,44,-1,43,43
+Kitana,UP LEFT R,9,120,staged,complete,22,41,6,,43,complete,22,43,0,,44,2,42,43
+Kitana,UP LEFT R,9,30,staged,complete,22,43,6,,42,complete,22,43,0,,44,0,41,43
+Kitana,special 28,28,120,live,complete,15,85,31,,86,complete,15,99,32,39,100,14,85,99
+Kitana,special 28,28,120,staged,not started,,,,,,complete,15,99,32,96,100,,,99
+Kitana,special 28,28,28,staged,not started,,,,,,complete,15,99,32,,100,,,99
+Kitana,special 29,29,120,live,complete,15,87,51,55,88,interrupted,,,,,,,88,
+Kitana,special 29,29,120,staged,not started,,,,,,complete,15,95,53,103,96,,,95
+Kitana,special 29,29,28,staged,not started,,,,,,complete,15,95,53,54,96,,,95
+Rain,A,12,120,live,complete,1,47,0,,46,complete,0,47,0,,48,0,46,47
+Rain,A,12,120,staged,complete,0,44,0,,44,complete,0,47,0,,48,3,44,47
+Rain,A,12,29,staged,complete,0,52,0,0,52,complete,0,47,0,0,48,-5,51,47
+Rain,close A,22,20,staged,complete,0,49,0,0,49,complete,0,57,0,0,58,8,48,57
+Rain,B,14,120,live,complete,0,25,1,,26,complete,0,25,0,,26,0,26,25
+Rain,B,14,120,staged,complete,0,23,0,,24,complete,0,25,0,,26,2,23,25
+Rain,B,14,29,staged,complete,0,23,0,,23,complete,0,25,0,,26,2,23,25
+Rain,close B,23,20,staged,complete,0,42,0,0,43,complete,0,49,0,0,50,7,42,49
+Rain,R,15,120,live,complete,1,24,0,,28,complete,0,25,0,,26,1,27,25
+Rain,R,15,120,staged,complete,0,23,0,,24,complete,0,25,0,,26,2,23,25
+Rain,R,15,29,staged,complete,0,30,0,0,31,complete,0,25,0,0,26,-5,30,25
+Rain,close R,24,20,staged,complete,0,42,0,0,43,complete,0,49,0,0,50,7,42,49
+Rain,back B,2,120,live,complete,8,59,19,,60,complete,8,65,11,,66,6,59,65
+Rain,back B,2,120,staged,complete,8,53,15,,54,complete,8,65,11,,66,12,53,65
+Rain,back B,2,26,staged,complete,8,62,15,16,63,complete,8,65,11,12,66,3,62,65
+Rain,back R,3,120,live,complete,8,77,30,,78,complete,8,74,11,,75,-3,77,74
+Rain,back R,3,120,staged,complete,8,73,27,,72,complete,8,74,11,,75,1,72,74
+Rain,back R,3,26,staged,complete,8,79,27,28,80,complete,8,74,11,12,75,-5,79,74
+Rain,down A,18,120,live,complete,8,37,10,,39,complete,8,45,7,,46,8,39,45
+Rain,down A,18,120,staged,complete,8,33,6,,34,complete,8,45,7,,46,12,34,45
+Rain,down A,18,20,staged,complete,8,42,6,7,43,complete,8,45,7,8,46,3,42,45
+Rain,down B,19,120,live,complete,8,57,16,,57,complete,8,66,11,,67,9,56,66
+Rain,down B,19,120,staged,complete,8,51,12,,52,complete,8,66,11,,67,15,51,66
+Rain,down B,19,20,staged,complete,8,59,12,13,60,complete,8,66,11,12,67,7,59,66
+Rain,down R,20,120,live,complete,8,42,9,,40,complete,8,53,11,,54,11,39,53
+Rain,down R,20,120,staged,complete,8,36,6,,37,complete,8,53,11,,54,17,36,53
+Rain,down R,20,20,staged,complete,8,44,6,7,45,complete,8,53,11,12,54,9,44,53
+Rain,UP A,6,120,live,complete,18,25,5,,27,complete,18,25,0,,26,0,26,25
+Rain,UP A,6,120,staged,complete,18,25,4,,24,complete,18,25,0,,26,0,24,25
+Rain,UP A,6,30,staged,complete,18,30,4,5,31,complete,18,25,0,0,26,-5,30,25
+Rain,UP B,7,120,live,complete,18,25,6,,27,complete,18,25,0,,26,0,26,25
+Rain,UP B,7,120,staged,complete,18,23,4,,25,complete,18,25,0,,26,2,24,25
+Rain,UP B,7,30,staged,complete,18,25,5,20,26,complete,18,25,0,19,26,0,24,25
+Rain,UP R,7,120,live,complete,18,25,6,,26,complete,18,25,0,,26,0,25,25
+Rain,UP R,7,120,staged,complete,18,24,5,,24,complete,18,25,0,,26,1,23,25
+Rain,UP R,7,30,staged,complete,18,25,4,19,25,complete,18,25,0,19,26,0,24,25
+Rain,UP RIGHT A,252,120,live,interrupted,,,,,,complete,22,40,0,22,41,,,40
+Rain,UP RIGHT A,252,120,staged,complete,22,39,8,,39,complete,22,40,0,,41,1,39,40
+Rain,UP RIGHT A,252,30,staged,complete,22,39,6,,40,complete,22,40,0,32,41,1,39,40
+Rain,UP RIGHT B,9,120,live,complete,22,40,8,,41,complete,22,40,0,23,41,0,40,40
+Rain,UP RIGHT B,9,120,staged,complete,22,39,7,,40,complete,22,40,0,,41,1,39,40
+Rain,UP RIGHT B,9,30,staged,complete,22,40,7,,41,complete,22,40,0,,41,0,40,40
+Rain,UP RIGHT R,9,120,live,complete,22,41,9,,43,complete,22,40,0,23,41,-1,42,40
+Rain,UP RIGHT R,9,120,staged,complete,22,39,7,,39,complete,22,40,0,,41,1,38,40
+Rain,UP RIGHT R,9,30,staged,complete,22,40,7,,38,complete,22,40,0,,41,0,38,40
+Rain,UP LEFT A,252,120,live,complete,22,40,8,,41,complete,22,40,0,,41,0,40,40
+Rain,UP LEFT A,252,120,staged,complete,22,39,6,,39,complete,22,40,0,,41,1,38,40
+Rain,UP LEFT A,252,30,staged,complete,22,39,6,,39,complete,22,40,0,,41,1,38,40
+Rain,UP LEFT B,9,120,live,complete,22,42,8,,43,complete,22,40,0,,41,-2,43,40
+Rain,UP LEFT B,9,120,staged,complete,22,37,7,,38,complete,22,40,0,,41,3,38,40
+Rain,UP LEFT B,9,30,staged,complete,22,38,6,,40,complete,22,40,0,,41,2,39,40
+Rain,UP LEFT R,9,120,live,complete,22,41,9,,40,complete,22,40,0,,41,-1,39,40
+Rain,UP LEFT R,9,120,staged,complete,22,38,6,,39,complete,22,40,0,,41,2,38,40
+Rain,UP LEFT R,9,30,staged,complete,22,39,6,,39,complete,22,40,0,,41,1,39,40
+Rain,special 28,28,120,live,complete,10,73,34,56,74,complete,10,74,32,51,75,1,72,74
+Rain,special 28,28,120,staged,not started,,,,,,complete,10,74,32,87,75,,,74
+Rain,special 28,28,28,staged,not started,,,,,,complete,10,74,32,33,75,,,74
+Rain,special 29,29,120,live,complete,20,60,41,42,61,complete,20,58,41,59,59,-2,59,58
+Rain,special 29,29,120,staged,not started,,,,,,complete,20,58,41,59,59,,,58
+Rain,special 29,29,28,staged,not started,,,,,,complete,20,58,41,59,59,,,58
+Rayden,A,12,120,live,complete,0,38,0,,38,complete,0,38,0,,39,0,38,38
+Rayden,A,12,120,staged,complete,0,34,0,,35,complete,0,38,0,,39,4,34,38
+Rayden,A,12,29,staged,complete,0,42,0,0,43,complete,0,38,0,0,39,-4,42,38
+Rayden,close A,22,20,staged,complete,0,31,0,0,31,complete,0,32,0,0,33,1,31,32
+Rayden,B,14,120,live,complete,0,36,0,,36,complete,0,35,0,,36,-1,35,35
+Rayden,B,14,120,staged,complete,0,31,0,,32,complete,0,35,0,,36,4,31,35
+Rayden,B,14,29,staged,complete,0,40,0,0,40,complete,0,35,0,0,36,-5,39,35
+Rayden,close B,23,20,staged,complete,0,43,0,0,43,complete,0,50,0,0,51,7,43,50
+Rayden,R,15,120,live,complete,0,25,0,,25,complete,0,25,0,,26,0,24,25
+Rayden,R,15,120,staged,complete,0,23,0,,23,complete,0,25,0,,26,2,23,25
+Rayden,R,15,29,staged,complete,0,31,0,0,32,complete,0,25,0,0,26,-6,32,25
+Rayden,close R,24,20,staged,complete,0,42,0,0,43,complete,0,50,0,0,51,8,42,50
+Rayden,back B,2,120,live,complete,8,50,25,,50,complete,8,45,11,,46,-5,49,45
+Rayden,back B,2,120,staged,complete,8,47,24,,48,complete,8,45,11,,46,-2,47,45
+Rayden,back B,2,26,staged,complete,8,53,21,22,54,complete,8,45,11,12,46,-8,53,45
+Rayden,back R,3,120,live,complete,8,65,17,,66,complete,8,74,11,,75,9,65,74
+Rayden,back R,3,120,staged,complete,8,59,15,,61,complete,8,74,11,,75,15,60,74
+Rayden,back R,3,26,staged,complete,8,64,12,13,65,complete,8,74,11,12,75,10,64,74
+Rayden,down A,18,120,live,complete,8,33,2,,34,complete,8,49,7,,50,16,33,49
+Rayden,down A,18,120,staged,complete,8,30,1,,31,complete,8,49,7,,50,19,30,49
+Rayden,down A,18,20,staged,complete,8,41,2,3,42,complete,8,49,7,8,50,8,42,49
+Rayden,down B,19,120,live,complete,8,54,14,,56,complete,8,66,11,,67,12,55,66
+Rayden,down B,19,120,staged,complete,8,51,12,,52,complete,8,66,11,,67,15,51,66
+Rayden,down B,19,20,staged,complete,8,61,14,15,62,complete,8,66,11,12,67,5,61,66
+Rayden,down R,20,120,live,complete,8,38,8,,42,complete,8,53,11,,54,15,41,53
+Rayden,down R,20,120,staged,complete,8,37,6,,37,complete,8,53,11,,54,16,36,53
+Rayden,down R,20,20,staged,complete,8,46,8,9,47,complete,8,53,11,12,54,7,46,53
+Rayden,UP A,6,120,live,complete,18,24,5,,25,complete,20,23,0,,24,-1,24,23
+Rayden,UP A,6,120,staged,complete,18,23,4,,23,complete,20,23,0,,24,0,22,23
+Rayden,UP A,6,30,staged,complete,18,23,4,,25,complete,20,23,0,,24,0,24,23
+Rayden,UP B,7,120,live,complete,18,24,5,,25,complete,20,23,0,,24,-1,25,23
+Rayden,UP B,7,120,staged,complete,18,22,4,,24,complete,20,23,0,,24,1,23,23
+Rayden,UP B,7,30,staged,complete,18,29,4,5,31,complete,20,23,0,12,24,-6,29,23
+Rayden,UP R,7,120,live,complete,18,25,5,,25,complete,20,23,0,,24,-2,25,23
+Rayden,UP R,7,120,staged,complete,18,22,4,,24,complete,20,23,0,,24,1,24,23
+Rayden,UP R,7,30,staged,complete,18,29,4,5,31,complete,20,23,0,12,24,-6,29,23
+Rayden,UP RIGHT A,252,120,live,interrupted,,,,,,complete,22,43,0,,44,,,43
+Rayden,UP RIGHT A,252,120,staged,complete,22,43,7,,42,complete,22,43,0,,44,0,41,43
+Rayden,UP RIGHT A,252,30,staged,complete,22,43,7,,43,complete,22,43,0,,44,0,42,43
+Rayden,UP RIGHT B,9,120,live,complete,22,43,8,,45,complete,22,43,0,24,44,0,44,43
+Rayden,UP RIGHT B,9,120,staged,complete,22,42,7,,44,complete,22,43,0,,44,1,43,43
+Rayden,UP RIGHT B,9,30,staged,complete,22,42,7,,43,complete,22,43,0,,44,1,42,43
+Rayden,UP RIGHT R,9,120,live,complete,22,43,7,,44,complete,22,43,0,24,44,0,43,43
+Rayden,UP RIGHT R,9,120,staged,complete,22,45,8,,45,complete,22,43,0,,44,-2,44,43
+Rayden,UP RIGHT R,9,30,staged,complete,22,43,7,,44,complete,22,43,0,,44,0,43,43
+Rayden,UP LEFT A,252,120,live,complete,22,43,7,,43,complete,22,43,0,,44,0,42,43
+Rayden,UP LEFT A,252,120,staged,complete,22,42,6,,43,complete,22,43,0,,44,1,42,43
+Rayden,UP LEFT A,252,30,staged,complete,22,41,7,,42,complete,22,43,0,,44,2,42,43
+Rayden,UP LEFT B,9,120,live,complete,22,44,9,,45,complete,22,43,0,,44,-1,44,43
+Rayden,UP LEFT B,9,120,staged,complete,22,40,6,,41,complete,22,43,0,,44,3,40,43
+Rayden,UP LEFT B,9,30,staged,complete,22,41,6,,42,complete,22,43,0,,44,2,42,43
+Rayden,UP LEFT R,9,120,live,complete,22,42,7,,45,complete,22,43,0,,44,1,44,43
+Rayden,UP LEFT R,9,120,staged,complete,22,43,7,,44,complete,22,43,0,,44,0,43,43
+Rayden,UP LEFT R,9,30,staged,complete,22,41,6,,42,complete,22,43,0,,44,2,41,43
+Rayden,special 28,28,120,live,complete,15,80,15,44,81,complete,15,83,16,,84,3,80,83
+Rayden,special 28,28,120,staged,not started,,,,,,complete,15,83,16,47,84,,,83
+Rayden,special 28,28,28,staged,not started,,,,,,complete,15,83,16,17,84,,,83
+Rayden,special 29,29,120,live,complete,11,104,19,49,104,complete,11,112,20,50,113,8,103,112
+Rayden,special 29,29,120,staged,complete,10,102,19,57,105,complete,11,112,20,56,113,10,104,112
+Rayden,special 29,29,28,staged,complete,10,97,17,19,100,complete,11,112,20,21,113,15,99,112
+Reptile,A,12,120,live,complete,0,51,0,,51,complete,0,47,0,,48,-4,50,47
+Reptile,A,12,120,staged,complete,0,42,0,,43,complete,0,47,0,,48,5,42,47
+Reptile,A,12,29,staged,complete,0,51,0,0,51,complete,0,47,0,0,48,-4,50,47
+Reptile,close A,22,20,staged,complete,0,48,0,0,48,complete,0,57,0,0,58,9,47,57
+Reptile,B,14,120,live,complete,0,27,0,,29,complete,0,25,0,,26,-2,28,25
+Reptile,B,14,120,staged,complete,0,21,0,,23,complete,0,25,0,,26,4,22,25
+Reptile,B,14,29,staged,complete,0,22,0,,22,complete,0,25,0,,26,3,21,25
+Reptile,close B,23,20,staged,complete,0,41,0,0,42,complete,0,49,0,0,50,8,41,49
+Reptile,R,15,120,live,complete,0,28,0,,30,complete,0,25,0,,26,-3,29,25
+Reptile,R,15,120,staged,complete,0,22,0,,22,complete,0,25,0,,26,3,21,25
+Reptile,R,15,29,staged,complete,0,29,0,0,31,complete,0,25,0,0,26,-4,30,25
+Reptile,close R,24,20,staged,complete,0,41,0,0,42,complete,0,49,0,0,50,8,41,49
+Reptile,back B,2,120,live,complete,9,61,18,,61,complete,8,65,11,,66,4,60,65
+Reptile,back B,2,120,staged,complete,8,55,16,,56,complete,8,65,11,,66,10,55,65
+Reptile,back B,2,26,staged,complete,8,64,17,17,64,complete,8,65,11,12,66,1,63,65
+Reptile,back R,3,120,live,complete,9,86,30,43,86,complete,8,74,11,,75,-12,85,74
+Reptile,back R,3,120,staged,complete,8,73,29,,74,complete,8,74,11,,75,1,73,74
+Reptile,back R,3,26,staged,complete,8,81,29,30,82,complete,8,74,11,12,75,-7,81,74
+Reptile,down A,18,120,live,complete,9,38,10,,38,complete,8,45,7,,46,7,37,45
+Reptile,down A,18,120,staged,complete,8,35,8,,36,complete,8,45,7,,46,10,35,45
+Reptile,down A,18,20,staged,complete,8,44,9,9,45,complete,8,45,7,8,46,1,44,45
+Reptile,down B,19,120,live,complete,9,55,16,,59,complete,8,66,11,,67,11,59,66
+Reptile,down B,19,120,staged,complete,8,54,14,,54,complete,8,66,11,,67,12,53,66
+Reptile,down B,19,20,staged,complete,8,61,15,15,63,complete,8,66,11,12,67,5,62,66
+Reptile,down R,20,120,live,complete,9,42,9,,41,complete,8,53,11,,54,11,41,53
+Reptile,down R,20,120,staged,complete,8,38,8,,39,complete,8,53,11,,54,15,38,53
+Reptile,down R,20,20,staged,complete,8,46,8,9,47,complete,8,53,11,12,54,7,46,53
+Reptile,UP A,6,120,live,interrupted,,,,,,complete,18,25,0,,26,,,25
+Reptile,UP A,6,120,staged,complete,18,22,3,,23,complete,18,25,0,,26,3,22,25
+Reptile,UP A,6,30,staged,complete,18,27,3,3,29,complete,18,25,0,0,26,-2,27,25
+Reptile,UP B,7,120,live,complete,18,24,5,,25,complete,18,25,0,,26,1,24,25
+Reptile,UP B,7,120,staged,complete,18,22,3,,23,complete,18,25,0,,26,3,23,25
+Reptile,UP B,7,30,staged,complete,18,23,3,16,26,complete,18,25,0,19,26,2,24,25
+Reptile,UP R,7,120,live,complete,18,26,5,,25,complete,18,25,0,,26,-1,25,25
+Reptile,UP R,7,120,staged,complete,18,21,3,,22,complete,18,25,0,,26,4,21,25
+Reptile,UP R,7,30,staged,complete,18,23,3,16,25,complete,18,25,0,19,26,2,24,25
+Reptile,UP RIGHT A,252,120,live,interrupted,,,,,,interrupted,,,,,,,,
+Reptile,UP RIGHT A,252,120,staged,complete,22,38,6,,38,complete,22,40,0,,41,2,38,40
+Reptile,UP RIGHT A,252,30,staged,complete,22,37,5,,37,complete,22,40,0,32,41,3,37,40
+Reptile,UP RIGHT B,9,120,live,complete,22,40,8,,42,complete,22,40,0,22,41,0,41,40
+Reptile,UP RIGHT B,9,120,staged,complete,22,38,5,,38,complete,22,40,0,,41,2,37,40
+Reptile,UP RIGHT B,9,30,staged,complete,22,37,5,,39,complete,22,40,0,,41,3,38,40
+Reptile,UP RIGHT R,9,120,live,complete,22,40,8,,41,complete,22,40,0,22,41,0,40,40
+Reptile,UP RIGHT R,9,120,staged,complete,22,38,5,,37,complete,22,40,0,,41,2,37,40
+Reptile,UP RIGHT R,9,30,staged,complete,22,36,5,,37,complete,22,40,0,,41,4,37,40
+Reptile,UP LEFT A,252,120,live,interrupted,,,,,,complete,22,40,0,,41,,,40
+Reptile,UP LEFT A,252,120,staged,complete,22,38,6,,38,complete,22,40,0,,41,2,37,40
+Reptile,UP LEFT A,252,30,staged,complete,22,38,5,,37,complete,22,40,0,,41,2,36,40
+Reptile,UP LEFT B,9,120,live,complete,22,40,8,,42,complete,22,40,0,,41,0,41,40
+Reptile,UP LEFT B,9,120,staged,complete,22,38,6,,37,complete,22,40,0,,41,2,36,40
+Reptile,UP LEFT B,9,30,staged,complete,22,39,5,,36,complete,22,40,0,,41,1,36,40
+Reptile,UP LEFT R,9,120,live,complete,22,40,8,,42,complete,22,40,0,,41,0,41,40
+Reptile,UP LEFT R,9,120,staged,complete,22,39,6,,39,complete,22,40,0,,41,1,39,40
+Reptile,UP LEFT R,9,30,staged,complete,22,36,5,,39,complete,22,40,0,,41,4,38,40
+Reptile,special 28,28,120,live,complete,15,140,34,37,141,complete,15,158,32,46,159,18,140,158
+Reptile,special 28,28,120,staged,not started,,,,,,complete,15,158,32,76,159,,,158
+Reptile,special 28,28,28,staged,not started,,,,,,complete,15,158,32,33,159,,,158
+Reptile,special 29,29,120,live,complete,10,88,58,59,89,complete,10,94,64,,95,6,88,94
+Reptile,special 29,29,120,staged,not started,,,,,,complete,10,94,64,,95,,,94
+Reptile,special 29,29,28,staged,not started,,,,,,complete,10,94,64,,95,,,94
+Mileena,A,12,120,live,complete,0,32,0,,35,complete,0,31,0,,32,-1,34,31
+Mileena,A,12,120,staged,complete,0,30,0,,31,complete,0,31,0,,32,1,30,31
+Mileena,A,12,29,staged,complete,0,38,0,0,38,complete,0,31,0,0,32,-7,38,31
+Mileena,close A,22,20,staged,complete,0,67,0,0,68,complete,0,83,0,0,84,16,67,83
+Mileena,B,14,120,live,complete,0,37,0,,37,complete,0,35,0,,36,-2,36,35
+Mileena,B,14,120,staged,complete,0,32,0,,33,complete,0,35,0,,36,3,32,35
+Mileena,B,14,29,staged,complete,0,41,0,0,41,complete,0,35,0,0,36,-6,41,35
+Mileena,close B,23,20,staged,complete,0,16,0,0,18,complete,0,16,0,0,17,0,16,16
+Mileena,R,15,120,live,complete,0,27,0,,27,complete,0,25,0,,26,-2,26,25
+Mileena,R,15,120,staged,complete,0,23,0,,24,complete,0,25,0,,26,2,23,25
+Mileena,R,15,29,staged,complete,0,31,0,0,32,complete,0,25,0,0,26,-6,31,25
+Mileena,close R,24,20,staged,complete,0,17,0,0,20,complete,0,16,0,0,17,-1,18,16
+Mileena,back B,2,120,live,complete,8,61,20,,62,complete,8,65,11,,66,4,61,65
+Mileena,back B,2,120,staged,complete,8,54,16,,55,complete,8,65,11,,66,11,54,65
+Mileena,back B,2,26,staged,complete,8,63,17,17,64,complete,8,65,11,12,66,2,63,65
+Mileena,back R,3,120,live,complete,8,62,32,,66,complete,8,53,11,,54,-9,65,53
+Mileena,back R,3,120,staged,complete,8,57,27,,58,complete,8,53,11,,54,-4,57,53
+Mileena,back R,3,26,staged,complete,8,65,28,29,66,complete,8,53,11,12,54,-12,65,53
+Mileena,down A,18,120,live,complete,8,31,3,,32,complete,8,45,7,,46,14,32,45
+Mileena,down A,18,120,staged,complete,8,28,1,,29,complete,8,45,7,,46,17,28,45
+Mileena,down A,18,20,staged,complete,8,36,0,1,37,complete,8,45,7,8,46,9,36,45
+Mileena,down B,19,120,live,complete,8,59,18,,59,complete,8,66,11,,67,7,58,66
+Mileena,down B,19,120,staged,complete,8,52,13,,53,complete,8,66,11,,67,14,52,66
+Mileena,down B,19,20,staged,complete,8,60,12,13,61,complete,8,66,11,12,67,6,60,66
+Mileena,down R,20,120,live,complete,8,46,11,,42,complete,8,53,11,,54,7,41,53
+Mileena,down R,20,120,staged,complete,8,38,8,,39,complete,8,53,11,,54,15,38,53
+Mileena,down R,20,20,staged,complete,8,44,7,7,46,complete,8,53,11,12,54,9,45,53
+Mileena,UP A,6,120,live,complete,18,24,6,,26,complete,18,25,0,,26,1,25,25
+Mileena,UP A,6,120,staged,complete,18,25,6,,26,complete,18,25,0,,26,0,25,25
+Mileena,UP A,6,30,staged,complete,18,27,5,18,29,complete,18,25,0,16,26,-2,27,25
+Mileena,UP B,7,120,live,complete,18,26,6,,26,complete,18,25,0,,26,-1,25,25
+Mileena,UP B,7,120,staged,complete,18,25,6,,25,complete,18,25,0,,26,0,25,25
+Mileena,UP B,7,30,staged,complete,18,24,5,,25,complete,18,25,0,,26,1,24,25
+Mileena,UP R,7,120,live,complete,18,27,6,,26,complete,18,25,0,,26,-2,25,25
+Mileena,UP R,7,120,staged,complete,18,25,6,,26,complete,18,25,0,,26,0,25,25
+Mileena,UP R,7,30,staged,complete,18,25,6,,25,complete,18,25,0,,26,0,24,25
+Mileena,UP RIGHT A,252,120,live,complete,22,47,10,,46,complete,22,43,0,21,44,-4,44,43
+Mileena,UP RIGHT A,252,120,staged,complete,22,44,8,,43,complete,22,43,0,,44,-1,42,43
+Mileena,UP RIGHT A,252,30,staged,complete,22,44,8,,44,complete,22,43,0,,44,-1,44,43
+Mileena,UP RIGHT B,9,120,live,complete,22,44,8,,45,interrupted,,,,,,,44,
+Mileena,UP RIGHT B,9,120,staged,complete,22,44,8,,44,complete,22,43,0,,44,-1,43,43
+Mileena,UP RIGHT B,9,30,staged,complete,22,43,8,,44,complete,22,43,0,,44,0,43,43
+Mileena,UP RIGHT R,9,120,live,complete,22,45,9,,46,interrupted,,,,,,,45,
+Mileena,UP RIGHT R,9,120,staged,complete,22,43,8,,45,complete,22,43,0,,44,0,44,43
+Mileena,UP RIGHT R,9,30,staged,complete,22,44,8,,44,complete,22,43,0,,44,-1,43,43
+Mileena,UP LEFT A,252,120,live,complete,22,44,8,,43,complete,22,43,0,,44,-1,43,43
+Mileena,UP LEFT A,252,120,staged,complete,22,42,8,,43,complete,22,43,0,,44,1,43,43
+Mileena,UP LEFT A,252,30,staged,complete,22,44,9,,46,complete,22,43,0,,44,-1,45,43
+Mileena,UP LEFT B,9,120,live,complete,22,44,9,,46,complete,22,43,0,,44,-1,45,43
+Mileena,UP LEFT B,9,120,staged,complete,22,43,8,,44,complete,22,43,0,,44,0,43,43
+Mileena,UP LEFT B,9,30,staged,complete,22,43,8,,43,complete,22,43,0,,44,0,42,43
+Mileena,UP LEFT R,9,120,live,complete,22,45,8,,45,complete,22,43,0,,44,-2,44,43
+Mileena,UP LEFT R,9,120,staged,complete,22,43,7,,44,complete,22,43,0,,44,0,43,43
+Mileena,UP LEFT R,9,30,staged,complete,22,44,8,,45,complete,22,43,0,,44,-1,44,43
+Mileena,special 28,28,120,live,complete,15,56,18,19,56,interrupted,,,,,,,55,
+Mileena,special 28,28,120,staged,not started,,,,,,complete,15,54,15,21,55,,,54
+Mileena,special 28,28,28,staged,not started,,,,,,complete,15,54,15,21,55,,,54
+Mileena,special 29,29,120,live,complete,27,54,26,28,54,complete,27,50,25,41,51,-4,53,50
+Mileena,special 29,29,120,staged,not started,,,,,,complete,27,50,25,55,51,,,50
+Mileena,special 29,29,28,staged,not started,,,,,,complete,27,50,25,26,51,,,50
+Jade,A,12,120,live,complete,0,31,0,,34,complete,0,31,0,,32,0,33,31
+Jade,A,12,120,staged,complete,0,27,0,,28,complete,0,31,0,,32,4,27,31
+Jade,A,12,29,staged,complete,0,35,0,0,36,complete,0,31,0,0,32,-4,35,31
+Jade,close A,22,20,staged,complete,0,65,0,0,66,complete,0,83,0,0,84,18,65,83
+Jade,B,14,120,live,complete,0,34,0,,35,complete,0,35,0,,36,1,34,35
+Jade,B,14,120,staged,complete,0,31,0,,31,complete,0,35,0,,36,4,30,35
+Jade,B,14,29,staged,complete,0,38,0,0,39,complete,0,35,0,0,36,-3,38,35
+Jade,close B,23,20,staged,complete,0,14,0,0,16,complete,0,16,0,0,17,2,14,16
+Jade,R,15,120,live,complete,0,25,0,,24,complete,0,25,0,,26,0,23,25
+Jade,R,15,120,staged,complete,0,21,0,,22,complete,0,25,0,,26,4,21,25
+Jade,R,15,29,staged,complete,0,29,0,0,30,complete,0,25,0,0,26,-4,29,25
+Jade,close R,24,20,staged,complete,0,14,0,0,16,complete,0,16,0,0,17,2,14,16
+Jade,back B,2,120,live,complete,8,58,19,,61,complete,8,65,11,,66,7,60,65
+Jade,back B,2,120,staged,complete,8,55,17,,57,complete,8,65,11,,66,10,56,65
+Jade,back B,2,26,staged,complete,8,63,17,18,65,complete,8,65,11,12,66,2,64,65
+Jade,back R,3,120,live,complete,8,70,32,43,73,complete,8,53,11,,54,-17,72,53
+Jade,back R,3,120,staged,complete,8,58,28,,60,complete,8,53,11,,54,-5,59,53
+Jade,back R,3,26,staged,complete,8,66,28,29,66,complete,8,53,11,12,54,-13,66,53
+Jade,down A,18,120,live,complete,8,32,3,,34,complete,8,45,7,,46,13,33,45
+Jade,down A,18,120,staged,complete,8,29,2,,30,complete,8,45,7,,46,16,29,45
+Jade,down A,18,20,staged,complete,8,38,2,2,38,complete,8,45,7,8,46,7,38,45
+Jade,down B,19,120,live,complete,8,59,17,,58,complete,8,66,11,,67,7,57,66
+Jade,down B,19,120,staged,complete,8,53,14,,53,complete,8,66,11,,67,13,53,66
+Jade,down B,19,20,staged,complete,8,60,14,14,61,complete,8,66,11,12,67,6,60,66
+Jade,down R,20,120,live,complete,8,42,10,,45,complete,8,53,11,,54,11,44,53
+Jade,down R,20,120,staged,complete,8,38,8,,38,complete,8,53,11,,54,15,37,53
+Jade,down R,20,20,staged,complete,8,45,8,8,46,complete,8,53,11,12,54,8,46,53
+Jade,UP A,6,120,live,complete,18,25,5,,26,complete,18,25,0,,26,0,25,25
+Jade,UP A,6,120,staged,complete,18,22,3,,23,complete,18,25,0,,26,3,22,25
+Jade,UP A,6,30,staged,complete,18,25,3,12,26,complete,18,25,0,17,26,0,24,25
+Jade,UP B,7,120,live,complete,18,24,5,,25,complete,18,25,0,,26,1,24,25
+Jade,UP B,7,120,staged,complete,18,22,3,,23,complete,18,25,0,,26,3,22,25
+Jade,UP B,7,30,staged,complete,18,22,3,,23,complete,18,25,0,,26,3,23,25
+Jade,UP R,7,120,live,complete,18,24,5,,26,complete,18,25,0,,26,1,25,25
+Jade,UP R,7,120,staged,complete,18,24,4,,23,complete,18,25,0,,26,1,22,25
+Jade,UP R,7,30,staged,complete,18,23,3,,22,complete,18,25,0,,26,2,22,25
+Jade,UP RIGHT A,252,120,live,interrupted,,,,,69,complete,22,43,0,20,44,,42,43
+Jade,UP RIGHT A,252,120,staged,complete,22,42,6,,43,complete,22,43,0,,44,1,42,43
+Jade,UP RIGHT A,252,30,staged,complete,22,41,6,,42,complete,22,43,0,,44,2,41,43
+Jade,UP RIGHT B,9,120,live,complete,22,42,8,,70,complete,22,43,0,22,44,1,43,43
+Jade,UP RIGHT B,9,120,staged,complete,22,40,6,,41,complete,22,43,0,,44,3,40,43
+Jade,UP RIGHT B,9,30,staged,complete,22,41,6,,42,complete,22,43,0,,44,2,42,43
+Jade,UP RIGHT R,9,120,live,complete,22,43,8,,71,complete,22,43,0,22,44,0,44,43
+Jade,UP RIGHT R,9,120,staged,complete,22,40,6,,42,complete,22,43,0,,44,3,41,43
+Jade,UP RIGHT R,9,30,staged,complete,22,40,6,,40,complete,22,43,0,,44,3,39,43
+Jade,UP LEFT A,252,120,live,complete,22,44,8,,44,complete,22,43,0,,44,-1,43,43
+Jade,UP LEFT A,252,120,staged,complete,22,42,6,,40,complete,22,43,0,,44,1,40,43
+Jade,UP LEFT A,252,30,staged,complete,22,42,6,,42,complete,22,43,0,,44,1,41,43
+Jade,UP LEFT B,9,120,live,complete,22,46,7,34,46,complete,22,43,0,,44,-3,44,43
+Jade,UP LEFT B,9,120,staged,complete,22,41,6,,42,complete,22,43,0,,44,2,41,43
+Jade,UP LEFT B,9,30,staged,complete,22,40,5,,41,complete,22,43,0,,44,3,41,43
+Jade,UP LEFT R,9,120,live,complete,22,44,7,39,43,complete,22,43,0,,44,-1,42,43
+Jade,UP LEFT R,9,120,staged,complete,22,39,6,,41,complete,22,43,0,,44,4,40,43
+Jade,UP LEFT R,9,30,staged,complete,22,39,5,,42,complete,22,43,0,,44,4,41,43
+Jade,special 28,28,120,live,complete,10,40,19,48,42,complete,10,41,20,46,42,1,41,41
+Jade,special 28,28,120,staged,not started,,,,,,complete,10,41,20,77,42,,,41
+Jade,special 28,28,28,staged,not started,,,,,,complete,10,41,20,21,42,,,41
+Jade,special 29,29,120,live,complete,11,52,35,46,54,complete,11,55,38,49,56,3,52,55
+Jade,special 29,29,120,staged,complete,10,51,37,,53,complete,11,55,38,,56,4,52,55
+Jade,special 29,29,28,staged,complete,10,56,36,37,57,complete,11,55,38,39,56,-1,55,55
+Cyrax,A,12,120,live,complete,1,18,0,,19,complete,0,18,0,,19,0,18,18
+Cyrax,A,12,120,staged,complete,0,15,0,,16,complete,0,18,0,,19,3,15,18
+Cyrax,A,12,29,staged,complete,0,23,0,0,24,complete,0,18,0,0,19,-5,23,18
+Cyrax,close A,22,20,staged,complete,0,81,15,16,81,complete,0,103,24,25,104,22,80,103
+Cyrax,B,14,120,live,complete,1,23,0,,25,complete,0,25,0,,26,2,24,25
+Cyrax,B,14,120,staged,complete,0,21,0,,22,complete,0,25,0,,26,4,21,25
+Cyrax,B,14,29,staged,complete,0,22,0,,22,complete,0,25,0,,26,3,21,25
+Cyrax,close B,23,20,staged,complete,0,13,0,0,15,complete,0,16,0,0,17,3,13,16
+Cyrax,R,15,120,live,complete,1,24,0,,26,complete,0,25,0,,26,1,25,25
+Cyrax,R,15,120,staged,complete,0,21,0,,22,complete,0,25,0,,26,4,21,25
+Cyrax,R,15,29,staged,complete,0,29,0,0,30,complete,0,25,0,0,26,-4,29,25
+Cyrax,close R,24,20,staged,complete,0,13,0,0,16,complete,0,16,0,0,17,3,15,16
+Cyrax,back B,2,120,live,complete,8,30,8,,31,complete,8,41,11,,42,11,30,41
+Cyrax,back B,2,120,staged,complete,8,29,7,,29,complete,8,41,11,,42,12,28,41
+Cyrax,back B,2,26,staged,complete,8,36,7,8,37,complete,8,41,11,12,42,5,36,41
+Cyrax,back R,3,120,live,complete,8,30,7,,29,complete,8,41,11,,42,11,28,41
+Cyrax,back R,3,120,staged,complete,8,28,7,,29,complete,8,41,11,,42,13,28,41
+Cyrax,back R,3,26,staged,complete,8,36,7,8,36,complete,8,41,11,12,42,5,35,41
+Cyrax,down A,18,120,live,complete,8,34,6,,37,complete,8,45,7,,46,11,37,45
+Cyrax,down A,18,120,staged,complete,8,35,8,,36,complete,8,45,7,,46,10,35,45
+Cyrax,down A,18,20,staged,complete,8,43,8,9,44,complete,8,45,7,8,46,2,44,45
+Cyrax,down B,19,120,live,complete,8,71,,,72,complete,8,66,11,,67,-5,72,66
+Cyrax,down B,19,120,staged,complete,8,68,,,68,complete,8,66,11,,67,-2,68,66
+Cyrax,down B,19,20,staged,complete,8,67,,,69,complete,8,66,11,12,67,-1,68,66
+Cyrax,down R,20,120,live,complete,8,46,8,,49,complete,8,61,11,,62,15,48,61
+Cyrax,down R,20,120,staged,complete,8,44,8,,45,complete,8,61,11,,62,17,44,61
+Cyrax,down R,20,20,staged,complete,8,51,8,8,52,complete,8,61,11,12,62,10,52,61
+Cyrax,UP A,6,120,live,complete,18,26,8,,28,complete,18,25,0,,26,-1,27,25
+Cyrax,UP A,6,120,staged,complete,18,22,3,,21,complete,18,25,0,,26,3,20,25
+Cyrax,UP A,6,30,staged,complete,18,27,2,3,30,complete,18,25,0,0,26,-2,28,25
+Cyrax,UP B,7,120,live,complete,18,26,7,,26,complete,18,25,0,,26,-1,25,25
+Cyrax,UP B,7,120,staged,complete,18,21,3,,22,complete,18,25,0,,26,4,22,25
+Cyrax,UP B,7,30,staged,complete,18,26,2,11,27,complete,18,25,0,20,26,-1,25,25
+Cyrax,UP R,7,120,live,complete,18,26,7,,26,complete,18,25,0,,26,-1,25,25
+Cyrax,UP R,7,120,staged,complete,18,24,3,,23,complete,18,25,0,,26,1,22,25
+Cyrax,UP R,7,30,staged,complete,18,27,2,11,27,complete,18,25,0,20,26,-2,25,25
+Cyrax,UP RIGHT A,252,120,live,complete,22,41,9,,43,complete,22,40,0,27,41,-1,42,40
+Cyrax,UP RIGHT A,252,120,staged,complete,22,36,5,,37,complete,22,40,0,,41,4,36,40
+Cyrax,UP RIGHT A,252,30,staged,complete,22,37,5,,39,complete,22,40,0,32,41,3,38,40
+Cyrax,UP RIGHT B,9,120,live,complete,22,40,8,,41,complete,22,40,0,25,41,0,40,40
+Cyrax,UP RIGHT B,9,120,staged,complete,22,38,5,,37,complete,22,40,0,,41,2,36,40
+Cyrax,UP RIGHT B,9,30,staged,complete,22,36,5,,37,complete,22,40,0,,41,4,36,40
+Cyrax,UP RIGHT R,9,120,live,complete,22,40,8,,41,complete,22,40,0,25,41,0,40,40
+Cyrax,UP RIGHT R,9,120,staged,complete,22,36,5,,38,complete,22,40,0,,41,4,37,40
+Cyrax,UP RIGHT R,9,30,staged,complete,22,37,5,,40,complete,22,40,0,,41,3,39,40
+Cyrax,UP LEFT A,252,120,live,complete,22,40,8,,41,complete,22,40,0,,41,0,40,40
+Cyrax,UP LEFT A,252,120,staged,complete,22,36,4,,37,complete,22,40,0,,41,4,36,40
+Cyrax,UP LEFT A,252,30,staged,complete,22,37,6,,38,complete,22,40,0,,41,3,38,40
+Cyrax,UP LEFT B,9,120,live,complete,22,41,9,,42,complete,22,40,0,,41,-1,41,40
+Cyrax,UP LEFT B,9,120,staged,complete,22,37,4,,38,complete,22,40,0,,41,3,37,40
+Cyrax,UP LEFT B,9,30,staged,complete,22,38,5,,38,complete,22,40,0,0,41,2,37,40
+Cyrax,UP LEFT R,9,120,live,complete,22,41,8,,42,complete,22,40,0,,41,-1,41,40
+Cyrax,UP LEFT R,9,120,staged,complete,22,38,5,,38,complete,22,40,0,,41,2,37,40
+Cyrax,UP LEFT R,9,30,staged,complete,22,37,6,,37,complete,22,40,0,0,41,3,36,40
+Cyrax,special 28,28,120,live,complete,15,69,34,,70,complete,15,74,32,,75,5,69,74
+Cyrax,special 28,28,120,staged,not started,,,,,,complete,15,74,32,137,75,,,74
+Cyrax,special 28,28,28,staged,not started,,,,,,complete,15,74,32,,75,,,74
+Cyrax,special 29,29,120,live,complete,15,84,,,85,interrupted,,,,,,,85,
+Cyrax,special 29,29,120,staged,not started,,,,,,complete,15,102,,,103,,,102
+Cyrax,special 29,29,28,staged,not started,,,,,,complete,15,102,,,103,,,102
+Sektor,A,12,120,live,complete,1,39,0,,39,complete,0,38,0,,39,-1,39,38
+Sektor,A,12,120,staged,complete,0,35,0,,36,complete,0,38,0,,39,3,35,38
+Sektor,A,12,29,staged,complete,0,43,0,0,44,complete,0,38,0,0,39,-5,43,38
+Sektor,close A,22,20,staged,complete,0,88,23,23,88,complete,0,111,32,33,112,23,88,111
+Sektor,B,14,120,live,complete,1,26,0,,25,complete,0,25,0,,26,-1,25,25
+Sektor,B,14,120,staged,complete,0,23,0,,23,complete,0,25,0,,26,2,23,25
+Sektor,B,14,29,staged,complete,0,31,0,0,32,complete,0,25,0,0,26,-6,31,25
+Sektor,close B,23,20,staged,complete,0,17,0,0,18,complete,0,16,0,0,17,-1,16,16
+Sektor,R,15,120,live,complete,1,25,0,,25,complete,0,25,0,,26,0,25,25
+Sektor,R,15,120,staged,complete,0,23,0,,23,complete,0,25,0,,26,2,23,25
+Sektor,R,15,29,staged,complete,0,31,0,0,32,complete,0,25,0,0,26,-6,31,25
+Sektor,close R,24,20,staged,complete,0,17,0,0,18,complete,0,16,0,0,17,-1,16,16
+Sektor,back B,2,120,live,complete,8,31,8,,33,complete,8,41,11,,42,10,32,41
+Sektor,back B,2,120,staged,complete,8,27,6,,28,complete,8,41,11,,42,14,27,41
+Sektor,back B,2,26,staged,complete,8,34,6,6,36,complete,8,41,11,12,42,7,35,41
+Sektor,back R,3,120,live,complete,8,58,15,,61,complete,8,70,11,,71,12,60,70
+Sektor,back R,3,120,staged,complete,8,53,12,,55,complete,8,70,11,,71,17,54,70
+Sektor,back R,3,26,staged,complete,8,61,12,13,62,complete,8,70,11,12,71,9,62,70
+Sektor,down A,18,120,live,complete,8,43,12,,45,complete,8,50,7,,51,7,45,50
+Sektor,down A,18,120,staged,complete,8,42,12,,43,complete,8,50,7,,51,8,43,50
+Sektor,down A,18,20,staged,complete,8,48,9,10,48,complete,8,50,7,8,51,2,47,50
+Sektor,down B,19,120,live,complete,8,73,32,,74,complete,8,66,11,,67,-7,73,66
+Sektor,down B,19,120,staged,complete,8,69,30,,69,complete,8,66,11,,67,-3,69,66
+Sektor,down B,19,20,staged,complete,8,74,27,28,74,complete,8,66,11,12,67,-8,73,66
+Sektor,down R,20,120,live,complete,8,40,8,,41,complete,8,53,11,,54,13,41,53
+Sektor,down R,20,120,staged,complete,8,38,9,,39,complete,8,53,11,,54,15,38,53
+Sektor,down R,20,20,staged,complete,8,44,6,7,45,complete,8,53,11,12,54,9,44,53
+Sektor,UP A,6,120,live,complete,18,26,6,,25,complete,18,25,0,,26,-1,25,25
+Sektor,UP A,6,120,staged,complete,18,23,4,,23,complete,18,25,0,,26,2,22,25
+Sektor,UP A,6,30,staged,complete,18,22,4,,24,complete,18,25,0,,26,3,23,25
+Sektor,UP B,7,120,live,complete,18,26,6,,26,complete,18,25,0,,26,-1,25,25
+Sektor,UP B,7,120,staged,complete,18,22,4,,23,complete,18,25,0,,26,3,22,25
+Sektor,UP B,7,30,staged,complete,18,23,4,,24,complete,18,25,0,,26,2,24,25
+Sektor,UP R,7,120,live,complete,18,26,7,,25,complete,18,25,0,,26,-1,25,25
+Sektor,UP R,7,120,staged,complete,18,25,4,,24,complete,18,25,0,,26,0,23,25
+Sektor,UP R,7,30,staged,complete,18,25,4,,25,complete,18,25,0,,26,0,24,25
+Sektor,UP RIGHT A,252,120,live,interrupted,,,,,40,complete,22,40,0,26,41,,40,40
+Sektor,UP RIGHT A,252,120,staged,complete,22,37,6,,38,complete,22,40,0,,41,3,37,40
+Sektor,UP RIGHT A,252,30,staged,complete,22,38,6,,41,complete,22,40,0,32,41,2,40,40
+Sektor,UP RIGHT B,9,120,live,complete,22,42,8,38,44,complete,22,40,0,23,41,-2,42,40
+Sektor,UP RIGHT B,9,120,staged,complete,22,37,7,,41,complete,22,40,0,,41,3,40,40
+Sektor,UP RIGHT B,9,30,staged,complete,22,37,6,,38,complete,22,40,0,33,41,3,37,40
+Sektor,UP RIGHT R,9,120,live,complete,22,42,8,37,43,complete,22,40,0,23,41,-2,41,40
+Sektor,UP RIGHT R,9,120,staged,complete,22,38,6,,40,complete,22,40,0,,41,2,40,40
+Sektor,UP RIGHT R,9,30,staged,complete,22,37,6,,39,complete,22,40,0,33,41,3,39,40
+Sektor,UP LEFT A,252,120,live,complete,22,40,8,,42,complete,22,40,0,,41,0,41,40
+Sektor,UP LEFT A,252,120,staged,complete,22,38,6,,39,complete,22,40,0,,41,2,38,40
+Sektor,UP LEFT A,252,30,staged,complete,22,36,6,,39,complete,22,40,0,,41,4,38,40
+Sektor,UP LEFT B,9,120,live,complete,22,40,8,,42,complete,22,40,0,,41,0,41,40
+Sektor,UP LEFT B,9,120,staged,complete,22,38,7,,41,complete,22,40,0,,41,2,40,40
+Sektor,UP LEFT B,9,30,staged,complete,22,39,6,,38,complete,22,40,0,,41,1,38,40
+Sektor,UP LEFT R,9,120,live,complete,22,40,8,,42,complete,22,40,0,,41,0,41,40
+Sektor,UP LEFT R,9,120,staged,complete,22,39,7,,39,complete,22,40,0,,41,1,38,40
+Sektor,UP LEFT R,9,30,staged,complete,22,39,5,,39,complete,22,40,0,,41,1,39,40
+Sektor,special 28,28,120,live,complete,20,54,25,44,55,complete,20,49,24,39,50,-5,53,49
+Sektor,special 28,28,120,staged,not started,,,,,,complete,20,49,24,56,50,,,49
+Sektor,special 28,28,28,staged,not started,,,,,,complete,20,49,24,25,50,,,49
+Sektor,special 29,29,120,live,complete,15,85,31,40,88,complete,15,88,31,41,89,3,87,88
+Sektor,special 29,29,120,staged,not started,,,,,,complete,15,88,31,32,89,,,88
+Sektor,special 29,29,28,staged,not started,,,,,,complete,15,88,31,32,89,,,88
+Night Wolf,A,12,120,live,complete,0,38,0,,40,complete,0,38,0,,39,0,39,38
+Night Wolf,A,12,120,staged,complete,0,35,0,,36,complete,0,38,0,,39,3,35,38
+Night Wolf,A,12,29,staged,complete,0,43,0,0,44,complete,0,38,0,0,39,-5,43,38
+Night Wolf,close A,22,20,staged,complete,0,55,11,12,56,complete,0,67,16,17,68,12,55,67
+Night Wolf,B,14,120,live,complete,0,29,0,,27,complete,0,25,0,,26,-4,27,25
+Night Wolf,B,14,120,staged,complete,0,23,0,,24,complete,0,25,0,,26,2,23,25
+Night Wolf,B,14,29,staged,complete,0,31,0,0,32,complete,0,25,0,0,26,-6,31,25
+Night Wolf,close B,23,20,staged,complete,0,43,0,0,44,complete,0,49,0,0,50,6,43,49
+Night Wolf,R,15,120,live,complete,0,27,0,,27,complete,0,25,0,,26,-2,26,25
+Night Wolf,R,15,120,staged,complete,0,23,0,,23,complete,0,25,0,,26,2,23,25
+Night Wolf,R,15,29,staged,complete,0,31,0,0,32,complete,0,25,0,0,26,-6,31,25
+Night Wolf,close R,24,20,staged,complete,0,43,0,0,44,complete,0,49,0,0,50,6,43,49
+Night Wolf,back B,2,120,live,complete,8,51,24,,51,complete,8,45,11,,46,-6,50,45
+Night Wolf,back B,2,120,staged,complete,8,45,21,,46,complete,8,45,11,,46,0,45,45
+Night Wolf,back B,2,26,staged,complete,8,45,21,,46,complete,8,45,11,,46,0,45,45
+Night Wolf,back R,3,120,live,complete,8,50,12,,52,complete,8,62,11,,63,12,51,62
+Night Wolf,back R,3,120,staged,complete,8,45,9,,46,complete,8,62,11,,63,17,45,62
+Night Wolf,back R,3,26,staged,complete,8,52,9,10,54,complete,8,62,11,12,63,10,53,62
+Night Wolf,down A,18,120,live,complete,8,63,9,,65,complete,8,79,7,,80,16,64,79
+Night Wolf,down A,18,120,staged,complete,8,57,6,,58,complete,8,79,7,,80,22,57,79
+Night Wolf,down A,18,20,staged,complete,8,70,9,9,69,complete,8,79,7,8,80,9,68,79
+Night Wolf,down B,19,120,live,complete,8,73,31,,72,complete,8,66,11,,67,-7,71,66
+Night Wolf,down B,19,120,staged,complete,8,67,27,,67,complete,8,66,11,,67,-1,66,66
+Night Wolf,down B,19,20,staged,complete,8,77,30,31,77,complete,8,66,11,12,67,-11,76,66
+Night Wolf,down R,20,120,live,complete,8,44,10,,43,complete,8,53,11,,54,9,42,53
+Night Wolf,down R,20,120,staged,complete,8,36,6,,37,complete,8,53,11,,54,17,37,53
+Night Wolf,down R,20,20,staged,complete,8,46,9,10,48,complete,8,53,11,12,54,7,47,53
+Night Wolf,UP A,6,120,live,complete,18,25,5,,24,complete,18,25,0,,26,0,23,25
+Night Wolf,UP A,6,120,staged,complete,18,24,5,,25,complete,18,25,0,,26,1,25,25
+Night Wolf,UP A,6,30,staged,complete,18,29,4,4,30,complete,18,25,0,0,26,-4,29,25
+Night Wolf,UP B,7,120,live,complete,18,24,5,,26,complete,18,25,0,,26,1,25,25
+Night Wolf,UP B,7,120,staged,complete,18,23,5,,24,complete,18,25,0,,26,2,23,25
+Night Wolf,UP B,7,30,staged,complete,18,28,4,13,27,complete,18,25,0,19,26,-3,26,25
+Night Wolf,UP R,7,120,live,complete,18,24,5,,26,complete,18,25,0,,26,1,25,25
+Night Wolf,UP R,7,120,staged,complete,18,24,5,,25,complete,18,25,0,,26,1,24,25
+Night Wolf,UP R,7,30,staged,complete,18,23,4,,22,complete,18,25,0,19,26,2,22,25
+Night Wolf,UP RIGHT A,252,120,live,complete,22,40,8,,40,complete,22,40,0,28,41,0,39,40
+Night Wolf,UP RIGHT A,252,120,staged,complete,22,39,7,,40,complete,22,40,0,,41,1,39,40
+Night Wolf,UP RIGHT A,252,30,staged,complete,22,40,6,,39,complete,22,40,0,31,41,0,38,40
+Night Wolf,UP RIGHT B,9,120,live,interrupted,,,,,,complete,22,40,0,,41,,,40
+Night Wolf,UP RIGHT B,9,120,staged,complete,22,37,6,,40,complete,22,40,0,,41,3,39,40
+Night Wolf,UP RIGHT B,9,30,staged,complete,22,39,7,,39,complete,22,40,0,31,41,1,38,40
+Night Wolf,UP RIGHT R,9,120,live,interrupted,,,,,43,complete,22,40,0,,41,,41,40
+Night Wolf,UP RIGHT R,9,120,staged,complete,22,38,6,,39,complete,22,40,0,,41,2,38,40
+Night Wolf,UP RIGHT R,9,30,staged,complete,22,39,6,,38,complete,22,40,0,31,41,1,38,40
+Night Wolf,UP LEFT A,252,120,live,complete,22,39,8,,41,complete,22,40,0,,41,1,40,40
+Night Wolf,UP LEFT A,252,120,staged,complete,22,38,6,,38,complete,22,40,0,,41,2,38,40
+Night Wolf,UP LEFT A,252,30,staged,complete,22,40,7,,41,complete,22,40,0,,41,0,40,40
+Night Wolf,UP LEFT B,9,120,live,complete,22,39,8,,39,complete,22,40,0,,41,1,38,40
+Night Wolf,UP LEFT B,9,120,staged,complete,22,39,6,,39,complete,22,40,0,,41,1,38,40
+Night Wolf,UP LEFT B,9,30,staged,complete,22,39,7,,40,complete,22,40,0,,41,1,39,40
+Night Wolf,UP LEFT R,9,120,live,complete,22,41,8,,42,complete,22,40,0,,41,-1,41,40
+Night Wolf,UP LEFT R,9,120,staged,complete,22,38,7,,41,complete,22,40,0,,41,2,40,40
+Night Wolf,UP LEFT R,9,30,staged,complete,22,41,8,,41,complete,22,40,0,,41,-1,40,40
+Night Wolf,special 28,28,120,live,complete,10,95,0,54,92,complete,10,101,0,73,102,6,92,101
+Night Wolf,special 28,28,120,staged,complete,10,92,0,67,94,complete,10,101,0,73,102,9,93,101
+Night Wolf,special 28,28,28,staged,complete,10,85,0,2,85,complete,10,101,0,0,102,16,84,101
+Night Wolf,special 29,29,120,live,complete,10,99,22,51,99,complete,10,104,20,,105,5,98,104
+Night Wolf,special 29,29,120,staged,complete,10,85,18,,86,complete,10,104,20,,105,19,85,104
+Night Wolf,special 29,29,28,staged,complete,10,90,19,27,91,complete,10,104,20,29,105,14,90,104
+Motaro,A,12,120,live,complete,1,31,0,,33,complete,0,31,0,,32,0,32,31
+Motaro,A,12,120,staged,complete,0,29,0,,30,complete,0,31,0,,32,2,29,31
+Motaro,A,12,29,staged,complete,0,37,0,0,38,complete,0,31,0,0,32,-6,37,31
+Motaro,close A,22,20,staged,complete,0,37,0,0,38,complete,0,41,0,0,42,4,37,41
+Motaro,B,14,120,live,complete,1,34,25,,35,complete,0,35,25,,36,1,34,35
+Motaro,B,14,120,staged,complete,0,32,24,,33,complete,0,35,25,,36,3,32,35
+Motaro,B,14,29,staged,complete,0,36,23,24,37,complete,0,35,25,26,36,-1,36,35
+Motaro,close B,23,20,staged,complete,0,36,23,24,38,complete,0,46,33,34,47,10,36,46
+Motaro,R,15,120,live,complete,1,35,25,,35,complete,0,35,25,,36,0,34,35
+Motaro,R,15,120,staged,complete,0,32,23,,33,complete,0,35,25,,36,3,32,35
+Motaro,R,15,29,staged,complete,0,36,23,24,37,complete,0,35,25,26,36,-1,36,35
+Motaro,close R,24,20,staged,complete,0,36,23,24,38,complete,0,46,33,34,47,10,36,46
+Motaro,special 28,28,120,live,complete,15,66,54,,68,complete,15,74,57,61,75,8,67,74
+Motaro,special 28,28,120,staged,not started,,,,,,complete,15,74,57,,75,,,74
+Motaro,special 28,28,28,staged,not started,,,,,,complete,15,74,57,58,75,,,74
+Motaro,special 29,29,120,live,complete,10,53,30,,53,complete,10,53,27,,54,0,53,53
+Motaro,special 29,29,120,staged,not started,,,,,,complete,10,53,27,,54,,,53
+Motaro,special 29,29,28,staged,not started,,,,,,complete,10,53,27,,54,,,53
+Shao Khan,A,12,120,live,complete,0,30,0,,31,complete,0,28,0,,29,-2,30,28
+Shao Khan,A,12,120,staged,complete,0,25,0,,26,complete,0,28,0,,29,3,25,28
+Shao Khan,A,12,29,staged,complete,0,33,0,5,34,complete,0,28,0,6,29,-5,33,28
+Shao Khan,close A,22,20,staged,complete,0,33,0,0,34,complete,0,37,0,0,38,4,33,37
+Shao Khan,B,14,120,live,complete,0,29,10,,29,complete,0,29,9,,30,0,28,29
+Shao Khan,B,14,120,staged,complete,0,25,7,,26,complete,0,29,9,,30,4,25,29
+Shao Khan,B,14,29,staged,complete,0,33,7,8,34,complete,0,29,9,10,30,-4,32,29
+Shao Khan,close B,23,20,staged,complete,0,33,7,8,34,complete,0,38,12,13,39,5,33,38
+Shao Khan,R,15,120,live,complete,0,30,10,,28,complete,0,29,9,,30,-1,28,29
+Shao Khan,R,15,120,staged,complete,0,26,7,,26,complete,0,29,9,,30,3,25,29
+Shao Khan,R,15,29,staged,complete,0,34,7,8,35,complete,0,29,9,10,30,-5,34,29
+Shao Khan,close R,24,20,staged,complete,0,34,7,8,35,complete,0,38,12,13,39,4,34,38
+Shao Khan,special 28,28,120,live,complete,15,58,6,28,62,complete,15,58,7,28,59,0,61,58
+Shao Khan,special 28,28,120,staged,not started,,,,,,complete,15,58,7,,59,,,58
+Shao Khan,special 28,28,28,staged,not started,,,,,,complete,15,58,7,9,59,,,58
+Shao Khan,special 29,29,120,live,complete,15,65,41,42,66,complete,15,62,41,43,63,-3,64,62
+Shao Khan,special 29,29,120,staged,not started,,,,,,complete,15,62,41,,63,,,62
+Shao Khan,special 29,29,28,staged,not started,,,,,,complete,15,62,41,42,63,,,62
+Ermac,A,12,120,live,complete,1,49,0,,50,complete,0,47,0,,48,-2,49,47
+Ermac,A,12,120,staged,complete,0,44,0,,45,complete,0,47,0,,48,3,44,47
+Ermac,A,12,29,staged,complete,0,53,0,0,53,complete,0,47,0,0,48,-6,53,47
+Ermac,close A,22,20,staged,complete,0,49,0,0,50,complete,0,57,0,0,58,8,49,57
+Ermac,B,14,120,live,complete,1,27,0,,26,complete,0,25,0,,26,-2,25,25
+Ermac,B,14,120,staged,complete,0,23,0,,24,complete,0,25,0,,26,2,23,25
+Ermac,B,14,29,staged,complete,0,24,0,,24,complete,0,25,0,,26,1,24,25
+Ermac,close B,23,20,staged,complete,0,43,0,0,44,complete,0,49,0,0,50,6,43,49
+Ermac,R,15,120,live,complete,1,26,0,,28,complete,0,25,0,,26,-1,27,25
+Ermac,R,15,120,staged,complete,0,24,0,,24,complete,0,25,0,,26,1,24,25
+Ermac,R,15,29,staged,complete,0,32,0,0,32,complete,0,25,0,0,26,-7,31,25
+Ermac,close R,24,20,staged,complete,0,43,0,0,44,complete,0,49,0,0,50,6,43,49
+Ermac,back B,2,120,live,complete,8,61,20,,59,complete,8,65,11,,66,4,58,65
+Ermac,back B,2,120,staged,complete,8,54,15,,55,complete,8,65,11,,66,11,54,65
+Ermac,back B,2,26,staged,complete,8,63,16,16,63,complete,8,65,11,12,66,2,63,65
+Ermac,back R,3,120,live,complete,8,86,32,43,86,complete,8,74,11,,75,-12,85,74
+Ermac,back R,3,120,staged,complete,8,72,27,,73,complete,8,74,11,,75,2,72,74
+Ermac,back R,3,26,staged,complete,8,80,28,28,80,complete,8,74,11,12,75,-6,80,74
+Ermac,down A,18,120,live,complete,8,35,7,,36,complete,8,45,7,,46,10,36,45
+Ermac,down A,18,120,staged,complete,8,34,8,,36,complete,8,45,7,,46,11,35,45
+Ermac,down A,18,20,staged,complete,8,43,7,8,43,complete,8,45,7,8,46,2,43,45
+Ermac,down B,19,120,live,complete,8,53,13,,56,complete,8,66,11,,67,13,55,66
+Ermac,down B,19,120,staged,complete,8,52,14,,53,complete,8,66,11,,67,14,53,66
+Ermac,down B,19,20,staged,complete,8,60,13,13,60,complete,8,66,11,12,67,6,59,66
+Ermac,down R,20,120,live,complete,8,38,7,,39,complete,8,53,11,,54,15,38,53
+Ermac,down R,20,120,staged,complete,8,37,8,,39,complete,8,53,11,,54,16,38,53
+Ermac,down R,20,20,staged,complete,8,45,7,7,45,complete,8,53,11,12,54,8,45,53
+Ermac,UP A,6,120,live,interrupted,,,,,,complete,18,25,0,,26,,,25
+Ermac,UP A,6,120,staged,complete,18,25,6,,26,complete,18,25,0,,26,0,25,25
+Ermac,UP A,6,30,staged,complete,18,31,6,6,33,complete,18,25,0,0,26,-6,31,25
+Ermac,UP B,7,120,live,complete,18,25,6,,26,complete,18,25,0,,26,0,25,25
+Ermac,UP B,7,120,staged,complete,18,24,6,,25,complete,18,25,0,,26,1,24,25
+Ermac,UP B,7,30,staged,complete,18,24,6,,25,complete,18,25,0,19,26,1,24,25
+Ermac,UP R,7,120,live,complete,18,26,7,,26,complete,18,25,0,,26,-1,25,25
+Ermac,UP R,7,120,staged,complete,18,25,6,,25,complete,18,25,0,,26,0,24,25
+Ermac,UP R,7,30,staged,complete,18,27,6,22,28,complete,18,25,0,19,26,-2,26,25
+Ermac,UP RIGHT A,252,120,live,interrupted,,,,,,complete,22,40,0,21,41,,,40
+Ermac,UP RIGHT A,252,120,staged,complete,22,40,8,,40,complete,22,40,0,,41,0,39,40
+Ermac,UP RIGHT A,252,30,staged,complete,22,40,8,,40,complete,22,40,0,33,41,0,40,40
+Ermac,UP RIGHT B,9,120,live,complete,22,41,10,,43,complete,22,40,0,21,41,-1,42,40
+Ermac,UP RIGHT B,9,120,staged,complete,22,39,8,,41,complete,22,40,0,,41,1,41,40
+Ermac,UP RIGHT B,9,30,staged,complete,22,38,7,,39,complete,22,40,0,,41,2,38,40
+Ermac,UP RIGHT R,9,120,live,complete,22,41,9,,41,complete,22,40,0,21,41,-1,40,40
+Ermac,UP RIGHT R,9,120,staged,complete,22,39,8,,41,complete,22,40,0,,41,1,40,40
+Ermac,UP RIGHT R,9,30,staged,complete,22,38,7,,39,complete,22,40,0,,41,2,39,40
+Ermac,UP LEFT A,252,120,live,interrupted,,,,,,complete,22,40,0,,41,,,40
+Ermac,UP LEFT A,252,120,staged,complete,22,40,7,,40,complete,22,40,0,,41,0,40,40
+Ermac,UP LEFT A,252,30,staged,complete,22,39,8,,41,complete,22,40,0,,41,1,40,40
+Ermac,UP LEFT B,9,120,live,complete,22,40,9,,40,complete,22,40,0,,41,0,39,40
+Ermac,UP LEFT B,9,120,staged,complete,22,39,7,,39,complete,22,40,0,,41,1,38,40
+Ermac,UP LEFT B,9,30,staged,complete,22,38,8,,39,complete,22,40,0,,41,2,38,40
+Ermac,UP LEFT R,9,120,live,complete,22,40,8,,42,complete,22,40,0,,41,0,41,40
+Ermac,UP LEFT R,9,120,staged,complete,22,39,8,,40,complete,22,40,0,,41,1,39,40
+Ermac,UP LEFT R,9,30,staged,complete,22,39,8,,40,complete,22,40,0,,41,1,40,40
+Ermac,special 28,28,120,live,complete,15,54,41,43,56,complete,15,58,41,,59,4,55,58
+Ermac,special 28,28,120,staged,not started,,,,,,complete,15,58,41,,59,,,58
+Ermac,special 28,28,28,staged,not started,,,,,,complete,15,58,41,,59,,,58
+Ermac,special 29,29,120,live,complete,15,75,33,36,74,complete,15,74,32,46,75,-1,73,74
+Ermac,special 29,29,120,staged,not started,,,,,,complete,15,74,32,86,75,,,74
+Ermac,special 29,29,28,staged,not started,,,,,,complete,15,74,32,33,75,,,74
+Noob Saibot,A,12,120,live,complete,0,52,0,,51,complete,0,47,0,,48,-5,50,47
+Noob Saibot,A,12,120,staged,complete,0,42,0,,43,complete,0,47,0,,48,5,42,47
+Noob Saibot,A,12,29,staged,complete,0,50,0,0,51,complete,0,47,0,0,48,-3,50,47
+Noob Saibot,close A,22,20,staged,complete,0,47,0,0,48,complete,0,57,0,0,58,10,47,57
+Noob Saibot,B,14,120,live,complete,0,28,0,,28,complete,0,25,0,,26,-3,27,25
+Noob Saibot,B,14,120,staged,complete,0,21,0,,22,complete,0,25,0,,26,4,21,25
+Noob Saibot,B,14,29,staged,complete,0,21,0,,22,complete,0,25,0,,26,4,21,25
+Noob Saibot,close B,23,20,staged,complete,0,41,0,0,42,complete,0,49,0,0,50,8,41,49
+Noob Saibot,R,15,120,live,complete,0,28,0,,28,complete,0,25,0,,26,-3,27,25
+Noob Saibot,R,15,120,staged,complete,0,21,0,,22,complete,0,25,0,,26,4,21,25
+Noob Saibot,R,15,29,staged,complete,0,29,0,0,30,complete,0,25,0,0,26,-4,30,25
+Noob Saibot,close R,24,20,staged,complete,0,42,0,0,42,complete,0,49,0,0,50,7,41,49
+Noob Saibot,back B,2,120,live,complete,8,60,20,,63,complete,8,65,11,,66,5,62,65
+Noob Saibot,back B,2,120,staged,complete,8,55,16,,56,complete,8,65,11,,66,10,56,65
+Noob Saibot,back B,2,26,staged,complete,8,63,16,17,64,complete,8,65,11,12,66,2,63,65
+Noob Saibot,back R,3,120,live,complete,8,80,31,,83,complete,8,74,11,,75,-6,82,74
+Noob Saibot,back R,3,120,staged,complete,8,73,28,,74,complete,8,74,11,,75,1,73,74
+Noob Saibot,back R,3,26,staged,complete,8,81,29,29,82,complete,8,74,11,12,75,-7,81,74
+Noob Saibot,down A,18,120,live,complete,8,37,7,,37,complete,8,45,7,,46,8,36,45
+Noob Saibot,down A,18,120,staged,complete,8,35,8,,36,complete,8,45,7,,46,10,35,45
+Noob Saibot,down A,18,20,staged,complete,8,44,8,8,45,complete,8,45,7,8,46,1,45,45
+Noob Saibot,down B,19,120,live,complete,8,54,13,,57,complete,8,66,11,,67,12,56,66
+Noob Saibot,down B,19,120,staged,complete,8,53,14,,54,complete,8,66,11,,67,13,53,66
+Noob Saibot,down B,19,20,staged,complete,8,61,14,14,61,complete,8,66,11,12,67,5,60,66
+Noob Saibot,down R,20,120,live,complete,8,39,6,,40,complete,8,53,11,,54,14,39,53
+Noob Saibot,down R,20,120,staged,complete,8,38,8,,39,complete,8,53,11,,54,15,38,53
+Noob Saibot,down R,20,20,staged,complete,8,45,7,8,46,complete,8,53,11,12,54,8,45,53
+Noob Saibot,UP A,6,120,live,complete,18,26,6,,26,complete,18,25,0,,26,-1,25,25
+Noob Saibot,UP A,6,120,staged,complete,18,21,3,,22,complete,18,25,0,,26,4,21,25
+Noob Saibot,UP A,6,30,staged,complete,18,28,3,4,29,complete,18,25,0,0,26,-3,28,25
+Noob Saibot,UP B,7,120,live,complete,18,25,6,,25,complete,18,25,0,,26,0,25,25
+Noob Saibot,UP B,7,120,staged,complete,18,23,3,,22,complete,18,25,0,,26,2,21,25
+Noob Saibot,UP B,7,30,staged,complete,18,23,3,18,24,complete,18,25,0,19,26,2,22,25
+Noob Saibot,UP R,7,120,live,complete,18,26,6,,27,complete,18,25,0,,26,-1,26,25
+Noob Saibot,UP R,7,120,staged,complete,18,21,3,,23,complete,18,25,0,,26,4,22,25
+Noob Saibot,UP R,7,30,staged,complete,18,23,3,18,26,complete,18,25,0,19,26,2,24,25
+Noob Saibot,UP RIGHT A,252,120,live,complete,22,44,9,32,47,interrupted,,,,,,,45,
+Noob Saibot,UP RIGHT A,252,120,staged,complete,22,37,5,,40,complete,22,40,0,,41,3,39,40
+Noob Saibot,UP RIGHT A,252,30,staged,complete,22,37,5,,36,complete,22,40,0,32,41,3,35,40
+Noob Saibot,UP RIGHT B,9,120,live,complete,22,44,8,31,46,complete,22,40,0,22,41,-4,44,40
+Noob Saibot,UP RIGHT B,9,120,staged,complete,22,37,4,,38,complete,22,40,0,,41,3,37,40
+Noob Saibot,UP RIGHT B,9,30,staged,complete,22,37,4,,38,complete,22,40,0,,41,3,37,40
+Noob Saibot,UP RIGHT R,9,120,live,complete,22,45,9,33,45,complete,22,40,0,22,41,-5,43,40
+Noob Saibot,UP RIGHT R,9,120,staged,complete,22,37,5,,37,complete,22,40,0,,41,3,36,40
+Noob Saibot,UP RIGHT R,9,30,staged,complete,22,36,5,,37,complete,22,40,0,,41,4,36,40
+Noob Saibot,UP LEFT A,252,120,live,complete,22,39,7,,39,complete,22,40,0,,41,1,38,40
+Noob Saibot,UP LEFT A,252,120,staged,complete,22,37,6,,39,complete,22,40,0,,41,3,38,40
+Noob Saibot,UP LEFT A,252,30,staged,complete,22,36,5,,38,complete,22,40,0,,41,4,37,40
+Noob Saibot,UP LEFT B,9,120,live,complete,22,41,8,,41,complete,22,40,0,,41,-1,40,40
+Noob Saibot,UP LEFT B,9,120,staged,complete,22,38,5,,40,complete,22,40,0,,41,2,39,40
+Noob Saibot,UP LEFT B,9,30,staged,complete,22,37,5,,38,complete,22,40,0,,41,3,37,40
+Noob Saibot,UP LEFT R,9,120,live,complete,22,42,7,,42,complete,22,40,0,,41,-2,41,40
+Noob Saibot,UP LEFT R,9,120,staged,complete,22,38,5,,40,complete,22,40,0,,41,2,39,40
+Noob Saibot,UP LEFT R,9,30,staged,complete,22,37,5,,38,complete,22,40,0,,41,3,37,40
+Noob Saibot,special 28,28,120,live,complete,15,75,34,47,75,complete,15,74,32,52,75,-1,74,74
+Noob Saibot,special 28,28,120,staged,not started,,,,,,complete,15,74,32,78,75,,,74
+Noob Saibot,special 28,28,28,staged,not started,,,,,,complete,15,74,32,33,75,,,74
+Noob Saibot,special 29,29,120,live,complete,15,111,65,66,109,interrupted,,,,,,,108,
+Noob Saibot,special 29,29,120,staged,not started,,,,,,complete,15,125,70,71,126,,,125
+Noob Saibot,special 29,29,28,staged,not started,,,,,,complete,15,125,70,71,126,,,125

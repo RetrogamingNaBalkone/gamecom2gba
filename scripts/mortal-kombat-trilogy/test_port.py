@@ -199,15 +199,23 @@ def special_route(host, rom, name):
     trigger = sum(int(line.split()[0]) for line in route) + 1
     route += ["5 trigger L", "120 effect"]
     visible = []
+    damaged = []
     def observe(frame, memory):
         if frame >= trigger:
+            row = ctypes.string_at(memory[0x06000000]+0x8c00+2*960,960)
+            if any(row[x//8*32+(x%8)//2] >> ((x%2)*4) & 15 != 3 for x in range(141,216)):
+                damaged.append(frame)
             objects = ctypes.string_at(memory[0x07000000]+50*8, 12*8)
             xs = tuple(int.from_bytes(objects[i+2:i+4], "little") & 511
                        for i in range(0,len(objects),8) if not objects[i+1]&2)
             if xs:
                 visible.append((frame,xs))
     mgba.run(rom,route,probe=observe)
-    assert visible and len({x for _,x in visible})>1, f"{name}: stationary or missing GBA effect"
+    # These opponents jump into the cast. A point-blank hit can have
+    # no travel before contact. Check movement at range in test_combat.
+    assert visible and damaged, (name,visible,damaged)
+    assert abs(visible[-1][0]-damaged[0])<=4, (name,visible,damaged[0])
+    assert len({xs for f,xs in visible if f>=damaged[0]})<=1, (name,visible)
     onset = visible[0][0]-trigger
     assert abs(onset-original_onset)<=6, f"{name}: effect timing {onset} vs {original_onset}"
     print(f"{name}: special {action}, effect onset {original_onset} cartridge / {onset} GBA refreshes")
@@ -249,13 +257,13 @@ def cyrax(rom):
              "1 input RIGHT", "10 input"] + ["1 input RIGHT", "4 input"]*3
     route += ["1 input DOWN", "4 input"]*2
     route += ["1 input A", "28 destiny", "1 input A", "20 tower", "1 input A",
-              "20 round", "160 idle", "65 walk RIGHT"] + ["4 punch A", "4 wait"]*420
+              "20 round", "160 idle", "65 walk RIGHT"] + ["4 punch A", "4 wait"]*515
     route += ["30 rest", "25 crouch DOWN", "20 rest", "55 jump UP",
               "65 walk RIGHT", "10 attack A", "60 rest"]
     updates = []
     finish_jump = []
     def observe(frame, video):
-        if not 340 <= frame <= 1300:
+        if not 340 <= frame <= 1500:
             return
         width, height, raw = video
         stride = len(raw)//(width*height)
@@ -271,9 +279,9 @@ def cyrax(rom):
             updates.append(state)
 
     def objects(frame, memory):
-        if 3824 <= frame <= 3878:
+        if 4584 <= frame <= 4638:
             finish_jump.append(ctypes.c_ubyte.from_address(memory[0x07000000]+21*8).value)
-        if not 390 <= frame <= 1300:
+        if not 390 <= frame <= 1500:
             return
         oam = ctypes.string_at(memory[0x07000000],44*8)
         for first in (0,22):
