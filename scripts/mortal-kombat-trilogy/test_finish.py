@@ -46,7 +46,10 @@ def align_fixture(mem, fighter, opponent):
 
 
 def fight(rom, core, fighter, reference=None, fixture=False, lead_in=0):
-    wait = WAITS.get(fighter,20)
+    # Keep the recorded fixture opponent. For the live DANGER check
+    # the current Noob route finishes with 8 HP against Cyrax.
+    # Noob vs Mileena ends at 13 HP with the timed Aggressor bonus.
+    wait = 31 if fighter==12 and not fixture and not reference else WAITS.get(fighter,20)
     lines = ["30 legal","1 input START","4 menu","1 input A","20 select"]
     for key in KEYS[:ORDER.index(fighter)]:
         lines += ["1 input "+key,"8 settle"]

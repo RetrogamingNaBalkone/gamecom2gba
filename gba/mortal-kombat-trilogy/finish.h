@@ -74,7 +74,7 @@ static int brutality(struct Match *m,struct Fighter *winner,struct Fighter *lose
     // observes the third pose (CE/E0=4) and switches to victory.
     if(winner->action==18) {
         if(loser->action!=MOVE_TUMBLE && (winner->step>=2 ||
-           (winner->frame[6] && loser->action==25))) {
+           (body_frame(winner)[6] && loser->action==25))) {
             blood_hit(m,winner,loser);
             sound(6);
             action(loser,MOVE_TUMBLE);
@@ -82,7 +82,7 @@ static int brutality(struct Match *m,struct Fighter *winner,struct Fighter *lose
         if(winner->step>=2) return 0;
         advance(winner);
         return 1;
-    } else if(winner->frame[6] && !winner->landed && loser->action==25) {
+    } else if(body_frame(winner)[6] && !winner->landed && loser->action==25) {
         blood_hit(m,winner,loser);
         sound(6);
         action(loser,winner->action==MOVE_HIGH_KICK?36:MOVE_HIT);
@@ -128,7 +128,7 @@ static void finish_phase(struct Match *m,int keys,int pressed)
     struct Fighter *winner=m->wins>=2?&m->player:&m->cpu;
     struct Fighter *loser=winner==&m->player?&m->cpu:&m->player;
     if(m->finishing==1) {
-        if(controllable(winner->action)) winner->facing=winner->x<=loser->x?1:-1;
+        face_pair(winner,loser,0);
         if(!m->finish_move) {
             if(winner==&m->player || m->linked) m->finish_move=finish_command(m,winner,keys,pressed);
             else if(m->finish_wait==60 && random_byte(m)>180) m->finish_move=30;
@@ -164,12 +164,12 @@ static void finish_phase(struct Match *m,int keys,int pressed)
             }
         } else if(winner==&m->player || m->linked) {
             int dx=(loser->x-winner->x)/16;
-            control(winner,keys,pressed,dx<0?-dx:dx);
+            control(m,winner,keys,pressed,dx<0?-dx:dx);
             contact(winner,loser,m,winner);
             update_effect(winner,loser,&m->effects[winner==&m->cpu],m);
         }
         if(m->finishing==1 && ++m->finish_wait<468) {
-            int previous_x=winner->x;
+            int previous_x=winner->x,previous_y=winner->y;
             advance(winner);
             // At the stage boundary the camera moves the loser by the
             // unconsumed fraction of the backward step (22:6F21, 6F41).
@@ -181,6 +181,7 @@ static void finish_phase(struct Match *m,int keys,int pressed)
             }
             advance(loser);
             if(loser->action==MOVE_IDLE) action(loser,25);
+            if(previous_y<155*16 && winner->y==155*16) face_pair(winner,loser,1);
             return;
         }
     }
@@ -217,7 +218,7 @@ static void finish_phase(struct Match *m,int keys,int pressed)
         }
     }
     // A command still approaching its target at timeout never executed.
-    if(m->finishing==1) m->finish_move=0;
+    if(m->finishing==1) { m->finish_move=0; defeat(loser); }
     m->finishing=0;
     m->over=1;
     winner->y=155*16;

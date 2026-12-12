@@ -27,7 +27,7 @@ Open `build/mortal-kombat-trilogy/candidate/mortal-kombat-trilogy.gba` in mGBA o
 
 On the original selection grid the dragon emblems remain visible after both unlock codes. The name and animated model identify the highlighted fighter.
 
-A is the single punch button. Distance selects a close or standing punch. Crouch first, keep holding Down and press A for the uppercut, B or R for a crouching kick, or L for a low block. Press A in the air for a jumping punch. B and R select high and low kicks. During **Finish Him** or **Finish Her**, the winner can still move, jump, crouch, block and attack. Releasing all controls for 15 refreshes clears partial finishing commands in the port.
+A is the single punch button. Distance selects a close or standing punch. Press Down + A for an uppercut, Down + B or R for a crouching kick, or Back + R for a sweep. You can press the direction and attack together. Crouch first and hold Down + L for a low block. Press A in the air to punch or B or R to kick. You can press the attack together with Up. For a diagonal jump, hold a side and press Up, or hold Up and add a side within five ticks (about 83 ms). Motaro and Shao Khan have no air attacks on the cartridge. B and R select high and low kicks. During **Finish Him** or **Finish Her**, the winner can still move, jump, crouch, block and attack. Releasing all controls for 15 refreshes clears partial finishing commands in the port.
 
 Select **Mortal Kombat**, choose a fighter and confirm a ladder. The floor display shows the upcoming opponents. Win two rounds to advance. After a loss, press an action button during the countdown to return to fighter selection. Winning the last bout plays the cartridge's Victory animation.
 
@@ -62,10 +62,12 @@ Use `--screenshots DIRECTORY` to retain comparison images. Tests otherwise remov
 
 | Check | Result |
 |---|---|
+| Attack and knockout build | 2,980,664 bytes, original palette. SHA-256 `0c34dda937238d6aa16f2957155892a206df2d028e70826f0acaad9a9f6fb903`. |
+| Jump attack build | 2,979,232 bytes with the default palette. SHA-256 `620c5f6d2ca2015c11ae5723045149c49ce9a4f6bcb9c85024e1e152a19f9d15`. |
 | [Palette build](../palettes.md) | 2,978,028 bytes with the default palette. SHA-256 `a19f572eec596609a27735fc39e5c9ba8364e8cb65f85bf168fa4808d5de8277`. |
 | Pre-palette control | 2,977,576 bytes. SHA-256 `4ffc94b15e184d04a6a9c3f9f891130b611844ba1296cbc4598515dbadedf9f1`. |
 | Opening story | Cold boot, no input after launching the cartridge. Tigerbyte showed full contrast at refresh 2125 and the menu at 2172. The previous mGBA build (`152ed206`) switched at 663 and 709. The port deliberately extends the hold to 720 refreshes (663 through 1382). A and Start each reached the menu when pressed after 800 refreshes. |
-| Low-health victory | In silent mGBA, `test_finish.py ROM 12` wins as Noob Saibot with 6 HP by keypad. DANGER remains during FINISH HIM and clears on the first WINS frame for all four finishes and the timeout. The previous build (`a08054d8`) retained it. Physical GBA verification is pending. |
+| Low-health victory | In silent mGBA, `test_finish.py ROM 12` wins as Noob Saibot with 8 HP by keypad. DANGER remains during FINISH HIM and clears on the first WINS frame for all four finishes and the timeout. The previous build (`a08054d8`) retained it. Physical GBA verification is pending. |
 | Running | Tigerbyte and mGBA, Reptile on Novice. Both covered 16 pixels in 16 refreshes. The GBA test covers all 13 fighters and eight special commands containing a double forward. |
 | Ermac and Noob Saibot | Both reached the first bout from independent cold starts. Their selected names matched cartridge LCD masks, names persisted into the HUD and both sides dealt damage. Foreground floor and rear masonry sample regions were compared against the original. |
 | Special commands | Ermac action 29 produced the first effect after 33 refreshes on game.com and 34 on GBA. Noob Saibot action 28 produced it after 32 on game.com and 34 on GBA. |
@@ -235,8 +237,40 @@ The [cartridge audit](cartridge-audit.md) found no requests for these samples. T
 
 The USA cartridge's Shao Kahn directory at `0x4FB57` has 26 populated slots and 29 distinct poses. The hands-on-hips pose at `0x4FCA0` is action 27, shared by selection confirmation and victory (`23:7339`, `7349`, `7DC5`, `7DD6`). The AI at `22:71AC–71DA` selects attacks and specials 28 and 29. No separate taunt was found. Replaying Noob's Novice route in stock Tigerbyte through refresh 20,614 and releasing all buttons for 3,600 refreshes showed action 27 only after Noob lost the round. Selection and victory retain their existing audio.
 
-`test_voices.py ROM` matches PCM from the mGBA libretro stereo stream at 65,536 Hz against the converted clips. An uppercut that reduced 75 HP to 67, the laugh command and a 75–0 win scored 0.923, 0.989 and 0.998 respectively. A miss, a single Down and a 65–0 win all scored below 0.54.
+`test_voices.py ROM` matches PCM from the mGBA libretro stereo stream at 65,536 Hz against the converted clips. An uppercut that reduced 75 HP to 67, the laugh command and a 75–0 win scored 0.942, 0.991 and 0.995 respectively. A miss, a single Down and a 65–0 win all scored below 0.54.
 
 ## Fidelity limits
 
 The native AI uses distance, stance, projectile and attack rules from the inspected handlers. Its decisions and the tournament order can differ from a cartridge replay. Exact timing of all special moves, finishing effects and victim reactions across all 13 fighters has not been established. Some menu transitions and sound triggers still differ.
+
+## Jump attack regression
+
+Run `python scripts/mortal-kombat-trilogy/test_combat.py dist/mortal-kombat-trilogy.gba` with the original cartridge and BIOS archives installed. The tests use silent Tigerbyte and mGBA sessions. Physical controls remain unverified.
+
+Bank `22:624C` routes jumps 4, 5 and 10 to `6487` or `64D7`. The cartridge selects replacement body pieces through `22:6C35` and `20:52CC`. The port keeps the jump clock and direction and uses the active attack pose for both OBJ tiles and collision boxes. It maps the diagonal punch (CB=FC) to punch 6. The GBA buffers early taps, allows a five-tick roll onto the diagonal and spreads the floor correction over the descent, including a knockdown after an aerial hit. The cartridge can ignore early input before C5 reaches 110, locks direction at takeoff and can snap to ground at timeout. Pose timing and CPU contacts can differ.
+
+Cold boot as Reptile on Novice. After the last ladder confirmation wait 278 refreshes on game.com or 160 after leaving the tower on GBA. Count the first Up sample as zero and hold each attack for six refreshes.
+
+* Hold Up for 30 refreshes and press B. The previous GBA image rose again to Y=20 and went from Y=59 to 155 at refresh 79. Both the cartridge and the corrected GBA image return to idle at 43. The new GBA image passes Y=141 at 40. The first 41 frame pairs all changed on both GBA builds.
+* Hold Up+Left for 22 refreshes and press B. The previous port reversed toward the opponent. Both new and original runs keep moving left until the stage edge. The GBA returns to idle at 62 and the cartridge at 60.
+* Hold Up+Right for 26 refreshes and press B. On mGBA the visible kick connects with Noob Saibot at 39. Health goes 75, 70, 70 over refreshes 38-40 and Noob enters tumble 38. The observed cartridge opponent avoided the hit. The first 41 frame pairs changed 41 times before and 40 times after the fix. Over 90 refreshes the counts were 90 and 87 as the new jump ends at 62 instead of 92.
+* A one-refresh tap of A, B or R after 16 refreshes of Up, Up+Left or Up+Right activated the attack in all 99 mGBA combinations across the 11 non-boss fighters. The automated test also checks simultaneous inputs, late direction changes, repeated buttons, boss exclusions and a punch interrupted by an airborne hit.
+
+## Attack timing, landing and knockout
+
+These are deliberate changes to the cartridge controls. Keypad attacks work on either side in a linked fight. Computer decisions and scripted finishing sequences keep their previous attack timing. Physical GBA and cable verification are pending.
+
+* On the Reptile Novice opening, hold Down or Back for eight refreshes, then add the attack. In Tigerbyte the first marked uppercut pose (18) followed the action change by about nine refreshes. The sweep (3) took 31. The previous mGBA build used 12 and 42 ticks. All 11 non-boss fighters on GBA now take 8 and 12 ticks respectively, including when both buttons arrive together. Back + B and the marked crouching kicks also use 12. Cyrax action 19 has no attack marker in its converted poses and retains its previous behavior. The cartridge requires a previous stance at `22:640B` or `22:6431`. Its simultaneous Down + A selects a standing punch.
+* A marked pose can connect for up to 12 ticks. Missing prevents a special cancel. Starting out of range, Reptile can guard again at tick 46 after Down + A and 75 after Back + R (tick zero is the attack input). The corresponding recovery periods after the hit window are 26 and 51 ticks. The port retains the damage rules. With the new timing, walking for 40 refreshes before the voice test catches an airborne opponent. Walking for 44 gives the grounded 75 to 67 hit and Toasty cue.
+* At `20:49EA` the cartridge checks positions at motion completion and resolves equal coordinates at `20:4A18`. Walk right for 40 refreshes, jump forward for six and release. In mGBA Reptile lands at x=129 with Noob at x=85, both previously facing away. Both now face each other on landing. The test checks the OAM flip bits too. On the equivalent cartridge route the CPU interrupted the jump.
+* With Ermac idle on the cartridge, the first loss ran reaction 41 while the winner entered 27. The second loss kept dizzy action 25 even through victory. On GBA, a zero-health round loss or an expired Finish Him window now plays the loser's cartridge collapse (26) through its last pose. The camera makes room for the fallen body near a wall. Finish Him still permits commands, and completed finishers retain their own victim poses. The idle Reptile regression checks two losses, including the displayed tiles at the edge of the arena.
+
+Compared with the jump attack build, the ROM grew by 1,432 bytes. In silent mGBA the 40-refresh approach and forward jump changed 103 of 117 frame pairs (previously 104). The opening sweep changed 87 of 103 (previously 65). The two idle losses changed 1,597 of 4,359 (previously 1,555). These counts include stationary poses. Noob and Ermac still show 59 changes in 59 forward jump intervals.
+
+## Holding Down
+
+On the USA cartridge, `22:6431` routes held Down through `22:653C` and `22:65CD`. Action 17 contains both the crouch and the rise. The keypad now holds the first pose. Pressing Down again during the rise immediately restores the low pose.
+
+Cold boot, Reptile, Novice, first fight. Count the first Down sample as zero, hold for 44 refreshes and release for 36. The previous mGBA build (`0c34dda937238d6aa16f2957155892a206df2d028e70826f0acaad9a9f6fb903`) rose at 16 and crouched again at 33. Tigerbyte rose at 55 and returned to idle at 68. The corrected mGBA build (`396e3282687aa81c46e1685961697e64c5ce9b0200330b77170e0f153020228a`) rose at 54 and returned to idle at 68. The combat regression checks the action, pose and OBJ tiles for all 11 fighters with crouch animations. Physical GBA testing is pending.
+
+See the [combat rules audit](combat-rules.md) for the Aggressor timer, projectile limits, CPU reactions and Hard ladder replay.

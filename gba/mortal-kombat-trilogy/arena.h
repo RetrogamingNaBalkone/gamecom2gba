@@ -36,6 +36,29 @@ static void arena_draw(struct Arena *a)
         a->previous[layer]=start;
     }
 }
+// Action 26 can extend up to 72 pixels behind the standing origin.
+// Frame the full body during the fall, even at a hard camera stop.
+static void frame_defeat(struct Arena *a,struct Match *m)
+{
+    struct Fighter *loser=m->player.action==MOVE_DEFEAT?&m->player:&m->cpu;
+    if(loser->action!=MOVE_DEFEAT) return;
+    struct Fighter *winner=loser==&m->player?&m->cpu:&m->player;
+    const uint8_t *pose=loser->frame;
+    for(int i=loser->step+1;i<loser->sequence[0];i++) pose+=16+4*pose[5];
+    int shift=0;
+    for(int part=0;part<2;part++) {
+        const uint8_t *box=pose+7+4*part;
+        int x=(int8_t)box[0],w=box[2];
+        int left=(loser->x>>4)+(loser->facing>0?x:-x-w);
+        shift=clamp(shift,2-left,198-left-w);
+    }
+    if(!shift) return;
+    // Shao Khan has a single pose, already prone.
+    if(loser->sequence[0]>1) shift=clamp(shift,-2,2);
+    loser->x+=shift*16;
+    winner->x=clamp(winner->x+shift*16,20*16,180*16);
+    a->camera=clamp(a->camera-shift,0,a->width[1]-200);
+}
 static void arena_follow(struct Arena *a,struct Match *m)
 {
     int left=m->player.x<m->cpu.x?m->player.x:m->cpu.x;

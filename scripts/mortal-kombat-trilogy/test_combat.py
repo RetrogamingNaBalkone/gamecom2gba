@@ -8,7 +8,7 @@ import sys
 from typing import NamedTuple
 from uuid import uuid4
 
-from test_animations import KEYS, ORDER, SLOTS, records
+from test_animations import KEYS, ORDER, SLOTS, records, reference
 from test_specials import opening, t
 
 
@@ -20,9 +20,10 @@ class State(NamedTuple):
     victim_move: int
     victim_hp: int
     opponent: int
+    y: int
 
 
-def cartridge(host, fighter, motion):
+def cartridge(host, fighter, motion, inspect=None):
     lines = opening(fighter)
     for length, keys in motion:
         lines += ["1 watch "+keys]*length
@@ -33,11 +34,13 @@ def cartridge(host, fighter, motion):
         if label == "watch":
             p = i*t.reference.SNAPSHOT+32000
             assert data[p+0xca] == fighter
-            result.append(State(*(data[p+j] for j in (0xcb,0xc4,0x272,0x27b,0xdd,0x273,0xdc))))
+            if inspect:
+                inspect(memoryview(data)[p:p+4096])
+            result.append(State(*(data[p+j] for j in (0xcb,0xc4,0x272,0x27b,0xdd,0x273,0xdc,0xc5))))
     return result
 
 
-def native(rom, fighter, motion):
+def native(rom, fighter, motion, inspect=None):
     lines = ["30 legal","1 input START","4 menu","1 input A","20 select"]
     for key in KEYS[:ORDER.index(fighter)]:
         lines += ["1 input "+key,"8 settle"]
@@ -48,8 +51,11 @@ def native(rom, fighter, motion):
         lines.append(f"{length} input {buttons}")
     result = []
     offset = None
-    guards = {move:b"".join(tile for _,_,tile in next(records(rom,fighter,move)))
+    guards = {move:b"".join(tile for _,_,tile in next(records(rom,fighter,move),()))
               for move in (13,21)}
+
+    air = {move:{b"".join(tile for _,_,tile in pose) for pose in list(records(rom,fighter,move))[1:]}
+           for move in (6,7,9)} if any("UP" in keys for _,keys in motion) else {}
 
     def observe(frame, memory):
         nonlocal offset
@@ -69,16 +75,176 @@ def native(rom, fighter, motion):
             assert len(matches)==1, matches
             offset = matches[0]
         a = (ctypes.c_int32*54).from_address(bank+offset)
+        if inspect:
+            inspect(a,memory)
+        if a[20] in air and result and result[-1].move==a[20]:
+            oam = ctypes.string_at(memory[0x07000000],22*8)
+            count = sum(not oam[i*8+1]&2 for i in range(22))
+            assert ctypes.string_at(memory[0x06000000]+0x10000,512*count) in air[a[20]], (frame,a[20])
         if a[20]==34 and result and result[-1].move==34 and a[22]>2:
             guard = next((s.move for s in reversed(result) if s.move!=34),0)
             if guard in guards:
                 oam = ctypes.string_at(memory[0x07000000],22*8)
                 count = sum(not oam[i*8+1]&2 for i in range(22))
                 assert ctypes.string_at(memory[0x06000000]+0x10000,512*count)==guards[guard], (frame,guard)
-        result.append(State(a[20],a[17]//16,a[23],a[25],a[47],a[50],a[36]))
+        result.append(State(a[20],a[17]//16,a[23],a[25],a[47],a[50],a[36],a[18]//16))
 
     t.mgba.run(rom,lines,probe=observe)
     return result
+
+
+def held_crouch(rom, host):
+    # Action 17 includes both the low stance and the rise. Checking CB
+    # alone missed a periodic return to the rising pose while holding Down.
+    motion = [(44,"DOWN"),(36,"")]
+    cart = reference(host,3,17,[f"{n} input {keys}" for n,keys in motion])
+    assert all((move,step)==(17,0) for move,step,_ in cart[:44])
+    rise = next(i for i,row in enumerate(cart) if row[:2]==(17,1))
+    idle = next(i for i,row in enumerate(cart) if row[0]==0)
+    for fighter in ORDER:
+        if fighter in (9,10):
+            continue
+        low, high = (b"".join(tile for _,_,tile in pose) for pose in records(rom,fighter,17))
+        frames = []
+
+        def watch(a,memory):
+            tiles = memory[0x06000000]+0x10000
+            frames.append((a[20],a[21],ctypes.string_at(tiles,len(low))==low,
+                           ctypes.string_at(tiles,len(high))==high))
+
+        native(rom,fighter,motion,watch)
+        assert all(row[:2]==(17,0) for row in frames[:44]), fighter
+        assert all(row[2] for row in frames[2:44]), fighter
+        up = next(i for i,row in enumerate(frames) if row[:2]==(17,1))
+        end = next(i for i,row in enumerate(frames) if row[0]==0)
+        assert abs(up-rise)<=2 and abs(end-idle)<=2 and frames[up+2][3], (fighter,up,end)
+    frames.clear()
+    native(rom,3,[(24,"DOWN"),(14,""),(28,"DOWN")],
+           lambda a,m: frames.append((a[20],a[21])))
+    assert frames[37]==(17,1) and all(row==(17,0) for row in frames[38:])
+    print("Held crouch, release and re-press passed",flush=True)
+
+
+def jumps(play, gba):
+    # Reptile, Novice. On the cart, the diagonal punch writes FC to CB.
+    for direction,delay,key,attack in (("UP",30,"B",7),("UP LEFT",22,"B",9),
+                                       ("UP",18,"A",6),("UP RIGHT",26,"B",9)):
+        trace = play(3,[(delay,direction),(6,key),(50,"")])
+        assert trace[delay+1].move==attack, (direction,key,trace[delay:delay+3])
+        if direction=="UP" and key=="A":
+            continue  # The CPU can interrupt this punch.
+        end = next(i for i,s in enumerate(trace) if s.move==0)
+        assert abs(end-(43 if direction=="UP" else 61))<=3, (direction,end)
+        flight = trace[:end+1]
+        assert min(s.y for s in flight)>35 and flight[-1].y==155
+        if direction=="UP LEFT":
+            assert max(s.x for s in flight[delay:])<=flight[delay].x
+        if gba:
+            assert max(b.y-a.y for a,b in zip(flight,flight[1:]))<=13
+            if direction=="UP RIGHT":
+                hit = next(i for i,s in enumerate(flight) if s.victim_hp<75)
+                assert [s.victim_hp for s in flight[hit-1:hit+2]]==[75,70,70]
+                assert flight[hit-1].move==9 and flight[hit].victim_move==38
+    if not gba:
+        return
+    for side,move in (("LEFT",4),("RIGHT",10)):
+        for delay in (1,3,5,6):
+            trace = play(3,[(delay,"UP"),(12,"UP "+side)])
+            assert trace[-1].move==(move if delay<=5 else 5), (side,delay,trace)
+        assert play(3,[(3,side),(6,side+" UP")])[-1].move==move
+    for key,attack in (("A",6),("B",9),("D",9)):
+        trace = play(3,[(1,"UP RIGHT "+key),(18,""),(2,"A B"),(8,"")])
+        assert all(s.move==attack for s in trace[17:25]), (key,trace)
+    trace = play(3,[(4,"UP RIGHT"),(6,"A"),(90,"")])
+    land = next(i for i,s in enumerate(trace) if s.move==37)
+    assert trace[land-1].move==38 and trace[land-1].y>=145
+    for boss in (9,10):
+        trace = play(boss,[(8,"UP"),(4,"A"),(4,"B")])
+        assert all(s.move==5 for s in trace)
+    print("Jump attacks, diagonal rolls, airborne contact and landings passed",flush=True)
+
+
+def combat_rules(rom,host):
+    # 22:62A3 refuses another special until the previous shot retires.
+    # A different opening opponent changes how long the hit reaction lasts.
+    for fighter,move,side in ((12,28,"RIGHT"),(11,29,"LEFT")):
+        motion = [(5,key) for key in ("DOWN","DOWN "+side,side,"C")]*10
+        cart_fx, gba_fx = [], []
+        def watch(a,memory):
+            # First effect's sequence pointer, after the two fighters.
+            gba_fx.append(bool(ctypes.c_uint32.from_address(ctypes.addressof(a)+216+4).value))
+        original = cartridge(host,fighter,motion,lambda r:cart_fx.append(bool(r[0xcc]&16)))
+        port = native(rom,fighter,motion,watch)
+        for trace,fx in ((original,cart_fx),(port,gba_fx)):
+            starts = [i for i in range(1,len(trace)) if trace[i].move==move and trace[i-1].move!=move]
+            assert len(starts)>=2 and starts[0]==15, (fighter,starts)
+            assert fx[95] and trace[95].move!=move and not fx[starts[1]], (fighter,starts)
+            assert trace[95].victim_hp==57, trace[95]
+            print("Projectile",fighter,starts,flush=True)
+
+    # Check each side separately. Use the actual simulated refreshes, excluding
+    # pauses. Another hit at full charge must not restart the expiration clock.
+    for fighter,keys in ((6,[(5,"RIGHT A"),(5,"RIGHT")]*220),(3,[(1950,"DOWN C")])):
+        meters = []
+        cartridge(host,fighter,keys,lambda r:meters.append(r[0x27b if fighter==6 else 0x27c]))
+        full = meters.index(70)
+        end = meters.index(0,full)
+        assert 74 in meters[full:end] and 200<=end-full<=210, (fighter,full,end)
+        meters.clear()
+        trace = native(rom,fighter,keys,lambda a,m:meters.append(a[25 if fighter==6 else 52]))
+        start = meters.index(70)
+        reset = meters.index(0,start)
+        assert reset-start==206 and trace[reset].hp and trace[reset].victim_hp
+        hit = meters.index(7,reset)
+        if fighter==6:
+            assert trace[hit-1].victim_hp-trace[hit].victim_hp==5
+        else:
+            assert trace[hit-1].hp-trace[hit].hp==1
+        print("Aggressor",fighter,"cart / GBA",end-full,reset-start,flush=True)
+
+
+def response(rom):
+    # Reptile starts out of range. Try to cancel the miss with Back,
+    # Forward, R, then hold guard. Timers are sampled after advance().
+    for keys,move,startup,recovery in (("DOWN A",18,8,26),("LEFT B",2,12,42),
+                                       ("LEFT D",3,12,51),("DOWN B",19,12,43),
+                                       ("DOWN D",20,12,30)):
+        frames = []
+        def watch(a, memory):
+            frames.append((a[10],rom[a[0]-0x08000000+6]))
+        motion = [(1,keys),(22,""),(3,"LEFT"),(3,"RIGHT"),(3,"D"),(50,"C")]
+        trace = native(rom,3,motion,watch)
+        first = next(i for i,(_,active) in enumerate(frames) if active)
+        assert first+1==startup and frames[first][0]==12, (keys,first)
+        assert frames[first+12][0]==-1
+        end = startup+12+recovery-1
+        assert all(s.move==move and s.victim_hp==75 for s in trace[:end]), keys
+        assert trace[end].move==0 and trace[end+1].move==13, (keys,trace[end:end+2])
+
+    turns = []
+    def facing(a, memory):
+        flips = tuple(bool(ctypes.c_ushort.from_address(
+            memory[0x07000000]+slot*8+2).value&4096) for slot in (21,43))
+        turns.append((a[17]>a[44],a[19],a[46],flips))
+    trace = native(rom,3,[(40,"RIGHT"),(6,"UP RIGHT"),(60,"")],facing)
+    land = next(i for i in range(46,len(trace)) if trace[i].move==0)
+    assert trace[land-1].move==10 and trace[land].y==155
+    assert turns[land][:3]==(True,-1,1) and turns[land+1][3]==(True,False), turns[land:land+2]
+
+    # Let the CPU win. The first knockout and the expired finish window
+    # must both display the cartridge's final defeat pose on the floor.
+    fallen = b"".join(tile for _,_,tile in list(records(rom,3,26))[-1])
+    visible = []
+    def defeat(a, memory):
+        visible.append(a[20]==26 and a[18]==155*16 and a[17]>=56*16 and
+                       ctypes.string_at(memory[0x06000000]+0x10000,len(fallen))==fallen)
+    # A short approach selects a replay where the CPU lets Finish Him expire.
+    trace = native(rom,3,[(15,"RIGHT"),(4850,"")],defeat)
+    starts = [i for i,s in enumerate(trace) if s.move==26 and trace[i-1].move!=26]
+    assert len(starts)==2 and trace[starts[1]-1].move==25, starts
+    for i in starts:
+        assert trace[i].hp==0 and len(visible)>=i+120 and all(visible[i+60:i+120]), i
+    print("Startup, whiff recovery, crossover facing and both defeat poses passed",flush=True)
 
 
 def verify(play):
@@ -138,6 +304,11 @@ if __name__=="__main__":
     stage.mkdir(parents=True)
     try:
         host = t.cartridge_host(stage)
+        combat_rules(rom,host)
+        held_crouch(rom,host)
+        response(rom)
+        jumps(lambda f,m: native(rom,f,m), True)
+        jumps(lambda f,m: cartridge(host,f,m), False)
         print("Tigerbyte")
         verify(lambda f,m: cartridge(host,f,m))
         print("mGBA")

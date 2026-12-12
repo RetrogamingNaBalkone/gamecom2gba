@@ -194,7 +194,10 @@ void play(void)
             for(unsigned step=0;step<ticks;step++) {
                 match_tick(&match,keys,step?0:pressed,second,step?0:edges);
                 if(match.frames==0) arena_init(&arena,(1+match.floor)%10);
-                if(!match.paused && !match.over) arena_follow(&arena,&match);
+                if(!match.paused) {
+                    if(match.over) frame_defeat(&arena,&match);
+                    else arena_follow(&arena,&match);
+                }
             }
             arena_draw(&arena);
             draw_fighter(&match.player,0);

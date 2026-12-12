@@ -14,8 +14,10 @@ static int decision_threshold(const struct Match *m)
     if(step>6 && m->player.hp>=m->cpu.hp) step*=3;
     return (base[m->difficulty]+step)&255;
 }
-static void cpu_special(struct Fighter *cpu,int move)
+static void cpu_special(struct Match *m,int move)
 {
+    struct Fighter *cpu=&m->cpu;
+    if(effect_active(m,cpu)) return;
     action(cpu,move);
     sound(9);
 }
@@ -29,12 +31,14 @@ static void opponent_input(struct Match *m,int distance)
     int close=cpu->cart_id==9?42:32;
     int threshold=decision_threshold(m);
     if(m->think>0) { m->think--; return; }
-    // At 6D34 the two upper settings also check incoming shots at range.
-    if(m->difficulty>=2 && m->effects[0].sequence) {
-        int gap=(m->effects[0].x-cpu->x)*cpu->facing;
-        if(gap>=-10*16 && gap<44*16 && random_byte(m)<=0x80) {
-            action(cpu,random_byte(m)<0x80?MOVE_BLOCK:MOVE_LOW_BLOCK);
-            m->think=8;
+    // 22:6E62 tests the projectile flag during casting, before emission.
+    // 6E34 sends C (guard), 6E94 sends B+D (B takes priority at 63EC).
+    if(m->difficulty>=2 && casts_projectile(p)) {
+        int x=p->emitted?m->effects[0].x:p->x;
+        if((x-cpu->x)*p->facing<=10*16 &&
+           (cpu->action==MOVE_BLOCK || random_byte(m)<=0x80)) {
+            int key=cpu->action==MOVE_BLOCK || random_byte(m)<0x80?512:B|256;
+            control(m,cpu,key,key,distance);
             return;
         }
     }
@@ -42,7 +46,7 @@ static void opponent_input(struct Match *m,int distance)
     // 6F6B checks the health deficit before the distance branches.
     if(p->hp-cpu->hp>30 && random_byte(m)>=0x60 && (cpu->cart_id!=10 || distance<60)) {
         int move=cpu->cart_id==9?(distance<=60?28:29):(random_byte(m)&1?28:29);
-        cpu_special(cpu,move);
+        cpu_special(m,move);
         return;
     }
     // Bank 22:6DF0 backs out to the 60-pixel band after a successful attack.
@@ -69,14 +73,14 @@ static void opponent_input(struct Match *m,int distance)
                 return;
             }
         }
-        control(cpu,forward,0,distance);
+        control(m,cpu,forward,0,distance);
         return;
     }
     if(cpu->action==MOVE_FORWARD) action(cpu,MOVE_IDLE);
     unsigned roll=random_byte(m);
     if(cpu->cart_id==9 || cpu->cart_id==10) {
-        if(roll>0x99) cpu_special(cpu,roll>0xcc?28:29);
-        else { int key=roll<=0x33?A:roll<=0x66?B:256; control(cpu,key,key,distance); }
+        if(roll>0x99) cpu_special(m,roll>0xcc?28:29);
+        else { int key=roll<=0x33?A:roll<=0x66?B:256; control(m,cpu,key,key,distance); }
         return;
     }
     if(p->action==3 && roll>0xa0) { action(cpu,MOVE_JUMP); return; }
@@ -86,7 +90,7 @@ static void opponent_input(struct Match *m,int distance)
         int move=roll>=0xf8?28:29;
         if(move==29 && distance>42 && (cpu->cart_id==5 || cpu->cart_id==8)) move=28;
         if(cpu->cart_id==0 && p->x>30*16 && p->x<170*16) move=29;
-        cpu_special(cpu,move);
+        cpu_special(m,move);
     } else if(roll>=0xa0 && distance<=30) {
         action(cpu,roll<0xba?18:roll<0xd4?19:20);
     } else if(roll<0x50) {
@@ -94,6 +98,6 @@ static void opponent_input(struct Match *m,int distance)
     } else {
         if(roll>=0x6a && roll<0x84 && distance>28) { action(cpu,MOVE_FORWARD); m->think=4; return; }
         int key=roll<0x6a?A:roll<0x84?B:256;
-        control(cpu,key,key,distance);
+        control(m,cpu,key,key,distance);
     }
 }

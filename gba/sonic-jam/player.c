@@ -217,9 +217,39 @@ static void settle(void)
     else ram[DX]--;
 }
 
+static int normal_stride(void)
+{
+    if (ram[STATE] & 0x0b) return 0;
+    return ram[ACTION] == 1 || ram[ACTION] == 0x1a || ram[ACTION] == 2;
+}
+
+/* A released pad coasts farther than a deliberate reversal. Keep the
+ * cartridge skid pose and sound at full speed, but let the player leave
+ * the skid after its first two moving frames. */
+static void brake_stride(int reverse)
+{
+    if (!normal_stride()) { decay(); return; }
+    int speed = (ram[VX] & 31) - (reverse ? 8 : 5);
+    if (reverse && speed > 8) speed = 8;
+    ram[VX] = (ram[VX] & 0xc0) | (speed > 0 ? speed : 0);
+    if (reverse) ram[SLOPE] = 0;
+}
+
 /* 29:676A: the frame's velocity pair from the action record. */
 static void frame_velocity(void)
 {
+    /* With no momentum left, face the requested direction before the
+     * direction test, including the first input away from a boundary. */
+    int skid_done = ram[ACTION] == 0xb && !(ram[STATE] & 0x0b) && (ram[VX] & 31) <= 2;
+    if (skid_done || (normal_stride() && !(ram[GROUND] & 7) &&
+                      !(ram[VX] & 31) && !(ram[SLOPE] & 0xfc) &&
+                      (ram[HELD] & 0x0c) && !!(ram[HELD] & 4) != !!(ram[STATE] & 0x10))) {
+        ram[SLOPE] = 0;
+        ram[VX] = ram[HELD] & 4 ? 0x80 : 0;
+        ram[STATE] &= ~0x14;
+        if (ram[HELD] & 4) ram[STATE] |= 0x14;
+        set(1);
+    }
     for (;;) {
         unsigned q = (uint16_t)W(0x229) + 2 * ram[FRAME];
         unsigned vx = rb(0x27, q), vy = rb(0x27, q + 1);
@@ -244,19 +274,20 @@ static void frame_velocity(void)
                 goto take;
             }
             /* 29:67B5 */
-            if (!(ram[HELD] & 0x0c)) { decay(); apply = 0; goto vertical; }
+            if (!(ram[HELD] & 0x0c)) { brake_stride(0); apply = 0; goto vertical; }
             unsigned dir = ram[STATE] & 0x14;
             int against = dir == 0 || dir == 0x14 ? (ram[STATE] & 4) != 0 : (ram[STATE] & 0x10) != 0;
             if (against && !(ram[HELD] & 8)) goto forward;
             if (!against && (ram[HELD] & 8)) goto forward;
-            if ((ram[PRESSED] & 0x0c) && ram[ACTION] == 2 && !(ram[GROUND] & 7)) {
+            if ((ram[PRESSED] & 0x0c) && !(ram[GROUND] & 7) &&
+                (ram[ACTION] == 2 || (normal_stride() && (ram[VX] & 31) >= 16))) {
                 ram[ACTION] = 0xb;
                 set_action(1);
                 ram[STATE] = (ram[STATE] & ~4) | (ram[STATE] & 0x10 ? 4 : 0);
                 sound(0x81);
                 continue;
             }
-            decay();
+            brake_stride(1);
             settle();
             apply = 0;
             goto vertical;
@@ -292,10 +323,59 @@ launch:
     }
 }
 
+/* Only assist active walking/running in the direction of travel. */
+static int running_with_pad(int left)
+{
+    if (!normal_stride()) return 0;
+    if ((ram[HELD] & 0x0c) != (left ? 4 : 8)) return 0;
+    return !(ram[VX] & 0x1f) || !!(ram[VX] & 0x80) == left;
+}
+
+/* Port adjustment after the cartridge's slope update. The two low bits
+ * count ticks within a grade's period. Keep the limited force in SLOPE
+ * itself so releasing the pad cannot expose a hidden backlog of drag. */
+static void slope_walk(int previous_force)
+{
+    unsigned ground = ram[GROUND] & 7;
+    if (!ground) {
+        /* GROUND lags the terrain scan by one step. Lose opposing drag
+         * on the flat crest before this step can enter a descent. */
+        if (previous_force && running_with_pad(previous_force > 0)) ram[SLOPE] = 0;
+        return;
+    }
+    if (ground == 4) return;
+    int left = ground > 4; /* direction uphill */
+    if (running_with_pad(!left)) {
+        /* From the first downhill tick, gain one pixel per tick up to
+         * three. Store only this boost, so the normal coast on flat
+         * ground cannot exceed 31 + 3 or revive the previous hill's drag. */
+        int boost = left ? previous_force : -previous_force;
+        if (boost < 0) boost = 0;
+        if (boost < 3) ++boost;
+        else boost = 3;
+        ram[SLOPE] = (left ? boost : -boost) * 4;
+        return;
+    }
+    unsigned grade = left ? 8 - ground : ground;
+    unsigned phase = ram[SLOPE] & 3;
+    unsigned speed = ram[VX] & 0x1f;
+    int force = s8(ram[SLOPE]) >> 2;
+    if (!running_with_pad(left)) return;
+    if (speed < 12 && (grade == 1 || !phase)) {
+        ++speed;
+        ram[VX] = (ram[VX] & 0x40) | (left ? 0x80 : 0) | speed;
+    }
+    int limit = speed / 2;
+    if (limit > (int)grade * 2) limit = grade * 2;
+    if (left ? force > limit : force < -limit)
+        ram[SLOPE] = (left ? limit : -limit) * 4 + (int)phase;
+}
+
 /* 29:68DF: slope acceleration on the ground. */
 static void slope_accel(void)
 {
     if (ram[STATE] & 8) { ram[SLOPE] = 0; return; }
+    int previous_force = s8(ram[SLOPE]) >> 2;
     unsigned period = rb(0x29, 0x6978 + (ram[GROUND] & 7));
     if (period == 0xff) {
         if (!(ram[SLOPE] & 0xfc)) { ram[SLOPE] = 0; return; }
@@ -316,6 +396,7 @@ static void slope_accel(void)
             if ((ram[SLOPE] & 0xfc) != 0x80 && (ram[GROUND] & 7)) ram[SLOPE] -= 4;
         }
     }
+    slope_walk(previous_force);
     ram[DX] += s8(ram[SLOPE]) >> 2;
 }
 
@@ -563,6 +644,23 @@ static int ground_shapes(unsigned list, int *step)
             if (ram[F5] & 0x80) { r[13] = (uint8_t)-r[13]; r[12] = sign_byte(r[13]); }
             if ((uint16_t)(W(F2) + rr(r, 12)) != (uint16_t)feet) continue;
         }
+        /* A downhill run spends only horizontal distance. Use the actual
+         * segment here, since GROUND still describes the previous step.
+         * Keep the cartridge's Y interpolation and rescan at each edge. */
+        int downhill = ram[F4] && ((ram[F5] ^ ram[F7]) & 0x80) == 0 &&
+                       running_with_pad(S8(F7) < 0);
+        if (downhill) {
+            int target = px + S8(F7);
+            int stop = target < f0 ? f0 : target > end ? end : target;
+            set_rr(r, 12, from - f0);
+            set_rr(r, 6, stop - f0);
+            ram[F7] = (uint8_t)(target - stop);
+            if (ram[F7]) {
+                SW(PX, stop);
+                restart = 1;
+            }
+            goto slide;
+        }
         /* 23:6E30: rr6 is the target X; F2 now holds |F5|. */
         set_rr(r, 6, (uint16_t)(px + S8(F7)));
         r[13] = magnitude(ram[F5]);
@@ -658,6 +756,7 @@ slide:
             ram[SY] = (uint8_t)(W(PY) - W(CAM_Y) - 0xe);
             r[7] = stop; r[13] = start;
         }
+        if (downhill) goto done;
         {
             unsigned f3 = ram[F3];
             if (f3 != 1 && f3 != 3) {
@@ -1821,6 +1920,17 @@ static void move(void)
     }
     SW(PX, W(CAM_X) + ram[SX] + step);
     camera_x();
+    /* A camera boundary clips position, unlike a wall it does not stop
+     * VX. Discard only momentum directed out of the playable area. */
+    if (normal_stride() &&
+        ((step < 0 && W(CAM_X) == W(0x233) && ram[SX] == 0x14) ||
+         (step > 0 && W(CAM_X) == W(0x235) && ram[SX] == 0xb4))) {
+        /* Signed zero keeps the next acceleration pointed into the edge
+         * even on walk frames which supply no replacement velocity. */
+        ram[VX] = step < 0 ? 0x80 : 0;
+        ram[DX] = ram[SLOPE] = 0;
+        SW(PX, W(CAM_X) + ram[SX]);
+    }
     if ((ram[VY] & 0x40) && ram[TICK]) step = 0;
     else if (ram[STATE] & 1) step = 0;
     else {

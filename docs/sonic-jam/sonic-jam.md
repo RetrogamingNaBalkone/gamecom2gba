@@ -6,6 +6,9 @@ Native GBA port of the supported US game.com cartridge. All twelve acts were com
 
 The converter needs your own 2 MiB cartridge dump or ZIP. It checks the [supported SHA-256](cartridge.md) before extracting resources. No BIOS is required. Original graphics, sound, tables and generated ROMs stay outside Git.
 
+The [ground movement trial](acceleration.md) covers all three characters.
+Hardware confirmation above applies to the earlier release.
+
 ## Background scrolling, 2026-12-11
 
 The clouds now follow their own horizontal and vertical scroll rates between game updates. The previous build repositioned them at full terrain speed between updates, making them jump backwards during a run. The two rows still advance the cartridge's drift counter during the drawing pass. The GBA renderer positions the repeating sprites against the camera shown on each display frame.

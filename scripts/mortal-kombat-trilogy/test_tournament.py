@@ -5,8 +5,9 @@ from pathlib import Path
 import test_port
 
 class Tournament:
-    def __init__(self, ladder):
+    def __init__(self, ladder, hard=False):
         self.ladder=ladder
+        self.hard=hard
         self.scene=None
         self.towers=0
         self.bouts=0
@@ -17,6 +18,10 @@ class Tournament:
 
     def __iter__(self):
         route=(test_port.HERE/"gba-first-fight.txt").read_text().splitlines()
+        if self.hard:
+            menu=route.index("4 menu")+1
+            keys="RIGHT RIGHT A A RIGHT B B LEFT LEFT".split()
+            route[menu:menu]=[line for key in keys for line in ("2 input "+key,"5 input")]
         through=route.index("20 destiny")+1
         yield from route[:through]
         for _ in range(self.ladder):
@@ -60,8 +65,10 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("rom",type=Path)
     parser.add_argument("--ladder",type=int,choices=range(4),default=0)
+    parser.add_argument("--hard",action="store_true",help="Set Hard in Options before selecting Noob")
     args=parser.parse_args()
-    tournament=Tournament(args.ladder)
+    tournament=Tournament(args.ladder,args.hard)
     test_port.mgba.run(args.rom.read_bytes(),tournament,probe=tournament.observe)
     assert tournament.victory and len(tournament.results)==6+2*args.ladder
     print(f"{tournament.bouts} tournament bouts won; Victory graphic reached")
+    print("Final round HP",tournament.results)

@@ -64,7 +64,9 @@ if __name__=="__main__":
     check(rom,10,["4 input DOWN","4 release","4 input DOWN","4 input A","100 wait"],20,True)
     check(rom,10,["4 input DOWN","4 input A","100 wait"],20,False)
     uppercut = ["4 input DOWN","4 input DOWN A","125 wait"]
-    check(rom,3,["40 input RIGHT"]+uppercut,10,True)
+    # The faster uppercut catches an airborne opponent at 40. Wait for
+    # grounded contact and the one-in-four voice cue.
+    check(rom,3,["44 input RIGHT"]+uppercut,10,True)
     check(rom,3,uppercut[:2]+["55 wait"],10,False)
     punches = ["4 input A","4 wait"]*180
     check(rom,10,["40 input RIGHT"]+punches,22,True)
