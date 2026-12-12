@@ -41,9 +41,11 @@ void capture_pc(uint16_t pc, int interrupt_cycles) {
     const uint8_t *regs = machine.cpu.reg + (machine.cpu.ps0 & 0xf8);
     if (bank == 0x23 && pc == 0x6053) {
         /* The state after the previous level update, before the next one. */
-        fprintf(updates, "%u,%u,", frame, game_updates);
-        for (int j = 0; j < 0x400; ++j) fprintf(updates, "%02x", r[j]);
-        fputc('\n', updates);
+        if (updates) {
+            fprintf(updates, "%u,%u,", frame, game_updates);
+            for (int j = 0; j < 0x400; ++j) fprintf(updates, "%02x", r[j]);
+            fputc('\n', updates);
+        }
         ++game_updates;
         /* The traced update starts with the external RAM E000-FFFF. */
         if (trace && game_updates == trace_update) {
@@ -127,6 +129,7 @@ void capture_dma_begin(void) {
 }
 
 static int write_binary(const char *path, const void *data, size_t size) {
+    if (!strcmp(path, "-")) return 1;
     FILE *file = fopen(path, "wb");
     if (!file) return 0;
     size_t written = fwrite(data, 1, size, file);
@@ -150,20 +153,22 @@ int main(int argc, char **argv) {
     int record_dma = strcmp(argv[8], "-") != 0;
     FILE *state = record_state ? fopen(argv[7], "w") : NULL;
     dma = record_dma ? fopen(argv[8], "w") : NULL;
-    sound = fopen(argv[9], "w");
+    int record_sound = strcmp(argv[9], "-") != 0;
+    int record_updates = strcmp(argv[11], "-") != 0;
+    sound = record_sound ? fopen(argv[9], "w") : NULL;
     events = fopen(argv[10], "w");
-    updates = fopen(argv[11], "w");
+    updates = record_updates ? fopen(argv[11], "w") : NULL;
     if (getenv("CAPTURE_TRACE") && getenv("CAPTURE_TRACE_UPDATE")) {
         trace = fopen(getenv("CAPTURE_TRACE"), "w");
         trace_update = (unsigned)atoi(getenv("CAPTURE_TRACE_UPDATE"));
     }
     if (!functions || (record_state && !state) || (record_dma && !dma) ||
-        !sound || !events || !updates) return 1;
-    fprintf(updates, "frame,updates,ram_0000_03ff\n");
+        (record_sound && !sound) || !events || (record_updates && !updates)) return 1;
+    if (updates) fprintf(updates, "frame,updates,ram_0000_03ff\n");
     fprintf(functions, "frame,from_bank,from_pc,bank,pc\n");
     if (state) fprintf(state, "frame,bank,pc,mmu1,mmu2,mmu3,mmu4,dac,wave,updates,ram_00c0_00ff,ram_0200_02ff,ram_0300_03ff\n");
     if (dma) fprintf(dma, "frame,cycle,bank,pc,dmc,sx,sy,w_minus_1,h_minus_1,dx,dy,pal,dmbr,dmvp\n");
-    fprintf(sound, "frame,cycle,bank,pc,register,value\n");
+    if (sound) fprintf(sound, "frame,cycle,bank,pc,register,value\n");
     fprintf(events, "frame,event,id\n");
     int duration, column, row, fields;
     unsigned p0, p1, p2;
@@ -200,8 +205,9 @@ int main(int argc, char **argv) {
             if (fwrite(shades, 1, sizeof shades, stdout) != sizeof shades) return 1;
         }
     }
-    int status = fclose(functions) | (state ? fclose(state) : 0) | (dma ? fclose(dma) : 0) | fclose(sound) |
-        fclose(events) | fclose(updates) | (trace ? fclose(trace) : 0) | fflush(stdout);
+    int status = fclose(functions) | (state ? fclose(state) : 0) | (dma ? fclose(dma) : 0) |
+        (sound ? fclose(sound) : 0) |
+        fclose(events) | (updates ? fclose(updates) : 0) | (trace ? fclose(trace) : 0) | fflush(stdout);
     return fields == EOF && status == 0 &&
         write_binary(argv[4], coverage, sizeof coverage) &&
         write_binary(argv[5], reads, sizeof reads) ? 0 : 1;

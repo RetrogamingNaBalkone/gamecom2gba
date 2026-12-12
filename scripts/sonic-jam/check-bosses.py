@@ -120,8 +120,7 @@ def main():
         tape,_=cap.decode_tape(tape_file,checkpoints_only=True)
         for lev in levels:
             pairs=stage/f'{lev:02x}-pairs.bin';actual=stage/f'{lev:02x}-native.bin'
-            files=[stage/name for name in ['coverage.bin','reads.bin','functions.csv','state.csv','dma.csv','sound.csv','events.csv','updates.csv']]
-            files[3] = files[4] = '-'
+            files = cap.trace_paths(stage)
             env=dict(os.environ,CAPTURE_BOSS_LEVEL=f'{lev:x}',CAPTURE_BOSS_PAIRS=str(pairs))
             subprocess.run([exe,*bios,cart,*files],input=tape,stdout=subprocess.DEVNULL,check=True,env=env)
             subprocess.run([hostexe,tables,pairs,actual],check=True)

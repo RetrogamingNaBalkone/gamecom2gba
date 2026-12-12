@@ -79,8 +79,8 @@ The flight replay exposed two omitted branches in the native player implementati
 Both branches now follow the original. Before the fix, the Tails replay first differed at update 47, entering action 21: X236/Y754 in the port versus X240/Y755 on the cartridge, with retained VY=9Eh instead of zero. After the fix, all compared fields match updates 1РІР‚вЂњ231. The original enters stroke action 21 at update 47, alternates strokes with action 23, exhausts into action 22 at 139РІР‚вЂњ162 and lands at 163. A separate Knuckles route with the same repeated air presses matches updates 1РІР‚вЂњ153; it stays in jump actions 07/08 and never enters 21/22/23. These are ordinary cold-start menu routes, without codes or modified original state.
 
 ```powershell
-py scripts/sonic-jam/reference/capture.py scripts/sonic-jam/reference/tails-flight.txt build/sonic-jam/reference-tails-strokes --full-state
-py scripts/sonic-jam/reference/capture.py scripts/sonic-jam/reference/knuckles-air.txt build/sonic-jam/reference-knuckles-air --full-state
+py scripts/sonic-jam/reference/capture.py scripts/sonic-jam/reference/tails-flight.txt build/sonic-jam/reference-tails-strokes --updates --full-state
+py scripts/sonic-jam/reference/capture.py scripts/sonic-jam/reference/knuckles-air.txt build/sonic-jam/reference-knuckles-air --updates --full-state
 py scripts/sonic-jam/abilities.py build/sonic-jam/candidate/sonic-jam.gba
 ```
 

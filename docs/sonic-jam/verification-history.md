@@ -65,10 +65,10 @@ The clock depends on the update pace: in the stage clear capture the cartridge t
 
 Environment: mGBA libretro core for the port and Tigerbyte for the original.
 
-[`trace.py`](../../scripts/sonic-jam/trace.py) compares the player state at every level update. With `--feed`, the harness gives the port the input that the original read in the same update (`00EA`) and the clock `020E`/`020F` after it, so the comparison does not depend on the update pace. `--ram FIRST:END` also lists the differing RAM bytes of a range. With `CAPTURE_TRACE`, the capture tool starts the trace of the update with the external RAM `E000-FFFF`. Captures made with the current [capture tool](../../scripts/sonic-jam/reference/capture.py) record the RAM at each entry into `23:6053` (`updates.csv`).
+[`trace.py`](../../scripts/sonic-jam/trace.py) compares the player state at every level update. With `--feed`, the harness gives the port the input that the original read in the same update (`00EA`) and the clock `020E`/`020F` after it, so the comparison does not depend on the update pace. `--ram FIRST:END` also lists the differing RAM bytes of a range. With `CAPTURE_TRACE`, the capture tool starts the trace of the update with the external RAM `E000-FFFF`. Captures made with the current [capture tool](../../scripts/sonic-jam/reference/capture.py) with `--updates` record the RAM at each entry into `23:6053` (`updates.csv`).
 
 ```powershell
-py scripts/sonic-jam/reference/capture.py scripts/sonic-jam/reference/sonic3.txt build/sonic-jam/reference-sonic3-full
+py scripts/sonic-jam/reference/capture.py scripts/sonic-jam/reference/sonic3.txt build/sonic-jam/reference-sonic3-full --updates
 py scripts/sonic-jam/trace.py --feed --from 1 --to 100 --capture build/sonic-jam/reference-sonic3-full
 ```
 

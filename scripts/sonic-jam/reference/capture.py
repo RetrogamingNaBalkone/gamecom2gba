@@ -43,6 +43,14 @@ def build(stage, source, zig):
     return executable
 
 
+def trace_paths(stage, *, coverage=False, full_state=False, dma=False, sound=False, updates=False):
+    # Positional arguments shared by capture.c and the instrumented test runners.
+    outputs = [("coverage.bin", coverage), ("reads.bin", coverage), ("functions.csv", True),
+               ("state.csv", full_state), ("dma.csv", dma), ("sound.csv", sound),
+               ("events.csv", True), ("updates.csv", updates)]
+    return [stage / name if enabled else "-" for name, enabled in outputs]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("tape", type=Path)
@@ -54,6 +62,9 @@ def main():
     parser.add_argument("--zig", default=os.environ.get("ZIG_EXE") or "zig")
     parser.add_argument("--dma", action="store_true", help="retain the per-blit DMA trace")
     parser.add_argument("--full-state", action="store_true", help="retain RAM state for every display frame")
+    parser.add_argument("--coverage", action="store_true", help="save execution and read maps for cartridge analysis")
+    parser.add_argument("--sound", action="store_true", help="save sound register writes")
+    parser.add_argument("--updates", action="store_true", help="save per-update RAM for trace and gameplay checks")
     args = parser.parse_args()
     parent = ROOT / "build/sonic-jam"
     output = args.output.resolve()
@@ -72,11 +83,8 @@ def main():
             bios.append(path)
         cart = stage / "cart.tgc"
         cart.write_bytes(image)
-        files = [stage / name for name in
-                 ("coverage.bin", "reads.bin", "functions.csv", "state.csv", "dma.csv",
-                  "sound.csv", "events.csv", "updates.csv")]
-        diagnostic_files = {"dma.csv": args.dma, "state.csv": args.full_state}
-        requested = [file if diagnostic_files.get(file.name, True) else "-" for file in files]
+        requested = trace_paths(stage, coverage=args.coverage, full_state=args.full_state,
+                                dma=args.dma, sound=args.sound, updates=args.updates)
         result = subprocess.run([exe, *bios, cart, *requested], input=tape, stdout=subprocess.PIPE, check=True)
         if len(result.stdout) != 32000 * len(snapshots):
             raise RuntimeError("Incomplete LCD capture")

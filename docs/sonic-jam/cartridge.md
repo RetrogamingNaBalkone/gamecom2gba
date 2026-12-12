@@ -25,7 +25,7 @@ PGMs for that level. Use `all` when the analysis needs every level.
 $routes = 'sonic3', 'sonic2', 'sonic-knuckles', 'characters', 'sonic-knuckles-defeat', 'special-mode'
 foreach ($route in $routes) {
     $capture = "build/sonic-jam/replay-$route"
-    py scripts/sonic-jam/reference/capture.py "scripts/sonic-jam/reference/$route.txt" $capture --dma
+    py scripts/sonic-jam/reference/capture.py "scripts/sonic-jam/reference/$route.txt" $capture --coverage --dma
     if ($LASTEXITCODE) { throw "Capture failed for $route" }
 }
 $captures = $routes | ForEach-Object { "build/sonic-jam/replay-$_" }
@@ -34,6 +34,11 @@ py analysis/sonic-jam/inspect-assets.py @captures
 # Same import, also following untraced branches and jump tables from the traced code:
 py analysis/sonic-jam/import-cartridge.py @captures --project SonicJamFlow --follow-flow
 ```
+
+By default the runner keeps only labelled PNG checkpoints, `functions.csv` and `events.csv`.
+Use `--updates` for gameplay comparisons, `--sound` for sound register writes
+and `--coverage` for both cartridge maps. Combine flags as needed.
+For a short DMA investigation set `CAPTURE_DMA_FROM` and `CAPTURE_DMA_TO` to the first and last frame.
 
 `coverage.bin` records executed instruction starts in four planes, one per CPU window.
 `updates.csv` holds the internal RAM at each entry into the level update `23:6053`.

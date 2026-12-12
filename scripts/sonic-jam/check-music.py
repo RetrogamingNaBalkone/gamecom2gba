@@ -103,9 +103,7 @@ def main():
         cart.write_bytes(image)
         tables.write_bytes(image[0x40000:0x60000])
         audio.write_bytes(rom[tables_at + 0x20000:])
-        files = [stage / name for name in ("coverage.bin", "reads.bin", "functions.csv", "state.csv",
-                                          "dma.csv", "sound.csv", "events.csv", "updates.csv")]
-        files[3] = files[4] = "-"
+        files = cap.trace_paths(stage)
         # Cold console launch, then remain on the animated title. Override
         # only its first 08h selector; subsequent music-loop restarts keep it.
         tape = b"-1200 ff ff ff -1 0\n-8 ff ff ff 2 2\n-4792 ff ff ff -1 0\n"

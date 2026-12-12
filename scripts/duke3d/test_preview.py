@@ -1,6 +1,7 @@
 """Check the standalone converter and the actual mGBA video output."""
 import argparse
 from collections import deque
+from contextlib import contextmanager
 import ctypes as c
 import hashlib
 import itertools
@@ -10,7 +11,7 @@ import shutil
 import struct
 import subprocess
 import sys
-import tempfile
+from uuid import uuid4
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -664,6 +665,18 @@ def check_stage_card(pixels,rom,entering_stage):
             assert pixels[240*y+x]==palette[color], (entering_stage,x,y)
 
 
+@contextmanager
+def preview_directory():
+    # Inherit the workspace ACL. A private tempfile directory can exclude
+    # the restricted Windows process that created it, even during cleanup.
+    work = ROOT / "build/duke3d" / ("preview-" + uuid4().hex)
+    work.mkdir(parents=True)
+    try:
+        yield work
+    finally:
+        shutil.rmtree(work)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cartridge", type=Path, help="Duke USA ZIP")
@@ -681,8 +694,7 @@ def main():
     weapon_samples=[(1,0x86e5,18,17),(1,0x86db,44,30),
                     (2,0x8712,23,17),(3,0x868b,22,16)]
     reference_weapons={}
-    with tempfile.TemporaryDirectory(dir=ROOT / "build/duke3d") as tmp:
-        work = Path(tmp)
+    with preview_directory() as work:
         converter_dir = work / "converter"
         converter_dir.mkdir()
         exe = Path(shutil.copy2(ROOT / "dist/duke3d/gamecom2gba.exe", converter_dir))

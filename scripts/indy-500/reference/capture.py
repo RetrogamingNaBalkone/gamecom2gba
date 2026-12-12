@@ -3,7 +3,7 @@
 Each tape line: DURATION LABEL [inputs...]. Inputs are game.com keys (UP DOWN LEFT RIGHT
 MENU PAUSE SOUND A B C D) or a touch cell @column,row on the 13x10 BIOS grid.
 A line labelled `input` advances without a snapshot. Every other label writes
-FRAME-LABEL.png and FRAME-LABEL.ram (RAM 0000-0FFF followed by E000-FFFF).
+FRAME-LABEL.png. Pass --ram to also save FRAME-LABEL.ram (RAM 0000-0FFF followed by E000-FFFF).
 """
 import argparse
 import hashlib
@@ -134,7 +134,7 @@ def build(stage, tigerbyte, zig, dma, coverage=False, traffic=False, rtc_carry=F
 
 def capture(tape_lines, output, originals=ROOT / "originals", tigerbyte=None, zig="zig",
             dma=False, trace=None, audio=False, coverage=False, watch=None, traffic_from=None, rtc_carry=False,
-            pcm_latch=False, contact_from=None, trace_through=None):
+            pcm_latch=False, contact_from=None, trace_through=None, ram=False):
     if any(start is not None and (start < 1 or (trace_through is not None and trace_through < start))
            for start in (traffic_from, contact_from)):
         raise ValueError("Trace end must be at or after its positive start frame")
@@ -195,7 +195,8 @@ def capture(tape_lines, output, originals=ROOT / "originals", tigerbyte=None, zi
             for i, (frame, label) in enumerate(snapshots):
                 block = run.stdout[i * SNAPSHOT:(i + 1) * SNAPSHOT]
                 png(block[:32000], output / f"{frame:06}-{label}.png")
-                (output / f"{frame:06}-{label}.ram").write_bytes(block[32000:])
+                if ram:
+                    (output / f"{frame:06}-{label}.ram").write_bytes(block[32000:])
         except BaseException:
             shutil.rmtree(output)
             raise
@@ -211,6 +212,7 @@ def main():
     parser.add_argument("--zig", default=os.environ.get("ZIG_EXE") or "zig")
     parser.add_argument("--dma", action="store_true")
     parser.add_argument("--trace", help="RAM range traced every frame, e.g. 0200-02ff")
+    parser.add_argument("--ram", action="store_true", help="save a RAM dump alongside each screenshot")
     parser.add_argument("--audio", action="store_true")
     parser.add_argument("--watch", help="log CPU writes to a RAM range, e.g. 00cd-00ce")
     parser.add_argument("--rtc-carry", action="store_true",
@@ -239,7 +241,7 @@ def main():
     if args.trace_through is not None and args.trace_through < max(starts, default=1):
         parser.error("--trace-through must be positive and at or after each trace start")
     capture(args.tape.read_text().splitlines(), args.output, zig=args.zig, dma=args.dma,
-            trace=args.trace, audio=args.audio, coverage=args.coverage, watch=args.watch,
+            trace=args.trace, ram=args.ram, audio=args.audio, coverage=args.coverage, watch=args.watch,
             traffic_from=args.traffic_from, rtc_carry=args.rtc_carry, pcm_latch=args.pcm_latch,
             contact_from=args.contact_from, trace_through=args.trace_through)
 

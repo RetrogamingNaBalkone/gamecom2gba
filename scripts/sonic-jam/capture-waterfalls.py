@@ -47,8 +47,11 @@ def main():
     try:
         tape = stage / "route.txt"
         tape.write_text("\n".join(lines) + "\n")
-        subprocess.run([sys.executable, str(MANIFEST.parent / "capture.py"), str(tape),
-                        str(build / (case["capture"] + ("-edges" if args.edges_only else "")))], check=True)
+        output = build / (case["capture"] + ("-edges" if args.edges_only else ""))
+        command = [sys.executable, MANIFEST.parent / "capture.py", tape, output]
+        if not args.edges_only:
+            command.append("--updates")  # check-waterfalls reads the main route for both sets of frames.
+        subprocess.run(command, check=True)
     finally:
         shutil.rmtree(stage)
 

@@ -75,6 +75,8 @@ def snapshots(capture):
             if int(r["updates"]):
                 yield int(r["frame"]), int(r["updates"]), bytes.fromhex(r["ram_0000_03ff"])
         return
+    if not (capture / "state.csv").exists():
+        raise FileNotFoundError(f"{exact} missing. Run reference/capture.py with --updates.")
     rows = list(csv.DictReader((capture / "state.csv").open(newline="")))
     for i in range(1, len(rows)):
         if rows[i]["updates"] != rows[i - 1]["updates"] and int(rows[i - 1]["updates"]):

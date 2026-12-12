@@ -36,7 +36,7 @@ The supported US cartridge has 1,048,576 bytes and the SHA-256 `58cc3a3a4c33fec4
 |---|---|
 | Ghidra project and pseudo-C listing | `py analysis/indy-500/import-cartridge.py --fresh --coverage build/indy-500/<capture>/coverage.bin` |
 | BIOS kernel in Ghidra | `py analysis/gamecom-bios/import-bios.py --fresh` |
-| Original capture in Tigerbyte | `py scripts/indy-500/reference/capture.py TAPE OUT [--coverage] [--watch 00cd-00ce] [--trace 0080-03ff] [--dma]` |
+| Original capture in Tigerbyte | `py scripts/indy-500/reference/capture.py TAPE OUT [--ram] [--coverage] [--watch 00cd-00ce] [--trace 0080-03ff] [--dma]` |
 | Port in mGBA | `py scripts/indy-500/mgba.py dist/indy-500.gba TAPE OUT` |
 | Native regression suite in mGBA | `py scripts/indy-500/test_native.py` |
 | Compatibility lap, motor audio and acceleration benchmark | `py scripts/indy-500/test_race.py` |
