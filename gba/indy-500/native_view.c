@@ -189,7 +189,6 @@ void indy_display_init(const uint8_t *source) {
     copy(source, 0x05000000, 8);
     copy(source, 0x05000200, 8);
     copy(source, 0x05000220, 8);
-    IO16(0x05000228) = 0; /* The crash art uses the LCD's darkest shade. */
     const uint8_t *bezel = source + INDY_BEZEL;
     for (unsigned i = 0; i < 32 * 32; ++i) map(BEZEL_MAP)[i] = 512;
     for (unsigned y = 0; y < 20; ++y) {

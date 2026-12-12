@@ -392,6 +392,10 @@ def test_wall(image, elf, output, cockpit):
             if age == 0:
                 regular_tiles = ctypes.string_at(memory[0x06000000] + 0x10000, 192 * 32)
             if 1 <= age <= 140:
+                # The road and crash sprites share the four LCD shades, light to dark.
+                for bank in (0, 0x220):
+                    shades = struct.unpack("<4H", ctypes.string_at(memory[0x05000000] + bank + 2, 8))
+                    assert shades == (0x47fb, 0x4731, 0x262d, 0x1521), (age, bank, shades)
                 assert ctypes.string_at(memory[0x06000000] + 0x10000, 192 * 32) == regular_tiles
             objects = memory[0x07000000]
             attrs = tuple(struct.unpack("<HHH", ctypes.string_at(objects + i * 8, 6))
@@ -555,10 +559,11 @@ def test_cockpit_rail(image, elf, output):
         width, height, raw = video
         step = len(raw) // (width * height)
         row = raw[(63 * width + 170) * step:(63 * width + 215) * step]
+        # Count rail ink (LCD indices 2–4), excluding the lightest background.
         if step == 4:
-            coverage[name] = sum(red < 120 for red in row[2::4])
+            coverage[name] = sum(red < 192 for red in row[2::4])
         else:
-            coverage[name] = sum((pixel >> 11) < 15 for (pixel,) in struct.iter_unpack("<H", row))
+            coverage[name] = sum((pixel >> 11) < 24 for (pixel,) in struct.iter_unpack("<H", row))
 
     run(image, AT_LAUNCH + ["60 input A", "1 input A UP", "61 cockpit-straight A",
                             "52 cockpit-bend A", "12 cockpit-turn A RIGHT",
