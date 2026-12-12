@@ -7,9 +7,12 @@ enum { ACT_COUNT=55, ACTOR_SLOTS=22, VICTIM_BASE=46 };
 struct Fighter {
     const uint8_t *frame, *sequence, *uploaded;
     int command_step[2], deadline[2], prior_keys, held_punch, cart_id, emitted;
-    int motion_remainder[2], intro, laugh_step, laugh_time;
+    int motion_remainder[2];
+    uint8_t intro, run_window, run_ticks, run_recovery;
+    int laugh_step, laugh_time;
     int id, x, y, facing, action, step, left, hp, landed, meter, knockdown;
 };
+enum { RUN_WINDOW=52, RUN_CAPACITY=80, RUN_RECOVERY=116 };
 struct Match {
     struct Fighter player, cpu, effects[2], spray;
     int blood;
@@ -108,6 +111,8 @@ static void init_fighter(struct Fighter *f,int id,int x,int facing)
     f->laugh_step=f->laugh_time=0;
     f->cart_id=cartridge_id[id];
     f->intro=0;
+    f->run_window=f->run_recovery=0;
+    f->run_ticks=RUN_CAPACITY;
     f->id=id;
     f->x=x*16;
     f->y=155*16;
@@ -199,10 +204,29 @@ static void draw_fighter(struct Fighter *f,int first)
 
 static int controllable(int a)
 {
-    return a==MOVE_IDLE || a==MOVE_FORWARD || a==MOVE_BACK || a==MOVE_BLOCK || a==MOVE_CROUCH;
+    return a==MOVE_IDLE || a==MOVE_FORWARD || a==MOVE_RUN || a==MOVE_BACK || a==MOVE_BLOCK || a==MOVE_CROUCH;
+}
+// 22:61EB arms the second tap on release of a forward walk. The original
+// counts CPU passes, so use the measured Novice window in simulation ticks.
+static void run_input(struct Fighter *f,int keys)
+{
+    if(f->action==MOVE_RUN) {
+        // 22:6454 spends two of twenty units about every eight refreshes.
+        // Exhaustion prevents another start, but does not stop a held run.
+        if(f->run_ticks) f->run_ticks--;
+        f->run_recovery=RUN_RECOVERY;
+    } else if(f->run_recovery && !--f->run_recovery) f->run_ticks=RUN_CAPACITY;
+    int input=keys&(UP|DOWN|LEFT|RIGHT|A|B|256|512);
+    if(input) {
+        if(input!=(f->facing>0?RIGHT:LEFT)) f->run_window=0;
+        return;
+    }
+    if(f->action==MOVE_FORWARD || f->action==MOVE_RUN) f->run_window=RUN_WINDOW;
+    else if(f->run_window) f->run_window--;
 }
 static void control(struct Fighter *f,int keys,int pressed,int separation)
 {
+    run_input(f,keys);
     // PlayStation D,D,LP. The cartridge has only one punch button.
     if(f->cart_id==10) {
         int direction=keys&(LEFT|RIGHT|UP|DOWN);
@@ -242,8 +266,14 @@ static void control(struct Fighter *f,int keys,int pressed,int separation)
     else if(keys&512) move=crouched?21:MOVE_BLOCK;
     else if(pressed&UP) move=keys&forward?10:keys&back?4:MOVE_JUMP;
     else if(keys&DOWN) move=MOVE_CROUCH;
-    else if(keys&forward) move=MOVE_FORWARD;
+    else if(keys&forward) {
+        // 22:6393 skips Motaro and Shao Khan. Keep walking on a held
+        // first press, even if it lasts longer than the double-tap window.
+        int start=f->run_window && f->run_ticks && f->cart_id!=9 && f->cart_id!=10;
+        move=f->action==MOVE_RUN || start?MOVE_RUN:MOVE_FORWARD;
+    }
     else if(keys&back) move=MOVE_BACK;
+    if(move!=MOVE_IDLE) f->run_window=0;
     if(move!=f->action) action(f,move);
 }
 // A movement byte is the timer interval between one-pixel steps (RAM C8/C9).

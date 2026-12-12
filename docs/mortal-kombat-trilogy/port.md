@@ -16,6 +16,7 @@ Open `build/mortal-kombat-trilogy/candidate/mortal-kombat-trilogy.gba` in mGBA o
 | GBA input | Action |
 |---|---|
 | D-pad | Navigate menus, move, jump or crouch |
+| Forward, release, hold Forward | Run toward the opponent. Release to stop. Motaro and Shao Khan can only walk. |
 | A | Confirm or punch |
 | B | Back in menus or high kick in combat |
 | L | Block |
@@ -59,7 +60,8 @@ Use `--screenshots DIRECTORY` to retain comparison images. Tests otherwise remov
 
 | Check | Result |
 |---|---|
-| Candidate | 2,958,380 bytes. SHA-256 `7703d591ba79ba2101bc59002234c8732372c207f83ea89741f2aa7ed27b0f98`. |
+| Candidate | 2,958,228 bytes. SHA-256 `41d2e5663192257ba0dca4950f91c9b80479ea8e56bc97ac769a8772817266cb`. |
+| Running | Tigerbyte and mGBA, Reptile on Novice. Both covered 16 pixels in 16 refreshes. The GBA test covers all 13 fighters and eight special commands containing a double forward. |
 | Ermac and Noob Saibot | Both reached the first bout from independent cold starts. Their selected names matched cartridge LCD masks, names persisted into the HUD and both sides dealt damage. Foreground floor and rear masonry sample regions were compared against the original. |
 | Special commands | Ermac action 29 produced the first effect after 33 refreshes on both machines. Noob Saibot action 28 produced it after 32 on game.com and 33 on GBA. |
 | Presentation cadence | With Ermac and Noob, 49/59 frame pairs changed during the interrupted walk and 59/59 during a forward jump. Ermac moved eight pixels over the same 16-refresh interval on both systems. Timer 2 schedules combat independently of presentation. A separate two-console test measures SIO simulation ticks during simultaneous projectiles. |
@@ -70,6 +72,14 @@ Use `--screenshots DIRECTORY` to retain comparison images. Tests otherwise remov
 Run the ladder test with `python scripts/mortal-kombat-trilogy/test_tournament.py ROM --ladder N` where N is 0 through 3. For the two-console test, set `MGBA_BUILD` to an mGBA 0.10 CMake shared-library build on Linux and run `python3 scripts/mortal-kombat-trilogy/test-link.py ROM`.
 
 ## Cartridge comparisons after player reports
+
+### Double forward
+
+The previous 2,958,380-byte image (`7703d591`) kept walking after a second forward press in regular combat. The cartridge arms bit 6 of the fighter flags on release at `22:6204–621F`. The branch at `22:6393–63B7` checks the fighter and remaining stamina before starting action 16. The port now uses the same input handler during combat and manual movement in Finish Him.
+
+From a cold boot choose Reptile and Novice. Wait 278 refreshes after ladder confirmation on game.com or 160 after leaving the tower on GBA. Hold Right for eight refreshes, release for eight, hold Right for 18 and release for four. Both versions show the first two running poses and stop on release. The GBA test matches the visible OBJ tiles and subtracts each pose's horizontal offset before measuring travel. On this route a gap of 52 refreshes still starts a run and 53 gives a walk.
+
+The cartridge counts CPU passes at `22:61EB` and drains two stamina units at a time at `22:6454`. Its timing varies with scene load. The port approximates the measured window with 52 simulation ticks, budgets 80 ticks of running and restores the budget after 116 ticks of rest. Exhaustion prevents a new start. Exact recovery timing across scenes and physical GBA input remain unverified.
 
 The previous GBA image had SHA-256 `516ea86421a839e0e6f04142b23b2fb65cb9c47455d7ff82e8d09bfa5c559bcf`. Tests used fresh Tigerbyte and mGBA sessions.
 

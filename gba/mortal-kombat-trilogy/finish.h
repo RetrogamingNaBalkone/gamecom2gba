@@ -159,10 +159,7 @@ static void finish_phase(struct Match *m,int keys,int pressed)
             }
         } else if(winner==&m->player || m->linked) {
             int dx=(loser->x-winner->x)/16;
-            if(winner->action==MOVE_RUN) action(winner,MOVE_FORWARD);
             control(winner,keys,pressed,dx<0?-dx:dx);
-            if(winner->action==MOVE_FORWARD && (m->finish_step[0]==3 || m->finish_step[1]==6))
-                action(winner,MOVE_RUN);
             contact(winner,loser,m);
             update_effect(winner,loser,&m->effects[winner==&m->cpu],m);
         }

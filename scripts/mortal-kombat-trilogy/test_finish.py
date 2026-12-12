@@ -54,6 +54,9 @@ def fight(rom, core, fighter, reference=None, fixture=False, lead_in=0):
     wins = losses = 0
     direction,distance = "RIGHT",120
     attack = "B" if fighter==8 else "A"
+    # Noob vs opponent 0: attack before the approach loop taps forward again
+    # at refresh 148 and runs past the opening for the next punch.
+    reach = 36 if fighter==12 else 32
     trace = None
     fx = []
     victims = []
@@ -70,7 +73,7 @@ def fight(rom, core, fighter, reference=None, fixture=False, lead_in=0):
         for i in range(2600):
             if wins==2 or losses==2:
                 break
-            key = direction if distance>32 else (attack if i%2 else "")
+            key = direction if distance>reach else (attack if i%2 else "")
             yield "4 input "+key
         assert wins==2,(fighter,wins,losses)
         yield "100 release" if fixture and fighter not in (9,10) else "24 release"

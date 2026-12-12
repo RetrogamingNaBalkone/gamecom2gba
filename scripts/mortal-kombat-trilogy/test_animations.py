@@ -17,7 +17,7 @@ SLOTS = (3, 4, 8, 0, 2, 5, 11, 12, 1, 7, 10, 9, 6)
 MOVES = {5: "UP", 12: "A", 14: "B", 15: "D"}
 
 
-def reference(host, fighter, move):
+def reference(host, fighter, move, motion=None):
     # Each dragon needs its own code. RAM CA alone also identifies a locked slot.
     if fighter == 12:
         lines = (t.HERE/"original-noob.txt").read_text().split("18 noob")[0].splitlines()
@@ -29,7 +29,12 @@ def reference(host, fighter, move):
         lines += ["10 input"] + ["2 model"]*80
     else:
         lines += ["18 input", "8 input A", "220 input", "8 input A", "278 input"]
-        lines += ["1 action "+MOVES[move]]*6 + ["1 action"]*70
+        if motion:
+            for line in motion:
+                duration, _, *keys = line.split()
+                lines += ["1 action "+" ".join(keys)]*int(duration)
+        else:
+            lines += ["1 action "+MOVES[move]]*6 + ["1 action"]*70
     tape, shots = t.reference.decode_tape(lines)
     data = subprocess.check_output(host, input=tape)
     result = []
@@ -40,7 +45,7 @@ def reference(host, fighter, move):
         ram = data[p+32000:p+36096]
         assert ram[0xca] == fighter
         if move:
-            result.append((ram[0xcb], ram[0xce]-2, ram[0xc5]))
+            result.append((ram[0xcb], ram[0xce]-2, ram[0xc4 if motion else 0xc5]))
         else:
             result.append(b"".join(data[p+y*200:p+y*200+43] for y in range(42,137)))
     return result
@@ -71,7 +76,7 @@ def records(rom, fighter, move):
         p += 16+4*rom[p+5]
 
 
-def native(rom, fighter, move):
+def native(rom, fighter, move, motion=None):
     lines = ["30 legal", "1 input START", "4 menu", "1 input A", "20 select"]
     for key in KEYS[:ORDER.index(fighter)]:
         lines += ["1 input "+key, "8 settle"]
@@ -96,9 +101,10 @@ def native(rom, fighter, move):
             if len(parts)!=len(blocks) or not parts:
                 continue
             feet = (blocks[0][1]-parts[0][1])&255
-            if all(x==(60+dx)&511 and y==(feet+dy)&255 and art==expected
+            origin=(blocks[0][0]-parts[0][0])&511 if motion else 60
+            if all(x==(origin+dx)&511 and y==(feet+dy)&255 and art==expected
                    for (x,y,art),(dx,dy,expected) in zip(blocks,parts)):
-                result.append((move,i,feet))
+                result.append((move,i,origin-20 if motion else feet))
                 return
         result.append((0,0,155))
 
@@ -112,7 +118,9 @@ def native(rom, fighter, move):
         shades = dict(zip(sorted(set(crop)), (0,1,2,4), strict=True))
         result.append(bytes(shades[x] for x in crop))
 
-    if move:
+    if motion:
+        t.mgba.run(rom, lines+motion, probe=objects)
+    elif move:
         key = "R" if move==15 else MOVES[move]
         t.mgba.run(rom, lines+["6 attack "+key, "70 rest"], probe=objects)
     else:
@@ -122,6 +130,44 @@ def native(rom, fighter, move):
 
 def stable(images, step):
     return [(image,n) for image,frames in groupby(images) if (n:=step*len(list(frames)))>=6]
+
+
+def check_run(host, rom):
+    # Reptile, Novice, facing right. Compare cartridge action/pose/X with
+    # visible sprite tiles and their reconstructed origin, before AI contact.
+    for gap in (8,52,53):
+        length = 18 if gap==8 else 4
+        motion = ["8 walk RIGHT",f"{gap} release",f"{length} second RIGHT","4 stop"]
+        move = 16 if gap<=52 else 11
+        start = 8+gap
+        original = reference(host,3,move,motion)
+        port = native(rom,3,move,motion)
+        for trace in (original,port):
+            assert trace[start+2][0]==move, (gap,trace[start:])
+        if gap==8:
+            for trace in (original,port):
+                assert all(a!=16 for a,_,_ in trace[:start]), trace
+                assert trace[-1][0]!=16, trace
+                assert [p for p,_ in groupby(i for a,i,x in trace if a==16)]==[0,1], trace
+            distances = [trace[start+16][2]-trace[start][2] for trace in (original,port)]
+            assert abs(distances[0]-distances[1])<=1 and distances[1]==16, distances
+            print("Reptile run over 16 refreshes (game.com, GBA):",distances)
+    for fighter in ORDER:
+        move = 11 if fighter in (9,10) else 16
+        trace = native(rom,fighter,move,["8 walk RIGHT","8 release","5 second RIGHT"])
+        assert trace[-1][0]==move, (fighter,trace)
+    # A running start must not consume the prefix of a special.
+    from test_specials import COMMANDS
+    buttons = dict(f="RIGHT",b="LEFT",C="L",D="R")
+    for fighter,pair in enumerate(COMMANDS):
+        for move,sequence in zip((29,28),pair):
+            if "f - f" not in sequence:
+                continue
+            motion = ["5 input "+" ".join(buttons.get(c,c) for c in token if c!="-")
+                      for token in sequence.split()]
+            trace = native(rom,fighter,move,motion+["12 rest"])
+            assert trace[-1][0]==move, (fighter,sequence,trace)
+    print("Forward taps: 52/53 boundary, release and all 13 GBA fighters passed")
 
 
 def check(original, rom, fighter, move):

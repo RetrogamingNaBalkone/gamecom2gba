@@ -297,6 +297,8 @@ def main():
         cyrax(rom)
         host = cartridge_host(stage)
         approach(host,rom)
+        from test_animations import check_run
+        check_run(host,rom)
         for name in ("Ermac","Noob"):
             gba(rom,name,original(host,name,args.screenshots),args.screenshots)
             special_route(host,rom,name)
