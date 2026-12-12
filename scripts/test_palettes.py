@@ -9,6 +9,7 @@ from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
 GAMES = {
+    "batman-robin": ["batman-robin"],
     "duke3d": ["duke3d-12-maps", "duke3d-15-maps"],
     "resident-evil-2": ["resident-evil-2"],
     "indy-500": ["indy-500"],
@@ -42,7 +43,7 @@ def presets(exe):
     return result
 
 
-def test(exe, work, keep, baseline):
+def test(exe, work, keep, baseline, only=None):
     exe = Path(shutil.copy2(exe, work))
     palettes = presets(exe)
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -56,6 +57,8 @@ def test(exe, work, keep, baseline):
                ["12345G,000000,000000,000000"], ["FFFFFF,,555555,000000"],
                ["gb", "--palette", "gb"]]
     for game, titles in GAMES.items():
+        if only and game != only:
+            continue
         cart = next((ROOT / "originals" / game).glob("*.zip"))
         files = [cart, bios] if game == "indy-500" else [cart]
         paths = [work / (title + ".gba") for title in titles]
@@ -72,7 +75,7 @@ def test(exe, work, keep, baseline):
         log = subprocess.check_output([exe, *files], text=True)
         assert "Palette: original " + stock in log
         originals = {p: p.read_bytes() for p in paths}
-        if baseline:
+        if baseline and game != "batman-robin":
             for p, data in originals.items():
                 previous = (baseline / p.name).read_bytes()
                 if indy:
@@ -120,10 +123,11 @@ if __name__ == "__main__":
     parser.add_argument("exe", type=Path)
     parser.add_argument("--keep", type=Path, help="retain the palette matrix for emulator tests")
     parser.add_argument("--baseline", type=Path)
+    parser.add_argument("--game", choices=GAMES)
     args = parser.parse_args()
     directory = ROOT / "build" / ("palettes-" + uuid4().hex)
     directory.mkdir()
     try:
-        test(args.exe, directory, args.keep, args.baseline)
+        test(args.exe, directory, args.keep, args.baseline, args.game)
     finally:
         shutil.rmtree(directory)

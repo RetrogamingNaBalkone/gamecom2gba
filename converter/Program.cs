@@ -4,6 +4,8 @@ using System.Reflection;
 
 internal static class Program
 {
+    static readonly Cartridge Batman = new Cartridge("Batman & Robin (USA)", 2097152,
+        "30b889c30ede7f5994d96cf6a4cccbb5bc2b78864758f0a3ed5147555c768c47");
     static readonly Cartridge Duke = new Cartridge("Duke Nukem 3D (USA)", 2097152,
         "faf6912c5094477fa83a19864f43eb2acd5929166d8b9267689d6661f5ceb5bd");
     static readonly Cartridge ResidentEvil = new Cartridge("Resident Evil 2 (USA)", 2097152,
@@ -67,10 +69,13 @@ internal static class Program
             string input = Path.GetFullPath(args[0]);
             string directory = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
             Cartridge identified;
-            byte[] cart = Cartridge.Open(input, out identified, Duke, ResidentEvil, Indy500, SonicJam, MortalKombat);
+            byte[] cart = Cartridge.Open(input, out identified, Duke, ResidentEvil, Indy500, SonicJam, MortalKombat, Batman);
             palette = palette ?? Palette.Original;
             Console.WriteLine("Palette: " + palette);
-            if (identified == MortalKombat) {
+            if (identified == Batman) {
+                if (args.Length != 1) throw new ArgumentException("Batman & Robin takes only a cartridge dump.");
+                BatmanConversion.Write(cart, directory, input, palette);
+            } else if (identified == MortalKombat) {
                 if (Assembly.GetExecutingAssembly().GetManifestResourceInfo("mortal-kombat-trilogy")==null)
                     throw new InvalidOperationException("This converter was built without Mortal Kombat Trilogy.");
                 if (args.Length != 1) throw new ArgumentException("Mortal Kombat Trilogy takes only a cartridge dump.");

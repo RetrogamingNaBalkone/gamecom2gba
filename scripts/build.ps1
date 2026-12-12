@@ -98,6 +98,11 @@ try {
     Run $fix @("$stage/mkt.bin",'-tMK-TRILOGY','-cGMKT','-m00')
     $resources += "/resource:$stage/mkt.bin,mortal-kombat-trilogy"
     $sources += @(Get-ChildItem "$root/converter/mortal-kombat-trilogy/*.cs" | ForEach-Object FullName)
+    Run $zig @('cc','-target','thumb-freestanding-eabi','-mcpu=arm7tdmi','-O2','-ffreestanding','-Wall','-Werror','-c',"$root/gba/batman-robin/main.c",'-o',"$stage/batman.o")
+    Run $zig @('ld.lld','--oformat=binary','-T',"$root/gba/duke3d/rom.ld","$stage/start.o","$stage/batman.o",'-o',"$stage/batman.bin")
+    Run $fix @("$stage/batman.bin",'-tBATMAN-ROBIN','-cGBAR','-m00')
+    $resources += "/resource:$stage/batman.bin,batman-robin"
+    $sources += @(Get-ChildItem "$root/converter/batman-robin/*.cs" | ForEach-Object FullName)
     $defines = @()
     if (!$SkipSonicJam) {
         Run $zig @('cc','-target','arm-freestanding-eabi','-mcpu=arm7tdmi','-c',"$root/gba/sonic-jam/start.S",'-o',"$stage/sonic-start.o")

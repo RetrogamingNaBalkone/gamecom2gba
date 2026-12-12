@@ -14,7 +14,7 @@ No game data is included. You supply the ROM, and the converter checks that it i
 |---|---|
 | **Duke Nukem 3D** | Complete. Tested in mGBA and on real GBA hardware. → [How to play](docs/duke3d/duke-nukem-3d.md) |
 | **Resident Evil 2** | Complete. Tested on real GBA hardware. The full campaign was completed in mGBA. → [Port status and controls](docs/resident-evil-2/resident-evil-2.md) |
-| Batman & Robin | Planned |
+| **Batman & Robin** | [Development preview](docs/batman-robin/port.md). Opening sequence and main menu navigation only. No gameplay or audio yet. |
 | Castlevania | Planned |
 | Fighters Megamix | Planned |
 | **Indy 500** | Complete. Tested on real GBA hardware. Qualifying, the race and standings pass on all three difficulties in mGBA. → [Port status and controls](docs/indy-500/indy-500.md) |

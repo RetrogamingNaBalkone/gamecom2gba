@@ -24,7 +24,10 @@ def routes(game):
     def tape(name):
         return (SCRIPTS / game / (name + ".txt")).read_text().splitlines()
 
-    if game == "duke3d":
+    if game == "batman-robin":
+        yield ["1460 menu", "5 input RIGHT", "10 options", "5 input RIGHT", "10 exit", "5 input LEFT", "10 back"]
+        yield ["220 title", "4 input A", "20 menu"]
+    elif game == "duke3d":
         yield ["1000 opening"] + [step for key in ["START"] + ["A"] * 5
                                  for step in ("4 input " + key, "4 menu")] + [
             "170 play", "6 input START", "68 pause", "6 input START", "30 resume",
