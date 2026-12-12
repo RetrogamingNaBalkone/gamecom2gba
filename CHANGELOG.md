@@ -17,7 +17,13 @@ The GBA port makes several changes to the game.com original.
 
 ### Sonic Jam
 
-Clouds now scroll smoothly without jumping backwards as you run or jump. Tails now accelerates, climbs slopes, brakes and skids like Sonic and Knuckles. His flight and fatigue are unchanged. [Sonic Jam guide](docs/sonic-jam/sonic-jam.md)
+**Sonic and Knuckles have new ground physics.** We changed how they handle slopes and momentum compared with the game.com cartridge.
+
+- **Uphill**, keep holding the D-pad toward the top to regain speed. You can now climb the first hill in Sonic 2 Act 1 with a short run-up, where you used to stall and roll back.
+- **Downhill**, keep running to pick up speed as you come over the crest.
+- **Braking and turning** are quicker. Release the D-pad to coast a shorter distance, or press the opposite direction for a tighter turn with a shorter skid. At the edge of the screen, you can turn back immediately.
+
+Tails uses the same ground physics. His flight and fatigue are unchanged. Clouds now scroll smoothly without jumping backwards as you run or jump. [Sonic Jam guide](docs/sonic-jam/sonic-jam.md)
 
 ### Palettes for every game
 
