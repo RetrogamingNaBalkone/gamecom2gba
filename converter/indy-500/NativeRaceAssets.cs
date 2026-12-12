@@ -443,12 +443,11 @@ internal static class NativeRaceAssets
             if (size[id] != 0) output.Write(cart, start[id], size[id]);
     }
 
-    internal static void Write(byte[] cart, byte[] bios, BinaryWriter output)
+    internal static void Write(byte[] cart, byte[] bios, BinaryWriter output, Palette palette)
     {
         long assetsStart = output.BaseStream.Position;
         // Tiles.Pixel reserves index 0 for transparency and maps LCD pixels to 1–4.
-        Tiles.Palette(output, 0xdfff8f, 0xdfff8f, 0x8fcf8f, 0x6f8f4f,
-                      0x0f4f2f, 0xb3b4af, 0x292a2a, 0x8fcf8f);
+        palette.WriteRace(output);
         WriteCurvature(output, cart);
         WriteEngine(output, cart, bios);
         var bezel = new byte[160, 240];

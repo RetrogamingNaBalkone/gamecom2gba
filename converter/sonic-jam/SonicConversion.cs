@@ -59,7 +59,7 @@ internal static class SonicConversion
         while ((output.BaseStream.Position & 3) != 0) output.Write((byte)0);
     }
 
-    internal static void Write(byte[] image, string directory, string input)
+    internal static void Write(byte[] image, string directory, string input, Palette palette)
     {
         cart = image;
         string path = Path.Combine(directory, "sonic-jam.gba");
@@ -78,7 +78,7 @@ internal static class SonicConversion
                 Action<int> begin = index => { Align(output); offsets[index] = (uint)(file.Position - header); };
 
                 begin(0);
-                Tiles.Palette(output, 0, 0xdfff8f, 0x6f8f4f, 0x0f4f2f, 0, 0xb3b4af, 0x292a2a);
+                palette.Write(output);
                 var bezel = new byte[160, 240];
                 Bezel.Draw(bezel);
                 Tiles.Write(output, bezel);

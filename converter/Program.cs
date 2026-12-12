@@ -35,43 +35,62 @@ internal static class Program
         }
     }
 
+    static void Usage(TextWriter writer)
+    {
+        writer.WriteLine("Usage: gamecom2gba INPUT.zip|INPUT.tgc|INPUT.bin [EXTERNAL-BIOS.zip|EXTERNAL-BIOS.bin] [--palette NAME|RRGGBB,RRGGBB,RRGGBB,RRGGBB]");
+        writer.WriteLine("Creates the GBA image(s) next to the executable. The default palette is original.");
+        writer.WriteLine("Resident Evil 2 can use the US external BIOS for the system font. Indy 500 requires it.");
+        writer.WriteLine("Use --list-palettes to see presets. Place --palette anywhere, lightest color first.");
+        writer.WriteLine("Example: gamecom2gba game.zip --palette FFFFFF,AAAAAA,555555,000000");
+    }
+
     static int Main(string[] args)
     {
-        if (args.Length < 1 || args.Length > 2)
-        {
-            Console.Error.WriteLine("Usage: gamecom2gba INPUT.zip|INPUT.tgc|INPUT.bin [EXTERNAL-BIOS.zip|EXTERNAL-BIOS.bin]");
-            Console.Error.WriteLine("Creates the GBA image(s) for the supplied game next to the executable.");
-            Console.Error.WriteLine("Resident Evil 2 can use the external BIOS for the original system font.");
-            Console.Error.WriteLine("Indy 500 requires the US external BIOS.");
-            return 2;
-        }
         try
         {
+            if (args.Length == 1 && args[0] == "--list-palettes") { Palette.List(); return 0; }
+            if (args.Length == 1 && args[0] == "--help") { Usage(Console.Out); return 0; }
+            var files = new System.Collections.Generic.List<string>();
+            Palette palette = null;
+            for (int i = 0; i < args.Length; i++) {
+                if (args[i] == "--palette") {
+                    if (palette != null) throw new ArgumentException("Specify --palette only once.");
+                    if (++i == args.Length || args[i].StartsWith("--") || String.IsNullOrWhiteSpace(args[i]))
+                        throw new ArgumentException("Missing value after --palette.");
+                    palette = Palette.Parse(args[i]);
+                } else if (args[i].StartsWith("--")) {
+                    throw new ArgumentException("Unexpected option: " + args[i]);
+                } else files.Add(args[i]);
+            }
+            args = files.ToArray();
+            if (args.Length < 1 || args.Length > 2) { Usage(Console.Error); return 2; }
             string input = Path.GetFullPath(args[0]);
             string directory = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
             Cartridge identified;
             byte[] cart = Cartridge.Open(input, out identified, Duke, ResidentEvil, Indy500, SonicJam, MortalKombat);
+            palette = palette ?? Palette.Original;
+            Console.WriteLine("Palette: " + palette);
             if (identified == MortalKombat) {
                 if (Assembly.GetExecutingAssembly().GetManifestResourceInfo("mortal-kombat-trilogy")==null)
                     throw new InvalidOperationException("This converter was built without Mortal Kombat Trilogy.");
                 if (args.Length != 1) throw new ArgumentException("Mortal Kombat Trilogy takes only a cartridge dump.");
-                MortalConversion.Write(cart, directory, input);
+                MortalConversion.Write(cart, directory, input, palette);
             } else if (identified == Indy500) {
                 if (args.Length != 2) throw new ArgumentException("Indy 500 needs the US external BIOS as the second input.");
                 string biosPath = Path.GetFullPath(args[1]);
                 Cartridge matched;
                 byte[] bios = Cartridge.Open(biosPath, out matched, SystemFontBios);
-                IndyConversion.Write(cart, bios, directory, input, biosPath);
+                IndyConversion.Write(cart, bios, directory, input, biosPath, palette);
             } else if (identified == SonicJam) {
 #if SONIC_JAM
                 if (args.Length!=1) throw new ArgumentException("Sonic Jam takes only a cartridge dump.");
-                SonicConversion.Write(cart, directory, input);
+                SonicConversion.Write(cart, directory, input, palette);
 #else
                 throw new InvalidOperationException("This converter was built without Sonic Jam.");
 #endif
             } else if (identified == Duke) {
                 if (args.Length!=1) throw new ArgumentException("Duke Nukem 3D takes only a cartridge dump.");
-                DukeConversion.Write(cart, directory, input);
+                DukeConversion.Write(cart, directory, input, palette);
             } else {
                 byte[] fontBios=null;
                 if (args.Length==2) {
@@ -81,13 +100,14 @@ internal static class Program
                     Cartridge matched;
                     fontBios=Cartridge.Open(biosPath,out matched,SystemFontBios);
                 }
-                ResidentEvilConversion.Write(cart,directory,input,fontBios);
+                ResidentEvilConversion.Write(cart,directory,input,fontBios, palette);
             }
             return 0;
         }
         catch (Exception error)
         {
             Console.Error.WriteLine(error.Message);
+            if (error is ArgumentException) Usage(Console.Error);
             return 1;
         }
     }

@@ -85,7 +85,7 @@ void video_init(const uint16_t palette[16], const uint8_t *bezel_4bpp) {
     REG16(0x0400004a) = 0x02;   /* bezel outside */
     for (int i = 0; i < 128; ++i) { oam[i][0] = 0x200; oam[i][1] = oam[i][2] = oam[i][3] = 0; }
     copy16(oam, OAM, 512);
-    REG16(0x04000000) = 0x0000 | 0x0040 | 0x0100 | 0x0200 | 0x1000 | 0x2000;
+    // Let video_present enable the window and both layers together at VBlank.
 }
 
 /* ---- BG pixels ---- */
@@ -277,7 +277,8 @@ static inline void write_bg_half(volatile uint16_t *tile, unsigned colors, unsig
 static int fill_bg_tiles(int page, int x, int y, int end_x, int end_y, unsigned color) {
     if ((x | y | end_x | end_y) & 7) return 0;
     if (x >= end_x || y >= end_y) return 1;
-    const uint32_t packed = color * 0x11111111;
+    // DMA reads this word through its address, outside the compiler's view.
+    const volatile uint32_t packed = color * 0x11111111;
     unsigned count = (unsigned)(end_x - x);
     for (int row = y / 8; row < end_y / 8; ++row) {
         *(volatile uintptr_t *)0x040000d4 = (uintptr_t)&packed;

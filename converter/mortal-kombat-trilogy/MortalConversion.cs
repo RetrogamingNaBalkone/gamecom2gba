@@ -136,7 +136,7 @@ internal static class MortalConversion
         }
     }
 
-    internal static void Write(byte[] cart, string directory, string input)
+    internal static void Write(byte[] cart, string directory, string input, Palette palette)
     {
         string path=Path.Combine(directory,"mortal-kombat-trilogy.gba");
         if (String.Equals(input,path,StringComparison.OrdinalIgnoreCase))
@@ -147,7 +147,8 @@ internal static class MortalConversion
             using (var output=new BinaryWriter(file)) {
                 using (var runtime=Assembly.GetExecutingAssembly().GetManifestResourceStream("mortal-kombat-trilogy"))
                     runtime.CopyTo(file);
-                Tiles.Palette(output,0,0xdfff8f,0x6f8f4f,0x0f4f2f,0,0xb3b4af,0x292a2a);
+                // Menu rows 156-159 expose BG color zero. OBJ index zero stays transparent.
+                palette.Write(output, darkBackdrop: true);
                 for(int scene=0;scene<16;scene++) Background(output,cart,scene);
                 Sprites(output,cart);
                 for (int digit=0;digit<10;digit++) {

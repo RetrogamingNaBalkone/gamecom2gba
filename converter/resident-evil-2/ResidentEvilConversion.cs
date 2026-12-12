@@ -89,7 +89,7 @@ internal static class ResidentEvilConversion
         }
     }
 
-    internal static void Write(byte[] cart, string directory, string input, byte[] systemBios)
+    internal static void Write(byte[] cart, string directory, string input, byte[] systemBios, Palette palette)
     {
         string path = Path.Combine(directory, "resident-evil-2.gba");
         if (String.Equals(input,path,StringComparison.OrdinalIgnoreCase))
@@ -106,7 +106,7 @@ internal static class ResidentEvilConversion
                 uint[] offsets = new uint[11];
                 foreach (var offset in offsets) output.Write(offset);
                 offsets[0] = (uint)(file.Position - header);
-                Tiles.Palette(output, 0, 0xdfff8f, 0x6f8f4f, 0x0f4f2f, 0, 0xb3b4af, 0x292a2a);
+                palette.Write(output);
                 var bezel = new byte[160,240];
                 Bezel.Draw(bezel);
                 Tiles.Write(output,bezel);

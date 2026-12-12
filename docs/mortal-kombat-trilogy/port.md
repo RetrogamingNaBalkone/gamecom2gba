@@ -62,7 +62,8 @@ Use `--screenshots DIRECTORY` to retain comparison images. Tests otherwise remov
 
 | Check | Result |
 |---|---|
-| Candidate | 2,977,576 bytes. SHA-256 `4ffc94b15e184d04a6a9c3f9f891130b611844ba1296cbc4598515dbadedf9f1`. |
+| [Palette build](../palettes.md) | 2,978,028 bytes with the default palette. SHA-256 `a19f572eec596609a27735fc39e5c9ba8364e8cb65f85bf168fa4808d5de8277`. |
+| Pre-palette control | 2,977,576 bytes. SHA-256 `4ffc94b15e184d04a6a9c3f9f891130b611844ba1296cbc4598515dbadedf9f1`. |
 | Opening story | Cold boot, no input after launching the cartridge. Tigerbyte showed full contrast at refresh 2125 and the menu at 2172. The previous mGBA build (`152ed206`) switched at 663 and 709. The port deliberately extends the hold to 720 refreshes (663 through 1382). A and Start each reached the menu when pressed after 800 refreshes. |
 | Low-health victory | In silent mGBA, `test_finish.py ROM 12` wins as Noob Saibot with 6 HP by keypad. DANGER remains during FINISH HIM and clears on the first WINS frame for all four finishes and the timeout. The previous build (`a08054d8`) retained it. Physical GBA verification is pending. |
 | Running | Tigerbyte and mGBA, Reptile on Novice. Both covered 16 pixels in 16 refreshes. The GBA test covers all 13 fighters and eight special commands containing a double forward. |

@@ -68,6 +68,33 @@ static volatile uint16_t *overlay_pixels __attribute__((section(".ewram")));
 #include "arena.h"
 #include "cable.h"
 
+// BG0 is rewritten while entering the arena, before the HUD reaches BG1.
+// Keep the two case strips on BG3 throughout. Block 27 holds 13 rows of
+// logo tiles and two edge tiles. Block 28 is the map, visible only outside WIN0.
+static void setup_bezel(const uint8_t *picture)
+{
+    volatile uint16_t *map=(volatile uint16_t *)0x0600e000;
+    unsigned base=0x0600d800;
+    for(unsigned y=0;y<20;y++) {
+        unsigned row=(y>=4 && y<16)?y-3:0;
+        const uint8_t *source=picture+y*30*32;
+        if(row || !y) {
+            upload(source,base+row*128,64);
+            upload(source+28*32,base+row*128+64,64);
+        }
+        for(unsigned x=0;x<2;x++) {
+            map[y*32+x]=704+row*4+x;
+            map[y*32+28+x]=704+row*4+2+x;
+        }
+        map[y*32+2]=704+52;
+        map[y*32+27]=704+53;
+    }
+    upload(picture+2*32,base+52*32,32);
+    upload(picture+27*32,base+53*32,32);
+    MMIO16(0x0400000e)=(28<<8)|(2<<2);
+    MMIO16(0x0400004a)=8;
+}
+
 void play(void)
 {
     MMIO16(0x04000008)=31<<8;
@@ -86,6 +113,7 @@ void play(void)
     struct Fighter model;
     int shown_fighter=-1;
     setup_overlay();
+    setup_bezel(pictures);
     unsigned clock=0, phase=2194;
     MMIO16(0x04000108)=0;
     MMIO16(0x0400010a)=0x83;
@@ -230,9 +258,8 @@ void play(void)
             MMIO16(0x04000040)=(20<<8)|220;
             MMIO16(0x04000044)=160;
             MMIO16(0x04000048)=scene==ARENA?0x17:0x13;
-            MMIO16(0x0400004a)=scene==ARENA?2:1;
             MMIO16(0x05000228)=MMIO16(0x05000202);
-            DISPLAY=scene==ARENA?0x3740:0x3340;
+            DISPLAY=scene==ARENA?0x3f40:0x3b40;
             shown=scene;
             shown_fighter=-1;
             age=0;

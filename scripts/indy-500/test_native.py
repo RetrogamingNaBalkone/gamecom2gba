@@ -351,6 +351,7 @@ def test_traffic(image, elf, output):
 
 
 def test_wall(image, elf, output, cockpit):
+    race_shades = struct.unpack_from("<4H", image, elf["assets"] - 0x08000000 + 2)
     ages = (1, 7, 13, 21, 30, 38, 46, 54, 62, 70, 78, 87, 95, 103, 111, 119, 127, 135)
     state = None
     starting_distance = 0
@@ -395,7 +396,7 @@ def test_wall(image, elf, output, cockpit):
                 # The road and crash sprites share the four LCD shades, light to dark.
                 for bank in (0, 0x220):
                     shades = struct.unpack("<4H", ctypes.string_at(memory[0x05000000] + bank + 2, 8))
-                    assert shades == (0x47fb, 0x4731, 0x262d, 0x1521), (age, bank, shades)
+                    assert shades == race_shades, (age, bank, shades)
                 assert ctypes.string_at(memory[0x06000000] + 0x10000, 192 * 32) == regular_tiles
             objects = memory[0x07000000]
             attrs = tuple(struct.unpack("<HHH", ctypes.string_at(objects + i * 8, 6))
@@ -1667,7 +1668,7 @@ def test_qualifying_cockpit_finish(image, elf):
     print("Qualifying cockpit finish: the ordinary car recedes without a ranked finish overlay")
 
 
-def test_finish(image, elf, output, expect_timeout=False, difficulty=0):
+def test_finish(image, elf, output, expect_timeout=False, difficulty=0, compare_frame=None):
     state = None
     finished_at = None
     departure_steps = set()
@@ -1947,6 +1948,8 @@ def test_finish(image, elf, output, expect_timeout=False, difficulty=0):
 
     def ranked_picture(_frame, video):
         nonlocal rolling_updates, rolling_crc
+        if compare_frame:
+            compare_frame(_frame, video)
         if ranked_state and ranked_state[1]:
             digest = zlib.crc32(video[2])
             rolling_updates += rolling_crc is not None and digest != rolling_crc

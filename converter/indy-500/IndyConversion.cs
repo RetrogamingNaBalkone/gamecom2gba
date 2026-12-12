@@ -17,7 +17,7 @@ internal static class IndyConversion
         }
     }
 
-    internal static void Write(byte[] cart, byte[] bios, string directory, string input, string biosInput)
+    internal static void Write(byte[] cart, byte[] bios, string directory, string input, string biosInput, Palette palette)
     {
         var assembly = Assembly.GetExecutingAssembly();
         bool compatibility = assembly.GetManifestResourceInfo("indy-500-compat") != null;
@@ -35,8 +35,8 @@ internal static class IndyConversion
             {
                 using (var runtime = assembly.GetManifestResourceStream(resource))
                     runtime.CopyTo(file);
-                if (compatibility) WriteCompatibilityAssets(cart, bios, output);
-                else NativeRaceAssets.Write(cart, bios, output);
+                if (compatibility) WriteCompatibilityAssets(cart, bios, output, palette);
+                else NativeRaceAssets.Write(cart, bios, output, palette);
             }
             Program.Publish(temp, path);
             Console.WriteLine(path);
@@ -44,7 +44,7 @@ internal static class IndyConversion
         finally { File.Delete(temp); }
     }
 
-    private static void WriteCompatibilityAssets(byte[] cart, byte[] bios, BinaryWriter output)
+    private static void WriteCompatibilityAssets(byte[] cart, byte[] bios, BinaryWriter output, Palette palette)
     {
         var file = output.BaseStream;
         long header = file.Position;
@@ -60,8 +60,7 @@ internal static class IndyConversion
         output.Write(bios);
         offsets[3] = (uint)(file.Position - header);
         // 0 backdrop, 1-4 current LCD mapping, 5-6 bezel, 8-12 the LCD shades (MAME gamecom palette).
-        Tiles.Palette(output, 0, 0xdfff8f, 0x8fcf8f, 0x6f8f4f, 0x0f4f2f, 0xb3b4af, 0x292a2a, 0,
-                      0x000000, 0x0f4f2f, 0x6f8f4f, 0x8fcf8f, 0xdfff8f);
+        palette.WriteCompatibility(output);
         offsets[4] = (uint)(file.Position - header);
         var bezel = new byte[160, 240];
         Bezel.Draw(bezel);

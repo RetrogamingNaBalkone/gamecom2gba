@@ -41,7 +41,53 @@ For Mortal Kombat Trilogy, pass your US cartridge dump to create `mortal-kombat-
 
 For Sonic Jam, pass your US cartridge dump. No BIOS is required. The converter writes `sonic-jam.gba`; see the port guide for the isolated Sonic build and current verified ROM.
 
+## Choose a palette
+
+Omit `--palette` or drag a cartridge onto the converter to use `original`. All games use the same four colors. The side panels and logos keep their own colors. The converter embeds your choice in the ROM. Rename or move the output before converting again if you want to keep both versions.
+
+Preset names ignore case. Put `--palette` anywhere, keeping the cartridge before the BIOS. Use `--list-palettes` without any game files.
+
+```powershell
+.\gamecom2gba.exe --list-palettes
+.\gamecom2gba.exe "Duke Nukem 3D (USA).zip" --palette gb
+.\gamecom2gba.exe --palette amber "Indy 500 (USA).zip" "[BIOS] Tiger Game.com (USA) (External).zip"
+.\gamecom2gba.exe "Sonic Jam (USA).zip" --palette "FFFFFF,AAAAAA,555555,000000"
+.\gamecom2gba.exe "Resident Evil 2 (USA).zip" --palette "#9bbc0f, #8bac0f, #306230, #0f380f"
+```
+
+For custom colors, supply exactly four comma-separated `RRGGBB` values in order from the lightest game shade to the darkest. Each color may start with `#`. Quote the list when using spaces or `#`. Mixed hues, reversed brightness and repeated colors work as entered. The GBA keeps the top five bits of each channel, so nearby colors can look identical.
+
+| Preset | Look | Lightest | Light | Dark | Darkest |
+|---|---|---|---|---|---|
+| `original` | game.com | `DFFF8F` | `6F8F4F` | `0F4F2F` | `000000` |
+| `grayscale` | Neutral gray | `FFFFFF` | `AAAAAA` | `555555` | `000000` |
+| `gb` | Game Boy DMG green | `C4D64A` | `8BAC0F` | `306230` | `0F380F` |
+| `pocket` | Game Boy Pocket | `A7B19A` | `86927C` | `535F49` | `2A3325` |
+| `light` | Game Boy Light backlight | `92F4EB` | `32C6CD` | `187D90` | `00394C` |
+| `amber` | Amber monitor | `FFE399` | `FFAC32` | `A25209` | `261200` |
+| `sepia` | Warm sepia | `FFEFD0` | `CBA678` | `815B40` | `321F19` |
+| `blue` | Cool blue | `E0F6FF` | `87BCE8` | `425F9E` | `101932` |
+| `highcontrast` | Unlit screens | `FFFFFF` | `C8C8C8` | `383838` | `000000` |
+
+### Same frame in all nine palettes
+
+Duke Nukem 3D, Hollywood Holocaust, frame 1,438 in mGBA. Each screenshot comes from a separate conversion.
+
+| original | grayscale | gb |
+|:---:|:---:|:---:|
+| ![original](docs/images/duke3d/palette-original.png) | ![grayscale](docs/images/duke3d/palette-grayscale.png) | ![gb](docs/images/duke3d/palette-gb.png) |
+
+| pocket | light | amber |
+|:---:|:---:|:---:|
+| ![pocket](docs/images/duke3d/palette-pocket.png) | ![light](docs/images/duke3d/palette-light.png) | ![amber](docs/images/duke3d/palette-amber.png) |
+
+| sepia | blue | highcontrast |
+|:---:|:---:|:---:|
+| ![sepia](docs/images/duke3d/palette-sepia.png) | ![blue](docs/images/duke3d/palette-blue.png) | ![highcontrast](docs/images/duke3d/palette-highcontrast.png) |
+
 ## Cartridge research and port verification
+
+[Palette tests and build comparisons](docs/palettes.md)
 
 - **Duke Nukem 3D** — [Bonus maps and digitized sound samples](docs/duke3d/duke-nukem-3d-original-assets.md) · [Rendering, timing, and Ghidra notes](docs/duke3d/duke-nukem-3d-development.md)
 - **Resident Evil 2**
