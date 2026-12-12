@@ -177,6 +177,15 @@ internal static class MortalConversion
                 ArenaArt.Write(output,cart);
                 long victory=file.Position;
                 Victory(output,cart);
+                // 23:64E6 selects the masked result graphics on pages 16/17.
+                // Store four tile rows per move immediately before the audio bank.
+                int[] sx={151,0,0,0}, sy={0,27,50,0}, width={81,197,153,151};
+                int[] height={26,23,18,27}, left={60,0,25,25};
+                for(int i=0;i<4;i++) {
+                    var banner=new byte[32,240];
+                    Mask(banner,cart,0x16,sx[i],sy[i],width[i],height[i],20+left[i],2);
+                    Tiles.Write(output,banner);
+                }
                 long audio=file.Position;
                 var samples=new int[26];
                 foreach(int offset in samples) output.Write(offset);

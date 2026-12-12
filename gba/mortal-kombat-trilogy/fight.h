@@ -543,6 +543,12 @@ static void hud(struct Match *m,int repaint)
 #include "opponent.h"
 #include "finish.h"
 
+// Bank 23 waits for the final launch before announcing Brutality.
+static int result_age(const struct Match *m)
+{
+    return m->over-(m->finish_move==33?118:0);
+}
+
 static void match_tick(struct Match *m,int keys,int pressed,int second,int edges)
 {
     if((pressed|edges)&START) m->paused=!m->paused;
@@ -585,14 +591,18 @@ static void match_tick(struct Match *m,int keys,int pressed,int second,int edges
         if(!m->over) { advance_opposed(&m->player,&m->cpu,0); advance_opposed(&m->cpu,&m->player,1); }
         else {
             struct Fighter *winner=m->player.hp>=m->cpu.hp?&m->player:&m->cpu;
+            int age=result_age(m);
+            if(age==1 && (m->finish_move==30 || m->finish_move==33))
+                sound(m->finish_move==30?16:17);
             if(m->over>=12 && winner->hp==75 && m->player.hp!=m->cpu.hp &&
                !sample_end && !m->flawless_played) {
                 sound(22);
                 m->flawless_played=1;
             }
-            if(winner->action==27) advance(winner);
+            if(winner->action==27 && (!m->finish_move ||
+               winner->step+1<winner->sequence[0] || winner->left>1)) advance(winner);
             struct Fighter *loser=winner==&m->player?&m->cpu:&m->player;
-            // A second Fatality can enter victory before the last FX pose.
+            // Friendship can enter victory before the last FX pose.
             struct Fighter *effect=&m->effects[winner==&m->cpu];
             if(effect->sequence) advance(effect);
             if(m->finish_move==33 && loser->action==MOVE_TUMBLE &&

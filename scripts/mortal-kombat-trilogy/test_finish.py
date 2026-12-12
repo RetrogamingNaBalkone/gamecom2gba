@@ -1,14 +1,16 @@
-﻿"""Win two rounds by keypad, then branch from the same mGBA state for each finish."""
+"""Win two rounds by keypad, then branch from the same mGBA state for each finish."""
 import argparse
+import hashlib
 from itertools import groupby
 import ctypes
 import json
 import os
 from pathlib import Path
+from test_voices import correlation
 from test_animations import ORDER, KEYS, SLOTS, records, t
 
 WAITS = {3:28,8:12,2:24,12:24,9:12}
-COMMANDS = {30:"F - F DOWN DOWN+A",31:"DOWN F - F - F L",33:"A - A L R B L R B L A L"}
+COMMANDS = {30:"F - F DOWN DOWN+A",31:"DOWN F - F - F L",32:"F - BACK - BACK A",33:"A - A L R B L R B L A L"}
 
 
 def align_fixture(mem, fighter, opponent):
@@ -59,6 +61,17 @@ def fight(rom, core, fighter, reference=None, fixture=False, lead_in=0):
     reach = 36 if fighter==12 else 32
     trace = None
     fx = []
+    audio = []
+    banners = []
+    clean = blank = None
+    warning = []
+    def hud_regions(mem):
+        overlay=mem[0x06000000]+0x8c00
+        # Interior of DANGER at y=24..31 and the winner line at y=40..47.
+        return (ctypes.string_at(overlay+3*960+7*32,5*32),
+                ctypes.string_at(overlay+5*960+10*32,12*32))
+    # SHA-256 prefixes of the four masked cartridge rectangles in BG tile order.
+    labels = ["56ae71d3ee51c4d0","daa5964b93d722ca","c9571ef022921ac7","6f0e0eef51d574e9"]
     victims = []
     opponent = None
     memory = None
@@ -83,27 +96,55 @@ def fight(rom, core, fighter, reference=None, fixture=False, lead_in=0):
             assert any(x in victory for x in trace)
             print(fighter,"boss victory, no finisher records",flush=True)
             return
+        if fighter==12 and not fixture:
+            assert 0<hp[0]<15, ("Noob must win in DANGER",hp)
         if fixture:
             victim_address=align_fixture(memory,fighter,opponent)
             if lead_in:
                 yield f"{lead_in} release"
         # A torso tile can lie beyond the opponent's origin at close range.
-        # Read the winner's displayed flip after the KO for both Fatalities.
+        # Read the winner's displayed flip after the KO for the finishing commands.
         attr1=ctypes.c_ushort.from_address(memory[0x07000000]+21*8+2).value
         forward="RIGHT" if fixture or not (attr1&0x1000) else "LEFT"
         size = core.retro_serialize_size()
         state = ctypes.create_string_buffer(size)
         assert core.retro_serialize(state,size)
-        for move,sequence in COMMANDS.items():
+        for move,sequence in [*COMMANDS.items(),(0,"")]:
             assert core.retro_unserialize(state,size)
             trace = []
+            audio.clear()
+            banners.clear()
+            warning.clear()
             fx.clear()
             victims.clear()
             reactions.clear()
             for token in sequence.split():
-                key = token.replace("F",forward).replace("-","").replace("+"," ")
+                key = token.replace("F",forward).replace("BACK","LEFT" if forward=="RIGHT" else "RIGHT").replace("-","").replace("+"," ")
                 yield ("3 input " if fixture else "4 input ")+key
             yield "950 result"
+            if fighter==12 and not fixture:
+                # The warning must survive FINISH HIM, then clear for WINS
+                # and stay clear throughout any subsequent banner.
+                assert warning[0][0]!=clean, (fighter,move,"missing DANGER")
+                result=[i for i,(_,line) in enumerate(warning) if line!=blank or banners[i] in labels]
+                assert result and any(trace[i] in victory for i in result)
+                assert all(warning[i][0]==clean for i in result), (fighter,move,"DANGER on result")
+            peaks = [correlation(rom,audio,i) for i in (16,17)]
+            if not move:
+                assert not set(labels).intersection(banners) and max(peaks)<.85
+                assert any(p in victory for p in trace)
+                trace=None
+                continue
+            found = [i for i,b in enumerate(banners) if b==labels[move-30]]
+            print("result",fighter,move,len(found),*peaks,flush=True)
+            assert len(found)>=65 and not set(banners).intersection(set(labels)-{labels[move-30]})
+            assert [v>.85 for v in peaks]==[move==30,move==33],(fighter,move,peaks)
+            if move==32:
+                baby=art(32,opponent)[0]
+                assert all(victims[i]==baby for i in found)
+                assert any(trace[i] in victory for i in found)
+                trace=None
+                continue
             poses = art(move)
             if move==33:
                 # The command marker is replaced by the script at 23:6593.
@@ -204,9 +245,20 @@ def fight(rom, core, fighter, reference=None, fixture=False, lead_in=0):
             print(fighter,move,"opponent",opponent,"duration",last-first,"victory, effect cleared",flush=True)
             trace = None
     def observe(f,m):
-        nonlocal wins,losses,hp,direction,distance,opponent,memory
+        nonlocal clean,blank,wins,losses,hp,direction,distance,opponent,memory
         memory=m
         if trace is not None:
+            if fighter==12 and not fixture:
+                warning.append(hud_regions(m))
+            row=ctypes.string_at(m[0x06000000]+0x8c00+6*960,4*960)
+            # Exclude the two 20-pixel case strips, including the half tiles.
+            row=bytearray(row)
+            for base in range(0,len(row),960):
+                row[base:base+64]=row[base+896:base+960]=bytes(64)
+                for line in range(0,32,4):
+                    i=base+line
+                    row[i+64:i+66]=row[i+866:i+868]=bytes(2)
+            banners.append(hashlib.sha256(row).hexdigest()[:16])
             if victim_address is not None:
                 state=(ctypes.c_int32*2).from_address(victim_address+20*4)
                 reactions.append(tuple(state))
@@ -221,6 +273,7 @@ def fight(rom, core, fighter, reference=None, fixture=False, lead_in=0):
         if f<start or (f-start)%4:
             return
         if opponent is None:
+            clean,blank=hud_regions(m)
             sprites=rom.index((2876).to_bytes(4,"little"),320000)-4-16-26*64-13*1024-10*128-1024-13*256
             name=ctypes.string_at(m[0x06000000]+0x16100,256)
             opponent=next(i for j,i in enumerate(SLOTS) if name==rom[sprites+256*j:sprites+256*(j+1)])
@@ -234,7 +287,7 @@ def fight(rom, core, fighter, reference=None, fixture=False, lead_in=0):
         distance = abs(x-y)-(1 if x<y else -1)*20
         if x>400:
             direction,distance = "RIGHT",y
-    t.mgba.run(rom,tape(),probe=observe)
+    t.mgba.run(rom,tape(),probe=observe,audio_probe=audio.append)
 
 
 if __name__=="__main__":

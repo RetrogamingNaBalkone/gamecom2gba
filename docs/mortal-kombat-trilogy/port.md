@@ -2,6 +2,8 @@
 
 The USA game.com cartridge converts into a native GBA game with tournament and two-player cable modes. The two dragon emblems in the middle row select Ermac (left) and Noob Saibot (right) from the first visit.
 
+The opening story stays at full contrast for 12 seconds so there is time to read it. Press A or Start to go straight to the menu.
+
 ## Build and play
 
 The tested image is `dist/mortal-kombat-trilogy.gba`. To regenerate it, pass the USA cartridge to `dist/gamecom2gba.exe`. To build the converter from source, run these commands from the repository root on Windows.
@@ -60,7 +62,9 @@ Use `--screenshots DIRECTORY` to retain comparison images. Tests otherwise remov
 
 | Check | Result |
 |---|---|
-| Candidate | 2,961,644 bytes. SHA-256 `0a6c1ffc5cf8445f90e1c33288583b94aea69dcb3d1a7e0305af67b93d1c0671`. |
+| Candidate | 2,977,576 bytes. SHA-256 `4ffc94b15e184d04a6a9c3f9f891130b611844ba1296cbc4598515dbadedf9f1`. |
+| Opening story | Cold boot, no input after launching the cartridge. Tigerbyte showed full contrast at refresh 2125 and the menu at 2172. The previous mGBA build (`152ed206`) switched at 663 and 709. The port deliberately extends the hold to 720 refreshes (663 through 1382). A and Start each reached the menu when pressed after 800 refreshes. |
+| Low-health victory | In silent mGBA, `test_finish.py ROM 12` wins as Noob Saibot with 6 HP by keypad. DANGER remains during FINISH HIM and clears on the first WINS frame for all four finishes and the timeout. The previous build (`a08054d8`) retained it. Physical GBA verification is pending. |
 | Running | Tigerbyte and mGBA, Reptile on Novice. Both covered 16 pixels in 16 refreshes. The GBA test covers all 13 fighters and eight special commands containing a double forward. |
 | Ermac and Noob Saibot | Both reached the first bout from independent cold starts. Their selected names matched cartridge LCD masks, names persisted into the HUD and both sides dealt damage. Foreground floor and rear masonry sample regions were compared against the original. |
 | Special commands | Ermac action 29 produced the first effect after 33 refreshes on game.com and 34 on GBA. Noob Saibot action 28 produced it after 32 on game.com and 34 on GBA. |
@@ -77,15 +81,18 @@ Run `py scripts/mortal-kombat-trilogy/test_combat.py dist/mortal-kombat-trilogy.
 
 | Input | Result on both systems |
 |---|---|
+| Night Wolf, hold block or crouch for 6 refreshes then hold Down + block | The first low kick (15) takes 75 HP to 74 and causes recoil (34) in both stances. Ermac hits at 96 standing and 95 crouching on game.com. Jade hits at 84 in both GBA trials. |
 | Reptile vs Noob, hold block | The first punch costs 1 HP. Reptile keeps his guard up while moving from X 40 to 29 over 18 refreshes, returns to idle and blocks again. Contact starts at 86 on game.com and 82 on GBA. |
 | Reptile, Down for 6 then Down + block for 320 | Low guard persists to contact at 150 / 256. The recoil lasts 14 / 18 refreshes. Both resume standing guard after recovery. |
 | Reptile, Down for 8 then press each action button for 6 | Keeping Down held selects the uppercut, either crouching kick or low guard. Releasing Down on the button press lets the crouch finish without triggering those actions. |
 | Rayden and Jade, Forward for 55, Down for 6, Down + either kick for 5 | Each unblocked kick against a grounded opponent away from the wall takes 75 HP to 72 and triggers reaction 34. |
 | Ermac and Noob projectiles, 5 refreshes per step | The first clean hit takes 75 HP to 57 and raises the shooter's Aggressor meter from 0 to 7. |
 
+Standing guard can block low kicks on the USA cartridge. Low guard can prevent contact outright on the lower-body path at `22:6881` and `22:69A3`. Once a hit connects, `22:69E9-69F9` routes either guard to the same damage calculation. Both take one point before bonuses at `22:6B1E`.
+
 Bank `22:6431` checks Down again on the attack sample. The branches at `22:6AA5–6B22` distinguish a crouching kick, a hit near the arena boundary and a blocked hit. On block, `22:6AF2` and the pose override at `20:56E5` combine reaction 34's motion with the standing or crouching guard art from `22:6C35 + 10 × ID + 6/8`. Projectile contact at `22:6746` passes the fighter to the meter update at `22:6B22`.
 
-The previous image (`41d2e566`, 2,958,228 bytes) and this build both showed 459 visible changes over 680 refresh intervals on the Cyrax vs Ermac replay below. Hits one and six still landed at 478 and 815. The finish test now reads the winner's facing from the sprite flip after the knockout because the two torsos can overlap. Rain's first Fatality pose receives its full duration before the second pose starts.
+The previous image (`41d2e566`, 2,958,228 bytes) and this build both showed 459 visible changes over 680 refresh intervals on the Cyrax vs Ermac replay below. Hits one and six still landed at 478 and 815. The finish test now reads the winner's facing from the sprite flip after the knockout because the two torsos can overlap. Rain's opening Fatality pose receives its full duration before the second pose starts.
 
 The two-console run dispatched all 26 commands for both players. The keypad and both diagnostic runs completed all 33 finishing sequences and the two boss victories. In the first diagnostic run, Reptile's Brutality against Sektor still gives eight contacts instead of nine. With nine extra refreshes before command entry both machines give eight. See the timing and reaction audit below for the recovery boundary.
 
@@ -136,15 +143,24 @@ Stock Tigerbyte dispatched 24 of 26 commands. Cyrax requires B+D (GBA B+R) after
 
 ## Finishing moves
 
+The port intentionally clears DANGER for both sides when WINS appears. On the USA cartridge in Tigerbyte, replaying `original-finish.txt` with Noob's HP set to 12 in RAM at 0x0272 on frame 5650 and releasing the keys after frame 5802 left DANGER partly covered by NOOB SAIBOT WINS at refresh 6302.
+
 Run `test_finish.py ROM`. Each fighter starts from a cold boot and wins two rounds using keypad input. The test restores the second knockout in memory for each command. F means toward the opponent and a dash means release all buttons.
 
 | Action | GBA input |
 |---|---|
-| Fatality 1 (30) | F, –, F, Down, Down+A |
-| Fatality 2 (31) | Down, F, –, F, –, F, L |
+| Fatality (30) | F, –, F, Down, Down+A |
+| Friendship (31) | Down, F, –, F, –, F, L |
+| Babality (32) | F, �, Back, �, Back, A |
 | Brutality (33) | A, –, A, L, R, B, L, R, B, L, A, L |
 
-All 33 branches reached victory. The test checks the uninterrupted attacker pose sequence, victim reactions and effect completion. Noob's first Fatality has a slot for effect 44 but no launch marker. The second Fatality can continue its effect during victory. Native slots 46–54 carry cartridge victim actions 42–50 separately from effect slots 42–45. Actor-specific reaction cues and idle intervals use measured estimates. Motaro and Shao Kahn have empty finishing slots. Both won directly in mGBA. The cartridge also excludes matches against them at `22:60A9–60B6`.
+Back means away from the opponent. With One Button Fatality enabled, press B for Fatality, L for Friendship, R for Babality or A for Brutality. All eleven regular fighters have all four options. Babality leaves the defeated fighter as a baby until the scene changes.
+
+The previous GBA image (2,961,644 bytes, `0a6c1ffc`) showed only WINS on the Noob Saibot replay. The current keypad test checks all 44 finishes and eleven no-command timeouts in silent mGBA. It compares the final overlay tiles against independently decoded cartridge masks and checks the stereo output for both announcer samples. Noob's Fatality and Brutality scored 0.964 and 0.999 respectively against a 0.85 threshold. Neither voice matched on the previous build. The new image adds 15,952 bytes, including 15,360 bytes for the four masked banners.
+
+The diagnostic Tigerbyte replay below uses the USA cartridge with Reptile vs Sektor and Noob vs Kitana. At `23:64E6�6520` the cartridge selects graphic 13, 14, 12 or 11 for actions 30 through 33. The four stages reveal masked artwork from pages `0x16/0x17` at LCD y=50. Only Fatality and Brutality call `20:5936` here, with voice 16 and 17 respectively. Noob triggered these calls at refreshes 6042 and 6417 in separate runs. Reptile entered victory at 6307 after the uppercut and requested Brutality at 6425. The port uses that 118-refresh delay and approximate reveal intervals. The original timing comparison uses a diagnostic emulator modification. Physical GBA verification is pending.
+
+The earlier 33-branch animation comparison covers Fatality, Friendship and Brutality. The test checks the uninterrupted attacker pose sequence, victim reactions and effect completion. Noob's Fatality has a slot for effect 44 but no launch marker. Friendship can continue its effect during victory. Native slots 46–54 carry cartridge victim actions 42–50 separately from effect slots 42–45. Actor-specific reaction cues and idle intervals use measured estimates. Motaro and Shao Kahn have empty finishing slots. Both won directly in mGBA. The cartridge also excludes matches against them at `22:60A9–60B6`.
 
 Action 33 is a command marker. Bank `23:6528` or `23:65B4` walks to within 16 pixels, increments 02BB and selects sixteen actions from file offset `0x46593`. Repeated hit reactions (35), a return to dizzy (25) and the final tumble (38) replace the former single-hit approximation. The two-tick override at `20:529B` only applies to the first fifteen attacks. The port carries fractional refreshes between poses using measured per-fighter periods. Each marked pose can cause one hit. The final uppercut (18) runs at normal speed and shows its third pose before victory (`23:649B`).
 
@@ -170,8 +186,8 @@ The stricter comparison aligns the first attack and counts matching OBJ tile pay
 
 | Move | Matched start before | Matched start now | Keypad before | Keypad now |
 |---|---|---|---|---|
-| Fatality 1 | 90.6% / 59.8% | 93.9% / 93.6% | 90.6% / 59.3% | 93.9% / 60.4% |
-| Fatality 2 | 91.2% / 48.3% | 92.9% / 93.7% | 91.2% / 42.5% | 92.9% / 34.6% |
+| Fatality | 90.6% / 59.8% | 93.9% / 93.6% | 90.6% / 59.3% | 93.9% / 60.4% |
+| Friendship | 91.2% / 48.3% | 92.9% / 93.7% | 91.2% / 42.5% | 92.9% / 34.6% |
 | Brutality | 60.9% / 35.2% | 84.6% / 79.5% | 60.9% / 35.2% | 84.6% / 79.2% |
 
 Shared artwork can hide a state transition. These tests do not establish full frame parity, positioning, palette or effect composition.
@@ -189,12 +205,12 @@ The added nine neutral refreshes follow actor setup. Both diagnostic captures us
 
 | Move | Matched start | Nine extra refreshes | Keypad |
 |---|---|---|---|
-| Fatality 1 | 92.2% → 93.6% | 93.6% → 94.1% | 59.1% → 60.4% |
-| Fatality 2 | 93.7% → 93.7% | 93.8% → 93.8% | 34.6% → 34.6% |
+| Fatality | 92.2% → 93.6% | 93.6% → 94.1% | 59.1% → 60.4% |
+| Friendship | 93.7% → 93.7% | 93.8% → 93.8% | 34.6% → 34.6% |
 | Brutality | 73.1% → 79.5% | 73.0% → 79.6% | 73.1% → 79.2% |
 
-* **Fatality 1.** With the first attack at zero, victim actions 42–45 began at 10/10, 37/38, 19/18 and 91/94 in the two captures. The port now uses 10, 37, 19 and 93. Rain's victim improved from 238 to 256 matching refreshes out of 273 on the first run. His last victim pose starts at 249 and 244 on the two references. One fixed duration cannot reproduce both timings.
-* **Fatality 2.** In ten cases the only victim action is looping dizzy. Starting the attack at different distances changes how far the loop has progressed. Of 1,045 victim mismatches on the keypad route, 1,034 are in this loop. In the remaining case (Ermac), ten of eleven misses show the expected tiles within two refreshes. Resetting the loop on command entry would erase the phase observed on the cartridge.
+* **Fatality.** With the first attack at zero, victim actions 42–45 began at 10/10, 37/38, 19/18 and 91/94 in the two captures. The port now uses 10, 37, 19 and 93. Rain's victim improved from 238 to 256 matching refreshes out of 273 on the first run. His last victim pose starts at 249 and 244 on the two references. One fixed duration cannot reproduce both timings.
+* **Friendship.** In ten cases the only victim action is looping dizzy. Starting the attack at different distances changes how far the loop has progressed. Of 1,045 victim mismatches on the keypad route, 1,034 are in this loop. In the remaining case (Ermac), ten of eleven misses show the expected tiles within two refreshes. Resetting the loop on command entry would erase the phase observed on the cartridge.
 * **Brutality.** Attack and reaction pose boundaries now share the two-tick attack clock. Previously a reaction which began one refresh after a hit could end one refresh too late for the next contact. Sektor against Noob now produces eight reactions and matches 240/291 victim refreshes instead of 48/291. The port preserves the incoming dizzy phase, checks the first contact after loading the first pose and selects reaction 36 on a high kick. The fixture checks victim action IDs and step indices in RAM because actions 35 and 36 can share tiles.
 * **Reptile against Sektor.** At refresh 183 of the first reference Sektor recovers while Reptile still has the active high kick pose. Reaction 36 starts at 184. With the extra delay Sektor recovers as the attack advances, so there is no extra hit. The series lasts 272 and 265 refreshes respectively. The port advances both together and follows the eight-hit branch in both cases. This is the one remaining contact sequence difference across 22 comparisons. The test reports it explicitly. Rechecking every held pose for a hit on recovery introduced spurious hits in other fights.
 
@@ -202,8 +218,8 @@ The test classifies misses without adding them to the exact score. At the matche
 
 | Move | Dizzy | Other pose within two refreshes | Outside that window |
 |---|---:|---:|---:|
-| Fatality 1 | 88 | 19 | 3 |
-| Fatality 2 | 89 | 10 | 1 |
+| Fatality | 88 | 19 | 3 |
+| Friendship | 89 | 10 | 1 |
 | Brutality | 79 | 432 | 132 |
 
 Variable cartridge pose intervals, the fixed native clock and the extra Reptile hit leave residual timing differences. For example, Sektor’s first four pose transitions occur at 6, 13, 22 and 30 refreshes in the first reference and 8, 16, 24 and 32 in the port. No per-frame replay overrides are used. The remaining misses have not all been attributed individually.
@@ -222,4 +238,4 @@ The USA cartridge's Shao Kahn directory at `0x4FB57` has 26 populated slots and 
 
 ## Fidelity limits
 
-The native AI uses distance, stance, projectile and attack rules from the inspected handlers. Its decisions and the tournament order can differ from a cartridge replay. Exact timing of all special moves, finishing effects and victim reactions across all 13 fighters has not been established. Some menu transitions, story text timing and sound triggers still differ.
+The native AI uses distance, stance, projectile and attack rules from the inspected handlers. Its decisions and the tournament order can differ from a cartridge replay. Exact timing of all special moves, finishing effects and victim reactions across all 13 fighters has not been established. Some menu transitions and sound triggers still differ.

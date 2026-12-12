@@ -146,7 +146,7 @@ static void finish_phase(struct Match *m,int keys,int pressed)
             if(wanted && (approach?distance>wanted:(distance>wanted+4 || distance<wanted-4)) && m->finish_wait<460) {
                 int speed=distance>wanted?1:-1;
                 // 22:7253 corrects the range via 6EF4. The double forward
-                // in either Fatality selects run (63B7), not a normal walk.
+                // in Fatality or Friendship selects run (63B7), not a normal walk.
                 int move=speed<0?MOVE_BACK:(approach || m->one_button?MOVE_FORWARD:MOVE_RUN);
                 if(winner->action!=move) action(winner,move);
             } else {
@@ -190,16 +190,20 @@ static void finish_phase(struct Match *m,int keys,int pressed)
         if(--m->finish_wait) return;
     } else if(m->finishing==2 && m->finish_move==33) {
         if(brutality(m,winner,loser)) return;
+    } else if(m->finishing==2 && m->finish_move==32) {
+        // Babality holds the victim's single pose through WINS. On the
+        // cartridge DD stays at 32 from refresh 5918 until the scene ends.
+        if(++m->finish_age<57) return;
     } else if(m->finishing==2) {
-        struct Fighter *actor=m->finish_move==32?loser:winner;
+        struct Fighter *actor=winner;
         struct Fighter *effect=&m->effects[winner==&m->cpu];
         update_effect(winner,loser,effect,m);
-        if(actor==winner) fatality_victim(m,winner,loser);
+        fatality_victim(m,winner,loser);
         // Carry fifths of a refresh across the actor's pose changes. Rounding
         // every 3-tick hold up to ten refreshes drifts during repeated poses.
         int step=actor->step;
         advance(actor);
-        if(actor==winner && actor->action==m->finish_move && actor->step!=step) {
+        if(actor->action==m->finish_move && actor->step!=step) {
             int duration=actor->frame[0]*16+m->pose_fraction;
             actor->left=duration/5;
             m->pose_fraction=duration%5;
@@ -212,6 +216,8 @@ static void finish_phase(struct Match *m,int keys,int pressed)
             if(m->finish_wait) { m->finishing=3; return; }
         }
     }
+    // A command still approaching its target at timeout never executed.
+    if(m->finishing==1) m->finish_move=0;
     m->finishing=0;
     m->over=1;
     winner->y=155*16;

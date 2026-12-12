@@ -5,7 +5,7 @@ import struct
 import sys
 
 import numpy as np
-from test_finish import ORDER, KEYS, WAITS, t
+from test_animations import ORDER, KEYS, t
 
 
 def voice(rom, sample_id):
@@ -22,7 +22,16 @@ def voice(rom, sample_id):
     return x-x.mean()
 
 
+def correlation(rom, buf, sample_id):
+    x = voice(rom, sample_id)
+    y = np.frombuffer(b"".join(buf),"<i2")[::16].astype(float)
+    power = np.convolve(y*y,np.ones(len(x)),"valid")
+    peak = np.max(np.correlate(y,x,"valid")/np.sqrt((power+1)*np.dot(x,x)))
+    return float(peak)
+
+
 def check(rom, fighter, route, sample_id, expected):
+    from test_finish import WAITS
     lines = ["30 legal","1 input START","4 menu","1 input A","20 select"]
     for key in KEYS[:ORDER.index(fighter)]:
         lines += ["1 input "+key,"8 settle"]
@@ -41,10 +50,7 @@ def check(rom, fighter, route, sample_id, expected):
             health.append(hp)
 
     t.mgba.run(rom, lines+route, audio_probe=buf.append, probe=observe)
-    x = voice(rom, sample_id)
-    y = np.frombuffer(b"".join(buf),"<i2")[::16].astype(float)
-    power = np.convolve(y*y,np.ones(len(x)),"valid")
-    peak = np.max(np.correlate(y,x,"valid")/np.sqrt((power+1)*np.dot(x,x)))
+    peak = correlation(rom,buf,sample_id)
     print(f"ID {sample_id} expected {expected}, correlation {peak:.3f}")
     assert (peak>.85)==expected
     if sample_id==10:

@@ -215,7 +215,12 @@ def special_route(host, rom, name):
 
 def intro(rom):
     letters, levels = [], []
+    screens = {}
     def observe(frame, video):
+        if frame in (673, 1390):
+            screens[frame] = video[2]
+        if 673 < frame <= 1375:
+            assert video[2] == screens[673], ("Story disappeared early", frame)
         if frame not in (555, 610, 673):
             return
         width, height, raw = video
@@ -228,8 +233,14 @@ def intro(rom):
         samples = memoryview(data).cast("h")
         levels.append(max(samples, default=0)-min(samples, default=0))
 
-    mgba.run(rom, ["720 intro"], video_probe=observe, audio_probe=listen)
+    mgba.run(rom, ["1390 intro"], video_probe=observe, audio_probe=listen)
     assert sum(a < b < c for a,b,c in zip(*letters)) > 800, "Missing story fade"
+    assert screens[1390] != screens[673], "Story never ended"
+    for key in ("A", "START"):
+        skipped = []
+        mgba.run(rom, ["800 story", f"1 input {key}", "6 menu"],
+                 video_probe=lambda frame, video: skipped.append(video[2]) if frame == 807 else None)
+        assert skipped == [screens[1390]], f"{key} did not skip to the menu"
     assert min(max(levels[i:i+60]) for i in range(240,660,60)) > 100, "Silent intro"
 
 

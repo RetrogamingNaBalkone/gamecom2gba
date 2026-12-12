@@ -96,10 +96,36 @@ static int options_input(struct Menu *m,int scene,int pressed)
     }
     return scene;
 }
+// Four successive DMA widths from the cartridge, including the last pixel.
+static int banner_width(const struct Match *fight)
+{
+    static const uint8_t widths[4][4]={
+        {21,41,61,81}, {50,100,150,197}, {43,83,113,153}, {40,80,110,151}
+    };
+    int age=result_age(fight);
+    if(!fight->over || !fight->finish_move || age<2) return 0;
+    int period=fight->finish_move==31?12:fight->finish_move==32?15:16;
+    return widths[fight->finish_move-30][clamp((age-2)/period,0,3)];
+}
+
+static void paint_banner(const struct Match *fight)
+{
+    static const uint8_t left[]={80,20,45,45};
+    int width=banner_width(fight);
+    if(!width) return;
+    int i=fight->finish_move-30;
+    const uint8_t *base=directories();
+    const uint8_t *tiles=base+word(base+4)-(4-i)*4*30*32;
+    for(int y=0;y<32;y++) for(int x=left[i];x<left[i]+width;x++) {
+        int pixel=tiles[(y/8*30+x/8)*32+y%8*4+x%8/2]>>((x&1)*4)&15;
+        if(pixel) dot(x,48+y,pixel);
+    }
+}
+
 static int overlay_stamp(const struct Menu *m,int scene,const struct Match *fight)
 {
     if(scene==KONTINUE) return m->countdown;
-    if(scene==ARENA) return fight->round*65536+(clamp(fight->player.meter,0,70)/7)*4096+
+    if(scene==ARENA) return (banner_width(fight)<<20)+fight->round*65536+(clamp(fight->player.meter,0,70)/7)*4096+
         (clamp(fight->cpu.meter,0,70)/7)*256+(fight->player.hp<15)*128+(fight->cpu.hp<15)*64+
         fight->paused*16+(fight->finishing?4+fight->finishing:fight->over?3:
         fight->frames<90?0:fight->frames<150?1:2);
@@ -168,9 +194,9 @@ static void paint_overlay(const struct Menu *m,int scene,const struct Match *fig
                 int fill=clamp(f->meter,0,70)*20/70;
                 for(int j=0;j<20;j++) for(int y=26;y<30;y++)
                     dot(x+1+j,y,(side?19-j:j)<fill?4:3);
-                if(bytes==SCREEN_BYTES && f->meter>=70) text_at(side?133:27,137,"AGGRESSOR");
+                if(bytes==SCREEN_BYTES && !fight->over && !fight->finishing && f->meter>=70) text_at(side?133:27,137,"AGGRESSOR");
             }
-            if(f->hp>0 && f->hp<15) text_at(side?162:53,27,"DANGER");
+            if(!fight->over && f->hp>0 && f->hp<15) text_at(side?162:53,27,"DANGER");
         }
         if(bytes!=SCREEN_BYTES) return;
         if(fight->paused) text_at(96,60,"PAUSED");
@@ -186,6 +212,7 @@ static void paint_overlay(const struct Menu *m,int scene,const struct Match *fig
             int len=0; while(name[len]) len++;
             int x=120-4*(len+5);
             text_at(x,35,name); text_at(x+(len+1)*8,35,"WINS");
+            paint_banner(fight);
         }
         else if(fight->frames<90) {
             text_at(83,50,"ROUND"); number_at(145,48,fight->round);

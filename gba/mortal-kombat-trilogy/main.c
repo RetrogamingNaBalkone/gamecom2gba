@@ -77,6 +77,8 @@ void play(void)
     struct Menu menu={0};
     menu.value[0]=2;
     menu.value[1]=menu.value[2]=menu.value[3]=1;
+    // Give the paragraph twelve seconds at full contrast after the fade.
+    enum { STORY_FADE=58, STORY_HOLD=12*60 };
     int scene=NOTICE, shown=-1, fighter=0, previous=0, age=0;
     struct Match match={0};
     struct Cable cable={0};
@@ -109,7 +111,7 @@ void play(void)
         int keys=(~KEYS)&1023, pressed=keys&~previous;
         previous=keys;
         if (scene<MENU) {
-            int duration=scene==NOTICE?230:scene==TITLE?312:scene==STORY?60:104;
+            int duration=scene==NOTICE?230:scene==TITLE?312:scene==STORY?60:STORY_FADE+STORY_HOLD;
             if ((pressed&(A|START)) || age>=duration)
                 scene=(pressed&(A|START))?MENU:scene+1;
         } else if (scene==MENU) {
@@ -171,7 +173,7 @@ void play(void)
             draw_fighter(&match.cpu,ACTOR_SLOTS);
             draw_effects(&match);
 
-            if(match.over>=132 && (match.wins>=2 || match.losses>=2) && ((pressed&A) || match.over>=200)) {
+            if(result_age(&match)>=132 && (match.wins>=2 || match.losses>=2) && ((pressed&A) || result_age(&match)>=200)) {
                 if(cable.active) { cable.locked=0; scene=SELECT_FIGHTER; }
                 else if(match.losses>=2) scene=KONTINUE;
                 else if(++match.floor<match.floors) scene=TOWER;
@@ -263,7 +265,7 @@ void play(void)
                 pending_overlay=4*30*32;
             hud(&match,pending_overlay!=0);
         }
-        if(scene==STORY2) MMIO16(0x0500000e)=MMIO16(age<58?0x05000004:0x05000002);
+        if(scene==STORY2) MMIO16(0x0500000e)=MMIO16(age<STORY_FADE?0x05000004:0x05000002);
         if(scene==TITLE && age>=184 && age-ticks<184) sound(25);
         if(scene==NOVICE && age==80) sound(23);
         if (scene==SELECT_FIGHTER) {

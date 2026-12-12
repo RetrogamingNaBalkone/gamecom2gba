@@ -82,6 +82,16 @@ def native(rom, fighter, motion):
 
 
 def verify(play):
+    # 22:69E9 and 22:69F6 accept either guard on a connected low kick.
+    for guard, motion in ((13, [(125,"C")]), (21, [(6,"DOWN"),(119,"DOWN C")])):
+        trace = play(8, motion)
+        hit = next(i for i,s in enumerate(trace) if s.hp<75)
+        before, contact, after = trace[hit-1:hit+2]
+        assert before.move == guard and before.hp == 75, before
+        assert contact.victim_move == 15 and contact.move == 34, contact
+        assert contact.hp == after.hp == 74 and after.move == 34, after
+        print("Low kick against guard", guard, hit, contact, flush=True)
+
     for low in (False,True):
         motion = [(6,"DOWN"),(320,"DOWN C")] if low else [(250,"C")]
         trace = play(3,motion)
