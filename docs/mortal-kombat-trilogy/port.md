@@ -59,10 +59,10 @@ Use `--screenshots DIRECTORY` to retain comparison images. Tests otherwise remov
 
 | Check | Result |
 |---|---|
-| Candidate | 2,853,312 bytes. SHA-256 `655777acc0c4c5be93307e6e031492edadc105e0f4f16972e02db6c02b984864`. |
+| Candidate | 2,958,380 bytes. SHA-256 `7703d591ba79ba2101bc59002234c8732372c207f83ea89741f2aa7ed27b0f98`. |
 | Ermac and Noob Saibot | Both reached the first bout from independent cold starts. Their selected names matched cartridge LCD masks, names persisted into the HUD and both sides dealt damage. Foreground floor and rear masonry sample regions were compared against the original. |
 | Special commands | Ermac action 29 produced the first effect after 33 refreshes on both machines. Noob Saibot action 28 produced it after 32 on game.com and 33 on GBA. |
-| Presentation cadence | All 59 consecutive frame pairs in each 60-refresh approach differed. Ermac moved eight pixels over the same 16-refresh interval on both systems. Timer 2 schedules combat independently of presentation. A separate two-console test measures SIO simulation ticks during simultaneous projectiles. |
+| Presentation cadence | With Ermac and Noob, 49/59 frame pairs changed during the interrupted walk and 59/59 during a forward jump. Ermac moved eight pixels over the same 16-refresh interval on both systems. Timer 2 schedules combat independently of presentation. A separate two-console test measures SIO simulation ticks during simultaneous projectiles. |
 | Tournament | The cartridge Novice replay reached Victory with Noob Saibot. The four mGBA keypad replays won 6, 8, 10 and 12 bouts through Victory. The test checks the opponent's last health bar after every bout and identifies the last Victory animation frame in OAM. |
 | Cable | Two mGBA 0.10 cores used the native multiplayer SIO driver. The test brings the second console into VS after the first, selects both hidden fighters, checks a missed attack at starting distance and compares health after both players hit. Both consoles agreed on 70/70 health. Simultaneous projectiles remained visible for 92 refreshes and the simulation advanced on 120 consecutive refreshes. |
 | Hardware | Physical GBA frame pacing, audio and cable operation await verification. |
@@ -82,23 +82,25 @@ The previous GBA image had SHA-256 `516ea86421a839e0e6f04142b23b2fb65cb9c47455d7
 
 The comparison used fresh Tigerbyte and mGBA sessions. Run `test_art.py ROM`, `test_animations.py ROM` and `test_ai.py ROM` from the scripts directory for this game. All timing figures count display refreshes.
 
-* The independent pixel decoder compared 542 populated action entries across 13 fighters, including effects and repeated references. All 2,050 converted poses matched the source ink, masks and offsets. Mileena's effect 44, poses 4–6, exceeded the signed X range. Bit 15 of the tile index now distinguishes positive offsets of 128 and 160. Rain's effect 45 and Night Wolf's effect 44 extend above Y −128. Y offsets now use the full byte as distance above the feet. GBA OAM already wraps vertically at 256, but collision coordinates need the full distance.
+* The independent pixel decoder compared 637 populated action entries across 13 fighters, including effects and repeated references. All 2,695 converted poses matched the source ink, masks and offsets. Mileena's effect 44, poses 4–6, exceeded the signed X range. Bit 15 of the tile index now distinguishes positive offsets of 128 and 160. Rain's effect 45 and Night Wolf's effect 44 extend above Y −128. Y offsets now use the full byte as distance above the feet. GBA OAM already wraps vertically at 256, but collision coordinates need the full distance.
 * The 65 live comparisons cover the selector and four opening moves per fighter. On the selector, the LCD crop at x=0–42, y=42–136 matched for every stable pose. Typical poses now last 29 refreshes instead of 38. Motaro's last 19 instead of 25. For the first Novice fight, wait 278 refreshes after confirming the ladder on game.com or 160 after leaving the tower on GBA. Hold Up, A, B or D (GBA R) for six refreshes. The test compares action and pose order in RAM CB/CE against the displayed OBJ blocks, accounting for poses with identical art. Duration differences were at most four refreshes and vertical jump peaks differed by at most three pixels. The two timers at `20:5131` and `20:52C2` limit action and pose duration separately.
-* The original GBA image was 2,853,984 bytes, SHA-256 `a4576efffdd538c770367337c7272285a948da2d0351231a348f8b9f47baf6bc`. Cyrax vs Ermac in `test_port.py` used the same 28-refresh ladder wait and repeated punches. Between mGBA frames 370 and 790, visible changes rose from 294 to 299 of 420 intervals (41.8 to 42.5 changes/s). First and sixth damage appeared at refreshes 394 and 734 on both builds. Through 1050 the counts were 474 and 468 of 680. The CPU now counters after the seventh hit. The tenth hit moved from 1007 to 1193. The test follows the second knockout at 3681 and checks jumping during Finish Him. Visible changes depend on action and idle holds.
+* Compared with the previous 2,853,312-byte GBA image (`655777acc0c4c5be93307e6e031492edadc105e0f4f16972e02db6c02b984864`), the extra victim tracks, timing code and expanded directory cost 104,356 bytes. Cyrax vs Ermac uses the same 28-refresh ladder wait, 65 moving right and repeated punches. Visible changes fell from 299 to 292 over intervals 370–790 and from 468 to 459 through 1050. The opponent now opens with a jump. First damage shifted from 394 to 478 and sixth from 734 to 815. The first six hits span 340 and 337 refreshes respectively. The HUD check covers ten hits and the test still jumps during Finish Him. The pose fixes add 424 bytes over the 2,957,668-byte build (`36a8fbc1`). The same replay still shows 292/420 and 459/680 visible changes, with damage at refreshes 478 and 815 for hits one and six. The second timing pass adds 288 bytes over `382ec210` with the same visible counts and hit timings.
 * OAM and changed OBJ blocks now publish together. Each actor has twelve 512-byte blocks, and unchanged parts stay in place. The converter rejects oversized poses. A meter-only change restores and publishes 4,800 bytes of BG1 instead of 19,200. Changes to the lower AGGRESSOR text still refresh the entire layer. Both health bars use one packed word per four pixels across all eight scanlines.
 
 ## Opponents and special moves
 
-The difficulty selector at `23:76B0` writes RAM 0271. The native CPU uses the four thresholds, floor and health adjustment at `22:6EAD`, ranged defense at `22:6D34`, and the special-move branch after a health deficit at `22:6F6B`. The timing of decisions and random draws is approximate. With Reptile stationary on Novice, `test_ai.py` matches the first opponent by varying the ladder wait. It samples the cartridge every four refreshes and GBA every refresh. The observation window is 720 refreshes.
+The difficulty selector at `23:76B0` writes RAM 0271. The native CPU uses the four thresholds, floor and health adjustment at `22:6EAD`. The timer sum at `23:7E8B`, accumulator at `22:6ED1` and repeated long-range choices at `22:6FD9` mean the opening walk can turn into a forward jump or a jumping kick. All 32 stationary Reptile replays showed a jump. The port approximates the decision rate with up to four draws per refresh and rechecks the long-range choice during the walk.
 
-| Difficulty | 0271 | CPU | First damage, original / GBA | Original special actions | GBA 18-HP hits |
+Run `test_ai.py ROM --sweep`. With Reptile standing still on Novice, start observation after 268 cartridge refreshes following confirmation (previously 278, which missed some openings) and 150 on GBA. Sample every two refreshes on Tigerbyte and every refresh on mGBA for 730 refreshes. The first pair uses the same CPU. The sweep varies ladder waits by 0–7 and can change opponents. Times are original / GBA. An attack means a cartridge action ID or a distinguishable GBA attack pose. A shared pose can delay detection.
+
+| Difficulty | CPU | First attack | First damage | Median attack | Median damage |
 |---|---|---|---|---|---|
-| Very Easy | 00 | Night Wolf | 232 / 572 | 29 | 676 |
-| Easy | 30 | Noob Saibot | 152 / 256 | 29 | 691 |
-| Medium | 90 | Cyrax | 116 / 125 | none | none |
-| Hard | F0 | Cyrax | 96 / 125 | 28 | none |
+| Very Easy | Night Wolf | 136 / 134 | 242 / 375 | 144 / 137.5 | 224 / 218.5 |
+| Easy | Noob Saibot | 4 / 102 | 162 / 102 | 53 / 62.5 | 116 / 147 |
+| Medium | Cyrax | 102 / 101 | 126 / 115 | 102 / 98 | 111 / 116 |
+| Hard | Cyrax | 104 / 101 | 106 / 115 | 104 / 98 | 122 / 116 |
 
-An 18-HP hit indicates a successful special. A miss or block can hide an attempt in this measure. In a separate sweep varying ladder waits by 0–7 refreshes with unrestricted opponents, median first damage was 214/270.5, 108/198, 102/177 and 112/177 respectively. Medium and Hard had the same first-hit times in this small GBA sample. The original sometimes opens with a jumping kick. The port still tends to walk in and can wait longer on Very Easy.
+Previous GBA median damage times were 270.5, 198, 177 and 177. The new results still differ across individual bouts. Damage can follow a missed first attack. The matched Medium and Hard openings still have identical GBA timing.
 
 Run `test_specials.py --diagnose-bd` for the cartridge and `test-link.py ROM --roster` for two mGBA cores. The latter checks action-specific tile data for each player on both consoles, facing opposite ways. All 26 commands showed their expected art on both sides. Mileena's hold command now requires 18 refreshes of A before release and another press. On the original 16 failed and 20 succeeded on the sampled route.
 
@@ -114,19 +116,81 @@ Run `test_finish.py ROM`. Each fighter starts from a cold boot and wins two roun
 | Fatality 2 (31) | Down, F, –, F, –, F, L |
 | Brutality (33) | A, –, A, L, R, B, L, R, B, L, A, L |
 
-All 33 branches showed the expected attacker pose sequence and reached victory. The test checks victim movement and effect completion. Noob's first Fatality has a slot for effect 44 but no launch marker. The victory transition now waits for an active effect. Brutality closes to approximately 22 pixels and triggers a hit reaction on the first marked pose. These spacing and reaction choices are estimates. Motaro and Shao Kahn have empty finishing slots. Both won directly in mGBA. The cartridge also excludes matches against them at `22:60A9–60B6`.
+All 33 branches reached victory. The test checks the uninterrupted attacker pose sequence, victim reactions and effect completion. Noob's first Fatality has a slot for effect 44 but no launch marker. The second Fatality can continue its effect during victory. Native slots 46–54 carry cartridge victim actions 42–50 separately from effect slots 42–45. Actor-specific reaction cues and idle intervals use measured estimates. Motaro and Shao Kahn have empty finishing slots. Both won directly in mGBA. The cartridge also excludes matches against them at `22:60A9–60B6`.
+
+Action 33 is a command marker. Bank `23:6528` or `23:65B4` walks to within 16 pixels, increments 02BB and selects sixteen actions from file offset `0x46593`. Repeated hit reactions (35), a return to dizzy (25) and the final tumble (38) replace the former single-hit approximation. The two-tick override at `20:529B` only applies to the first fifteen attacks. The port carries fractional refreshes between poses using measured per-fighter periods. Each marked pose can cause one hit. The final uppercut (18) runs at normal speed and shows its third pose before victory (`23:649B`).
 
 The cartridge command matcher starts at `22:733D`. On the Noob Novice replay, wait 100 refreshes after frame 5802 and hold each step for three refreshes. Stock Tigerbyte set F7 to 10, 40 and 20 hex for the three inputs, but the comparison at `22:6005` branched to ordinary control at `61C5`. These runs verify recognition only. The mGBA checks do not establish frame parity with a complete original finisher.
+
+For a controlled comparison, use the following commands at the repository root.
+
+```powershell
+py scripts/mortal-kombat-trilogy/diagnostic_finish.py build/mortal-kombat-trilogy/matched.jsonl
+py scripts/mortal-kombat-trilogy/test_finish.py dist/mortal-kombat-trilogy.gba --reference build/mortal-kombat-trilogy/matched.jsonl
+py scripts/mortal-kombat-trilogy/test_finish.py dist/mortal-kombat-trilogy.gba --reference build/mortal-kombat-trilogy/matched.jsonl --fixture
+```
+
+The diagnostic host uses byte indirection for opcode 5A at 6005 when a finishing request is present or latched, following the [MAME indirect comparison implementation](https://github.com/mamedev/mame/blob/master/src/devices/cpu/sm8500/sm85ops.h). It replays the Noob knockout, then swaps both fighter IDs, banks and action directories at refresh 5902 to match each GBA pairing. This changes the reference environment. The ROM and installed emulator are unchanged. Timings are conditional on this fixture.
+
+The keypad test wins two rounds, releases for 24 refreshes and holds each command step for four. The optional `--fixture` run releases for 100 and holds each step for three. It sets positions (22, 88), facing and the initial dizzy pose in temporary mGBA RAM before entering the command. Neither run forces the finishing action.
+
+The old port held a ten-tick dizzy pose for 42 refreshes instead of 32 and inserted idle between loops. Double forward now uses the run at `22:63B7` when approaching the required distance. At the stage edge only the remaining backward displacement moves the victim (`22:6F21`, `6F41`). Fatality poses carry fractional refreshes forward. Brutality advances the previous reaction before testing the next hit, preventing a held pose from hitting again on recovery.
+
+Both runs checked all 33 finishes and both boss victories. For each finisher the test looks for each distinct reference action and pose in OBJ tiles, excluding idle and looping dizzy. It found all 320 attacker and 97 victim entries summed across cases. The final tumble may continue into victory. This presence check allows 45 extra refreshes for Brutality and three for Fatality.
+
+The stricter comparison aligns the first attack and counts matching OBJ tile payloads at the expected pose index until reference victory, excluding out-of-range indices. Each cell gives attacker / victim agreement. The baseline is build `36a8fbc1`.
+
+| Move | Matched start before | Matched start now | Keypad before | Keypad now |
+|---|---|---|---|---|
+| Fatality 1 | 90.6% / 59.8% | 93.9% / 93.6% | 90.6% / 59.3% | 93.9% / 60.4% |
+| Fatality 2 | 91.2% / 48.3% | 92.9% / 93.7% | 91.2% / 42.5% | 92.9% / 34.6% |
+| Brutality | 60.9% / 35.2% | 84.6% / 79.5% | 60.9% / 35.2% | 84.6% / 79.2% |
+
+Shared artwork can hide a state transition. These tests do not establish full frame parity, positioning, palette or effect composition.
+
+### Timing and reaction audit
+
+Repeat the diagnostic capture with a later command, then use the same delay on the port.
+
+```powershell
+py scripts/mortal-kombat-trilogy/diagnostic_finish.py build/mortal-kombat-trilogy/second.jsonl --lead-in 9
+py scripts/mortal-kombat-trilogy/test_finish.py dist/mortal-kombat-trilogy.gba --reference build/mortal-kombat-trilogy/second.jsonl --fixture --lead-in 9
+```
+
+The added nine neutral refreshes follow actor setup. Both diagnostic captures use the same knockout, opponent IDs, positions and three-refresh key holds. The keypad-only GBA run keeps its own initial positions, release delay and four-refresh holds. The table compares exact victim tile matches before and after this pass (baseline `382ec210`). Attacker results did not change.
+
+| Move | Matched start | Nine extra refreshes | Keypad |
+|---|---|---|---|
+| Fatality 1 | 92.2% → 93.6% | 93.6% → 94.1% | 59.1% → 60.4% |
+| Fatality 2 | 93.7% → 93.7% | 93.8% → 93.8% | 34.6% → 34.6% |
+| Brutality | 73.1% → 79.5% | 73.0% → 79.6% | 73.1% → 79.2% |
+
+* **Fatality 1.** With the first attack at zero, victim actions 42–45 began at 10/10, 37/38, 19/18 and 91/94 in the two captures. The port now uses 10, 37, 19 and 93. Rain's victim improved from 238 to 256 matching refreshes out of 273 on the first run. His last victim pose starts at 249 and 244 on the two references. One fixed duration cannot reproduce both timings.
+* **Fatality 2.** In ten cases the only victim action is looping dizzy. Starting the attack at different distances changes how far the loop has progressed. Of 1,045 victim mismatches on the keypad route, 1,034 are in this loop. In the remaining case (Ermac), ten of eleven misses show the expected tiles within two refreshes. Resetting the loop on command entry would erase the phase observed on the cartridge.
+* **Brutality.** Attack and reaction pose boundaries now share the two-tick attack clock. Previously a reaction which began one refresh after a hit could end one refresh too late for the next contact. Sektor against Noob now produces eight reactions and matches 240/291 victim refreshes instead of 48/291. The port preserves the incoming dizzy phase, checks the first contact after loading the first pose and selects reaction 36 on a high kick. The fixture checks victim action IDs and step indices in RAM because actions 35 and 36 can share tiles.
+* **Reptile against Sektor.** At refresh 183 of the first reference Sektor recovers while Reptile still has the active high kick pose. Reaction 36 starts at 184. With the extra delay Sektor recovers as the attack advances, so there is no extra hit. The series lasts 272 and 265 refreshes respectively. The port advances both together and follows the eight-hit branch in both cases. This is the one remaining contact sequence difference across 22 comparisons. The test reports it explicitly. Rechecking every held pose for a hit on recovery introduced spurious hits in other fights.
+
+The test classifies misses without adding them to the exact score. At the matched start, 78/105, 88/114 and 419/484 attacker misses respectively show the expected tiles within two refreshes. The remaining 27, 26 and 65 are outside that window. For victims the breakdown is as follows.
+
+| Move | Dizzy | Other pose within two refreshes | Outside that window |
+|---|---:|---:|---:|
+| Fatality 1 | 88 | 19 | 3 |
+| Fatality 2 | 89 | 10 | 1 |
+| Brutality | 79 | 432 | 132 |
+
+Variable cartridge pose intervals, the fixed native clock and the extra Reptile hit leave residual timing differences. For example, Sektor’s first four pose transitions occur at 6, 13, 22 and 30 refreshes in the first reference and 8, 16, 24 and 32 in the port. No per-frame replay overrides are used. The remaining misses have not all been attributed individually.
 
 ## Additional voices
 
 The [cartridge audit](cartridge-audit.md) found no requests for these samples. The port plays the cartridge audio at events based on PlayStation Trilogy. No PlayStation disc was available for timing measurements.
 
 * **Toasty (10)** can follow a connected, unblocked uppercut. The [PlayStation notes](https://www.ggmania.com/gimmecheat.php?cheat=3321) associate the cue with successful uppercuts. The port uses a frame-based one-in-four approximation independent of AI randomness. It replaces that impact sound on the single sample channel.
-* **Shao Kahn's laugh (20)** uses Down, release, Down, A. The [PlayStation guide](https://www.scribd.com/document/777904612/PlayStation-Player-s-Guide-2-Douglas-F-Arnold-September-1996) specifies Down, Down, Low Punch. A is the only punch button on this port.
+* **Shao Kahn's laugh (20)** uses Down, release, Down, A. The [PlayStation guide](https://www.scribd.com/document/777904612/PlayStation-Player-s-Guide-2-Douglas-F-Arnold-September-1996) specifies Down, Down, Low Punch. A is the only punch button on this port. Two PlayStation FAQs by [DMarsh](https://gamefaqs.gamespot.com/ps/197997-mortal-kombat-trilogy/faqs/2153) and [WorknMan-rat](https://gamefaqs.gamespot.com/ps/197997-mortal-kombat-trilogy/faqs/2158) list High Kick instead. The GBA binding remains A. Automatic announcer and CPU triggers are unconfirmed and not implemented.
 * **Flawless Victory (22)** plays once for a round won with all 75 HP, after the finishing window where applicable. It waits for the current sample to end.
 
-`test_voices.py ROM` matches PCM from the mGBA libretro stereo stream at 65,536 Hz against the converted clips. An uppercut that reduced 75 HP to 67, the laugh command and a 75–0 win scored 0.948, 0.992 and 0.994 respectively. A miss, a single Down and a 41–0 win all scored below 0.54.
+The USA cartridge's Shao Kahn directory at `0x4FB57` has 26 populated slots and 29 distinct poses. The hands-on-hips pose at `0x4FCA0` is action 27, shared by selection confirmation and victory (`23:7339`, `7349`, `7DC5`, `7DD6`). The AI at `22:71AC–71DA` selects attacks and specials 28 and 29. No separate taunt was found. Replaying Noob's Novice route in stock Tigerbyte through refresh 20,614 and releasing all buttons for 3,600 refreshes showed action 27 only after Noob lost the round. Selection and victory retain their existing audio.
+
+`test_voices.py ROM` matches PCM from the mGBA libretro stereo stream at 65,536 Hz against the converted clips. An uppercut that reduced 75 HP to 67, the laugh command and a 75–0 win scored 0.953, 0.992 and 0.998 respectively. A miss, a single Down and a 65–0 win all scored below 0.54.
 
 ## Fidelity limits
 

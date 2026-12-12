@@ -104,7 +104,7 @@ static void special_test(char **argv)
     unsigned base=0x08000000+atoi(argv[3]);
     unsigned pool=base+cores[0]->busRead32(cores[0],base);
     int slot=atoi(argv[4]),move=atoi(argv[5]);
-    unsigned pose=base+cores[0]->busRead32(cores[0],base+4+4*(46*slot+move));
+    unsigned pose=base+cores[0]->busRead32(cores[0],base+4+4*(55*slot+move));
     int count=cores[0]->busRead8(cores[0],pose++);
     int ticks,p1,p2,seen=0;
     while(scanf("%d%d%d",&ticks,&p1,&p2)==3) {

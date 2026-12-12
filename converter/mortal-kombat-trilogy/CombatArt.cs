@@ -9,7 +9,8 @@ internal sealed class CombatArt
     // Fighter IDs in selection-screen order. Each directory entry in the ROM
     // contains an MMU bank followed by a big-endian address.
     internal static readonly int[] Fighters = {3,4,8,0,2,5,11,12,1,7,10,9,6};
-    internal const int Actions=46; // Last four entries are independent effect tracks.
+    // Keep effect tracks 42..45 separate from cartridge victim actions 42..50.
+    internal const int Actions=55;
     readonly byte[] cart;
     readonly TileAtlas blocks = new TileAtlas();
     int bank, fighter;
@@ -161,7 +162,11 @@ internal sealed class CombatArt
                 var offsetsByAction=new Dictionary<int,int>();
                 for(int a=0;a<Actions;a++) {
                     int action;
-                    if(a<42) action=art.Pointer(table+2*a);
+                    if(a>=46) {
+                        if(art.fighter==9 || art.fighter==10) continue;
+                        action=art.Pointer(table+2*(a-4));
+                    }
+                    else if(a<42) action=art.Pointer(table+2*a);
                     else if(a<44) action=art.Pointer(0x41a60+4*art.fighter+2*(a-42));
                     else action=art.Pointer((a==44?0x41a94:0x41aae)+2*art.fighter);
                     if(action==0 || cart[action]==0) continue;
@@ -170,7 +175,8 @@ internal sealed class CombatArt
                         offset=header+(int)data.Length;
                         offsetsByAction.Add(action,offset);
                         int limit=art.bank+8192;
-                        for(int next=0;next<42;next++) {
+                        int count=art.fighter==9 || art.fighter==10?42:51;
+                        for(int next=0;next<count;next++) {
                             int start=art.Pointer(table+2*next);
                             if(start>action && start<limit) limit=start;
                         }

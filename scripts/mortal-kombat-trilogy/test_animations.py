@@ -48,10 +48,10 @@ def reference(host, fighter, move):
 
 def records(rom, fighter, move):
     # Locate the combat directory using its length and first sequence offset.
-    header = 4*(13*46+4)
+    header = 4*(13*55+4)
     start = rom.index(struct.pack("<I", header), 320000)-4
     pool = start+struct.unpack_from("<I", rom, start)[0]
-    entry = 46*SLOTS.index(fighter)+move
+    entry = 55*SLOTS.index(fighter)+move
     p = start+struct.unpack_from("<I", rom, start+4+4*entry)[0]
     if p == start:
         return

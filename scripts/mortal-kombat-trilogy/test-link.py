@@ -31,7 +31,7 @@ with tempfile.TemporaryDirectory() as tmp:
             ("b - b BD","f - f BD")]
         routes = ["","R","RR","RRR","RRRR","D","RRD","RRRD","RRRRD","DD","RRDD","RRRDD","RRRRDD"]
         rom = Path(sys.argv[1]).resolve()
-        base = rom.read_bytes().index((2408).to_bytes(4,"little"),320000)-4
+        base = rom.read_bytes().index((2876).to_bytes(4,"little"),320000)-4
         def keys(token,side):
             bits = {"d":128,"f":32 if side else 16,"b":16 if side else 32,
                     "A":1,"B":2,"C":512,"D":256,"-":0}

@@ -53,9 +53,21 @@ static void opponent_input(struct Match *m,int distance)
         return;
     }
     if(distance>close) {
-        if(distance>100 && cpu->action==MOVE_IDLE) {
-            if(random_byte(m)>threshold) return;
-            if(random_byte(m)>0xc0) { action(cpu,10); return; }
+        // 22:6ED1 can enter the distance tree repeatedly between LCD
+        // refreshes. The forward walk is interruptible at 6FD9. The original
+        // draw depends on six live timers, so approximate its polling rate.
+        if(cpu->action==MOVE_IDLE && cpu->hp==p->hp) {
+            int ready=0;
+            for(int i=0;i<4;i++) {
+                if(random_byte(m)<=threshold) { ready=1; break; }
+            }
+            if(!ready) return;
+        }
+        if(distance>100 && (cpu->action==MOVE_IDLE || cpu->action==MOVE_FORWARD)) {
+            if(random_byte(m)>0xc0) {
+                action(cpu,random_byte(m)>0x80?9:10);
+                return;
+            }
         }
         control(cpu,forward,0,distance);
         return;

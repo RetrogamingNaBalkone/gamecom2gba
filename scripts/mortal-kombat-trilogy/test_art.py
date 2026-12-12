@@ -31,9 +31,11 @@ def verify(rom, cart):
         entry = 0x41a39+fighter*3
         bank = cart[entry]*8192
         directory = pointer(entry+1)
-        for move in range(46):
+        for move in range(46 if fighter in (9,10) else 55):
             addr = directory+2*move if move<42 else (0x41a60+4*fighter+2*(move-42)
                     if move<44 else (0x41a94 if move==44 else 0x41aae)+2*fighter)
+            if move>=46:
+                addr = directory+2*(move-4)
             action = pointer(addr)
             if not action or not cart[action]:
                 continue

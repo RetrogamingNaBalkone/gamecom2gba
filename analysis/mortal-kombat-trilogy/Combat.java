@@ -21,7 +21,7 @@ public class Combat extends GhidraScript {
                     }
                     seeds=new int[]{0x6000,0x624c,0x6290,0x6716,0x6755,0x69b9,0x6cb7,0x701f,0x7253,0x733d,0x7dc4};
                     break;
-                case 0x23: seeds=new int[]{0x73f5,0x7932,0x7e8b}; break;
+                case 0x23: seeds=new int[]{0x64e6,0x6528,0x65b4,0x73f5,0x7932,0x7e8b}; break;
                 case 0x24: seeds=new int[]{0x9c69}; break;
                 case 0x27: seeds=new int[]{0x8000,0x9b30}; break;
                 default: throw new IllegalArgumentException("Unknown bank "+bank);

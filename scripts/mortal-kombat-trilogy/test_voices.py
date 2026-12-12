@@ -11,7 +11,7 @@ from test_finish import ORDER, KEYS, WAITS, t
 def voice(rom, sample_id):
     def word(p):
         return struct.unpack_from("<I", rom, p)[0]
-    start = rom.index(struct.pack("<I", 4*(13*46+4)), 320000)-4
+    start = rom.index(struct.pack("<I", 4*(13*55+4)), 320000)-4
     bank = rom.index(struct.pack("<I", 26*4), start+word(start))
     p = bank+word(bank+4*sample_id)
     sample = np.frombuffer(rom, np.int8, word(p), p+4).astype(float)
@@ -50,7 +50,7 @@ def check(rom, fighter, route, sample_id, expected):
     if sample_id==10:
         assert health==([(75,75),(75,67)] if expected else [(75,75)])
     if sample_id==22:
-        assert (75 if expected else 41,0) in health
+        assert (75 if expected else 65,0) in health
 
 
 if __name__=="__main__":
@@ -58,8 +58,8 @@ if __name__=="__main__":
     check(rom,10,["4 input DOWN","4 release","4 input DOWN","4 input A","100 wait"],20,True)
     check(rom,10,["4 input DOWN","4 input A","100 wait"],20,False)
     uppercut = ["4 input DOWN","4 input DOWN A","125 wait"]
-    check(rom,0,["95 input RIGHT"]+uppercut,10,True)
-    check(rom,0,uppercut,10,False)
-    punches = ["75 input RIGHT"]+["4 input A","4 wait"]*210
-    check(rom,10,punches,22,True)
-    check(rom,3,punches,22,False)
+    check(rom,3,["40 input RIGHT"]+uppercut,10,True)
+    check(rom,3,uppercut[:2]+["55 wait"],10,False)
+    punches = ["4 input A","4 wait"]*180
+    check(rom,10,["40 input RIGHT"]+punches,22,True)
+    check(rom,10,["75 input RIGHT"]+punches,22,False)

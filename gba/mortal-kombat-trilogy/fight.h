@@ -1,9 +1,9 @@
 #include <stdint.h>
 
 enum { MOVE_IDLE, MOVE_BACK, MOVE_JUMP=5, MOVE_FORWARD=11, MOVE_BLOCK=13,
-       MOVE_HIGH_KICK, MOVE_LOW_KICK, MOVE_CROUCH=17, MOVE_PUNCH=22, MOVE_HIT=35,
+       MOVE_HIGH_KICK, MOVE_LOW_KICK, MOVE_RUN, MOVE_CROUCH=17, MOVE_PUNCH=22, MOVE_HIT=35,
        MOVE_LAND=37, MOVE_TUMBLE=38, MOVE_SPECIAL_HIT=41 };
-enum { ACT_COUNT=46, ACTOR_SLOTS=22 };
+enum { ACT_COUNT=55, ACTOR_SLOTS=22, VICTIM_BASE=46 };
 struct Fighter {
     const uint8_t *frame, *sequence, *uploaded;
     int command_step[2], deadline[2], prior_keys, held_punch, cart_id, emitted;
@@ -17,7 +17,7 @@ struct Match {
     int opponents[12], floor, floors, difficulty, low_damage, instant;
     unsigned random;
     int linked, one_button, finishing, finish_move, finish_step[4], finish_previous, finish_wait, finish_idle;
-    int think, last_hp[2], last_seconds, flawless_played;
+    int think, last_hp[2], last_seconds, flawless_played, finish_age, chain, pose_fraction;
 };
 static const uint8_t *directories(void)
 {
@@ -67,11 +67,12 @@ static int pose_duration(const struct Fighter *f)
 {
     int ticks=f->frame[0], a=f->action;
     if(a==MOVE_JUMP) return (ticks*18+2)/5;
-    if(a==4 || a==10) {
+    if(a==4 || a==10 || a==9) {
         // Takeoff overlaps the FIGHT announcement on the reference route.
         return (ticks*13+2)/4+(f->step==0?4:0);
     }
-    if((a==MOVE_IDLE && !f->intro) || a==12 || a==MOVE_HIGH_KICK || a==MOVE_LOW_KICK)
+    if((a==MOVE_IDLE && !f->intro) || a==12 || a==MOVE_HIGH_KICK || a==MOVE_LOW_KICK ||
+       a==MOVE_RUN || a==25 || a==30 || a==31 || a>=44)
         return (ticks*16+2)/5;
     return (ticks*25+3)/6;
 }
@@ -254,7 +255,7 @@ static int displacement(struct Fighter *f,int axis)
     int magnitude=period<0?-period:period;
     int speed=48;
     if(axis && f->action==MOVE_JUMP) speed=45;
-    if(axis && (f->action==4 || f->action==10) && !f->step && f->cart_id!=9 && f->cart_id!=10)
+    if(axis && (f->action==4 || f->action==10 || f->action==9) && !f->step && f->cart_id!=9 && f->cart_id!=10)
         speed=(f->cart_id==6 || f->cart_id==7) && f->action==4?44:53;
     int elapsed=f->motion_remainder[axis]+speed;
     int distance=elapsed/magnitude;
@@ -267,6 +268,8 @@ static void advance(struct Fighter *f)
     f->y=clamp(f->y+displacement(f,1),20*16,155*16);
     if(--f->left>0) return;
     if(++f->step>=f->sequence[0]) {
+        if(f->action==25) { action(f,25); return; }
+        if(f->action>=VICTIM_BASE) { f->step--; f->left=32767; return; }
         if(f->action>=42) { f->sequence=0; return; }
         if(f->action!=MOVE_IDLE && f->action!=MOVE_FORWARD && f->action!=MOVE_BACK)
             f->y=155*16;
@@ -414,7 +417,7 @@ static void update_effect(struct Fighter *owner,struct Fighter *target,struct Fi
         }
     }
     if(effect->sequence) {
-        contact(effect,target,m);
+        if(effect->action<44) contact(effect,target,m);
         advance(effect);
     }
 }
@@ -521,6 +524,12 @@ static void match_tick(struct Match *m,int keys,int pressed,int second,int edges
                 m->flawless_played=1;
             }
             if(winner->action==27) advance(winner);
+            struct Fighter *loser=winner==&m->player?&m->cpu:&m->player;
+            // A second Fatality can enter victory before the last FX pose.
+            struct Fighter *effect=&m->effects[winner==&m->cpu];
+            if(effect->sequence) advance(effect);
+            if(m->finish_move==33 && loser->action==MOVE_TUMBLE &&
+               (loser->step+1<loser->sequence[0] || loser->left>1)) advance(loser);
             if(++m->over==132 && m->wins<2 && m->losses<2)
                 init_round(m,m->player.id,m->cpu.id);
         }

@@ -1,0 +1,352 @@
+1200 input
+8 input @2,2
+1150 input
+8 input A
+50 input
+8 input A
+100 input
+8 input D
+18 input
+8 input D
+18 input
+8 input C
+18 input
+8 input D
+18 input
+8 input B
+18 input
+5 input LEFT
+18 input
+5 input LEFT
+18 input
+5 input RIGHT
+18 input
+5 input RIGHT
+18 input
+5 input RIGHT
+18 input
+5 input RIGHT
+18 input
+5 input DOWN
+18 input
+5 input LEFT
+18 input
+8 input A
+180 input
+8 input A
+280 input
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+76 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+68 input C
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+112 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+80 input C
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+28 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+76 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+80 input C
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+76 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+76 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+76 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+76 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+76 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+16 input C
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+112 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+76 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+76 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+52 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+68 input C
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
+4 input
+4 input A
+4 input DOWN
+4 input DOWN RIGHT
+4 input RIGHT
+4 input C
