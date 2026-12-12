@@ -1,15 +1,16 @@
 #include <stdint.h>
 
 enum { MOVE_IDLE, MOVE_BACK, MOVE_JUMP=5, MOVE_FORWARD=11, MOVE_BLOCK=13,
-       MOVE_HIGH_KICK, MOVE_LOW_KICK, MOVE_RUN, MOVE_CROUCH=17, MOVE_PUNCH=22, MOVE_HIT=35,
-       MOVE_LAND=37, MOVE_TUMBLE=38, MOVE_SPECIAL_HIT=41 };
+       MOVE_HIGH_KICK, MOVE_LOW_KICK, MOVE_RUN, MOVE_CROUCH=17, MOVE_LOW_BLOCK=21,
+       MOVE_PUNCH=22, MOVE_RECOIL=34, MOVE_HIT=35, MOVE_LAND=37, MOVE_TUMBLE=38, MOVE_SPECIAL_HIT=41 };
 enum { ACT_COUNT=55, ACTOR_SLOTS=22, VICTIM_BASE=46 };
 struct Fighter {
     const uint8_t *frame, *sequence, *uploaded;
     int command_step[2], deadline[2], prior_keys, held_punch, cart_id, emitted;
     int motion_remainder[2];
     uint8_t intro, run_window, run_ticks, run_recovery;
-    int laugh_step, laugh_time;
+    uint8_t laugh_step, guard_pose;
+    int laugh_time;
     int id, x, y, facing, action, step, left, hp, landed, meter, knockdown;
 };
 enum { RUN_WINDOW=52, RUN_CAPACITY=80, RUN_RECOVERY=116 };
@@ -21,6 +22,7 @@ struct Match {
     unsigned random;
     int linked, one_button, finishing, finish_move, finish_step[4], finish_previous, finish_wait, finish_idle;
     int think, last_hp[2], last_seconds, flawless_played, finish_age, chain, pose_fraction;
+    int left_wall, right_wall;
 };
 static const uint8_t *directories(void)
 {
@@ -69,7 +71,7 @@ static int clamp(int x,int lo,int hi)
 static int pose_duration(const struct Fighter *f)
 {
     int ticks=f->frame[0], a=f->action;
-    if(a==MOVE_JUMP) return (ticks*18+2)/5;
+    if(a==MOVE_JUMP || a==MOVE_RECOIL) return (ticks*18+2)/5;
     if(a==4 || a==10 || a==9) {
         // Takeoff overlaps the FIGHT announcement on the reference route.
         return (ticks*13+2)/4+(f->step==0?4:0);
@@ -98,6 +100,7 @@ static void action(struct Fighter *f,int id)
     f->frame=seq+1;
     f->step=0;
     f->action=id;
+    f->guard_pose=0;
     f->emitted=0;
     f->landed=0;
     f->knockdown=0;
@@ -170,10 +173,14 @@ static void init_round(struct Match *m,int player,int opponent)
 }
 static void draw_parts(struct Fighter *f,int first,int slots,int tilebase)
 {
-    const uint8_t *p=f->frame+16;
     const uint8_t *data=combat_data();
+    const uint8_t *pose=f->frame;
+    // 22:6AF2 and 20:56E5 keep the guard art over action 34's motion.
+    // The two pointers at 22:6C35 + 10*ID + 6/+8 select poses 13/21.
+    if(f->guard_pose) pose=data+word(data+4+4*(f->id*ACT_COUNT+f->guard_pose))+1;
+    const uint8_t *p=pose+16;
     const uint8_t *tiles=data+word(data);
-    int count=f->frame[5];
+    int count=pose[5];
     // Accessory blocks follow the torso. Lower OAM indices draw in front.
     for(int i=0;i<slots;i++) {
         int slot=first+slots-i-1;
@@ -183,7 +190,7 @@ static void draw_parts(struct Fighter *f,int first,int slots,int tilebase)
         int index=tilebase+i*16;
         // Each actor owns twelve fixed 32x32 tile blocks. A torso change
         // frequently reuses the legs from the preceding pose.
-        if(f->uploaded!=f->frame) {
+        if(f->uploaded!=pose) {
             const uint8_t *old=f->uploaded;
             if(!old || i>=old[5] || old[18+4*i]!=p[2] || old[19+4*i]!=p[3])
                 copies[copy_count++]=(struct TileCopy){tiles+512*tile,0x06010000+32*index};
@@ -194,7 +201,7 @@ static void draw_parts(struct Fighter *f,int first,int slots,int tilebase)
         if(f->facing<0) shadow_oam[slot][1]|=0x1000;
         p+=4;
     }
-    f->uploaded=f->frame;
+    f->uploaded=pose;
 }
 static void draw_fighter(struct Fighter *f,int first)
 {
@@ -204,7 +211,8 @@ static void draw_fighter(struct Fighter *f,int first)
 
 static int controllable(int a)
 {
-    return a==MOVE_IDLE || a==MOVE_FORWARD || a==MOVE_RUN || a==MOVE_BACK || a==MOVE_BLOCK || a==MOVE_CROUCH;
+    return a==MOVE_IDLE || a==MOVE_FORWARD || a==MOVE_RUN || a==MOVE_BACK ||
+           a==MOVE_BLOCK || a==MOVE_CROUCH || a==MOVE_LOW_BLOCK;
 }
 // 22:61EB arms the second tap on release of a forward walk. The original
 // counts CPU passes, so use the measured Novice window in simulation ticks.
@@ -255,15 +263,25 @@ static void control(struct Fighter *f,int keys,int pressed,int separation)
         else if(pressed&(B|256)) action(f,f->action==MOVE_JUMP?7:9);
         return;
     }
-    if(!controllable(f->action) && f->action!=21) return;
+    if(!controllable(f->action)) return;
     int forward=f->facing>0?RIGHT:LEFT;
     int back=f->facing>0?LEFT:RIGHT;
     int move=MOVE_IDLE;
-    int crouched=f->action==MOVE_CROUCH || f->action==21;
+    int crouched=f->action==MOVE_CROUCH || f->action==MOVE_LOW_BLOCK;
+    // 22:6431 requires Down on the attack sample. On release the
+    // current crouch finishes before standing input resumes.
+    if(crouched && !(keys&DOWN)) {
+        if(!(keys&(LEFT|RIGHT|UP))) {
+            if(f->left==1 && f->step+1==f->sequence[0]) action(f,MOVE_IDLE);
+            return;
+        }
+        pressed&=~(A|B|256);
+        keys&=~512;
+    }
     if(pressed&A) move=crouched?18:separation<=23?MOVE_PUNCH:12;
     else if(pressed&B) move=crouched?19:f->action==MOVE_BACK?2:separation<=23?23:MOVE_HIGH_KICK;
     else if(pressed&256) move=crouched?20:f->action==MOVE_BACK?3:separation<=23?24:MOVE_LOW_KICK;
-    else if(keys&512) move=crouched?21:MOVE_BLOCK;
+    else if(keys&512) move=crouched?MOVE_LOW_BLOCK:MOVE_BLOCK;
     else if(pressed&UP) move=keys&forward?10:keys&back?4:MOVE_JUMP;
     else if(keys&DOWN) move=MOVE_CROUCH;
     else if(keys&forward) {
@@ -284,6 +302,14 @@ static int displacement(struct Fighter *f,int axis)
     if(!period) return 0;
     int magnitude=period<0?-period:period;
     int speed=48;
+    // Reptile's first blocked punch moves him from x=40 to 29 in 18 refreshes.
+    if(f->action==MOVE_RECOIL) {
+        // Accumulate whole pixels so facing left and right give equal travel.
+        int elapsed=f->motion_remainder[axis]+40;
+        int pixels=elapsed/(16*magnitude);
+        f->motion_remainder[axis]=elapsed-pixels*16*magnitude;
+        return period<0?-16*pixels:16*pixels;
+    }
     if(axis && f->action==MOVE_JUMP) speed=45;
     if(axis && (f->action==4 || f->action==10 || f->action==9) && !f->step && f->cart_id!=9 && f->cart_id!=10)
         speed=(f->cart_id==6 || f->cart_id==7) && f->action==4?44:53;
@@ -294,6 +320,8 @@ static int displacement(struct Fighter *f,int axis)
 }
 static void advance(struct Fighter *f)
 {
+    // Keep the contact position for the first visible recoil pose.
+    if(f->action==MOVE_RECOIL && f->left>pose_duration(f)) { f->left--; return; }
     f->x=clamp(f->x+f->facing*displacement(f,0),8*16,192*16);
     f->y=clamp(f->y+displacement(f,1),20*16,155*16);
     if(--f->left>0) return;
@@ -359,7 +387,7 @@ static int reaches(const struct Fighter *a,const struct Fighter *b)
     if((upper-lower)*a->facing>=0) {
         if(pair>1) return 0;
     } else {
-        if(pair<2 || b->action==21) return 0;
+        if(pair<2 || b->action==MOVE_LOW_BLOCK) return 0;
         if(move==9 && b->y==155*16 && a->y<92*16) return 0;
         lead=lower;
     }
@@ -368,11 +396,11 @@ static int reaches(const struct Fighter *a,const struct Fighter *b)
 }
 static int recovering(int move)
 {
-    return move==34 || move==35 || move==36 || move==38 || move==39 || move==41;
+    return move==MOVE_RECOIL || move==35 || move==36 || move==38 || move==39 || move==41;
 }
 static void blood_hit(struct Match *m,const struct Fighter *a,const struct Fighter *b)
 {
-    if(!m->blood || b->action==MOVE_BLOCK || b->action==21) return;
+    if(!m->blood || b->action==MOVE_BLOCK || b->action==MOVE_LOW_BLOCK) return;
     int type;
     switch(a->action) {
         case 18: case 33: type=0; break;
@@ -398,7 +426,7 @@ static void advance_blood(struct Fighter *f)
     f->frame+=16+4*f->frame[5];
     f->left=f->frame[0];
 }
-static void contact(struct Fighter *a,struct Fighter *b,struct Match *m)
+static void contact(struct Fighter *a,struct Fighter *b,struct Match *m,struct Fighter *owner)
 {
     int attacking=a->action==2 || a->action==3 || (a->action>=6 && a->action<=9) || a->action==12 ||
                   (a->action>=MOVE_HIGH_KICK && a->action<=MOVE_LOW_KICK) ||
@@ -415,19 +443,28 @@ static void contact(struct Fighter *a,struct Fighter *b,struct Match *m)
     else if(launch) { damage=8; reaction=MOVE_TUMBLE; }
     else if(a->action==MOVE_HIGH_KICK || a->action==2) { damage=7; reaction=36; }
     else if(a->action==3) { damage=3; reaction=40; }
-    if(b->action==MOVE_BLOCK || b->action==21) damage=1;
-    if(m->aggressor && (m->instant || a->meter>=70)) { damage+=6; a->meter=67; }
-    if(m->aggressor) a->meter+=7;
+    // 22:6AA5-6B22. Grounded crouch kicks and blocked hits share
+    // the short recoil. Near the arena wall a kick uses the regular hit.
+    else if(a->action==19 || a->action==20) {
+        damage=3;
+        int x=b->x>>4;
+        reaction=((m->left_wall && x<=21) || (m->right_wall && x>=178))?MOVE_HIT:MOVE_RECOIL;
+    }
+    int blocked=(b->action==MOVE_BLOCK || b->action==MOVE_LOW_BLOCK)?b->action:0;
+    if(blocked) { damage=1; reaction=MOVE_RECOIL; }
+    // 22:6746 and 6B22 credit projectile hits to the attacker's meter.
+    if(m->aggressor && (m->instant || owner->meter>=70)) { damage+=6; owner->meter=67; }
+    if(m->aggressor) owner->meter+=7;
     if(m->low_damage && damage!=1) { damage-=2; if(damage>3) damage-=3; }
     b->hp=clamp(b->hp-damage,0,75);
     // Cosmetic roll must not consume the CPU's random stream.
     int toasty=a->action==18 && !m->finishing &&
                ((unsigned)m->frames*2654435761u >> 30)==0;
-    sound((b->action==MOVE_BLOCK || b->action==21)?3:toasty?10:6);
-    if(b->action!=MOVE_BLOCK && b->action!=21) {
-        action(b,reaction);
-        b->knockdown=special || airborne || launch || a->action==2;
-    }
+    sound(blocked?3:toasty?10:6);
+    action(b,reaction);
+    b->guard_pose=blocked;
+    if(reaction==MOVE_RECOIL) b->left++;
+    b->knockdown=!blocked && (special || airborne || launch || a->action==2);
 }
 static void update_effect(struct Fighter *owner,struct Fighter *target,struct Fighter *effect,struct Match *m)
 {
@@ -447,7 +484,7 @@ static void update_effect(struct Fighter *owner,struct Fighter *target,struct Fi
         }
     }
     if(effect->sequence) {
-        if(effect->action<44) contact(effect,target,m);
+        if(effect->action<44) contact(effect,target,m,owner);
         advance(effect);
     }
 }
@@ -524,7 +561,7 @@ static void match_tick(struct Match *m,int keys,int pressed,int second,int edges
             control(p,keys,pressed,distance/16);
             if(m->linked) control(cpu,second,edges,distance/16);
             else opponent_input(m,distance/16);
-            contact(p,cpu,m); contact(cpu,p,m);
+            contact(p,cpu,m,p); contact(cpu,p,m,cpu);
             update_effect(p,cpu,&m->effects[0],m);
             update_effect(cpu,p,&m->effects[1],m);
             if(!p->hp || !cpu->hp || (m->timer && m->frames>=150+99*60)) {

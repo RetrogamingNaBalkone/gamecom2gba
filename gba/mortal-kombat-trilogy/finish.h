@@ -154,13 +154,18 @@ static void finish_phase(struct Match *m,int keys,int pressed)
                 m->chain=m->finish_age=0;
                 if(!approach) action(m->finish_move==32?loser:winner,m->finish_move);
                 else if(loser->action!=25) action(loser,25);
-                if(m->finish_move<32) m->pose_fraction=(winner->frame[0]*16+2)%5;
+                if(m->finish_move<32) {
+                    m->pose_fraction=(winner->frame[0]*16+2)%5;
+                    // This tick also calls advance below. Give the first pose
+                    // its full duration, including Rain's one-tick opening.
+                    winner->left++;
+                }
                 m->finishing=2;
             }
         } else if(winner==&m->player || m->linked) {
             int dx=(loser->x-winner->x)/16;
             control(winner,keys,pressed,dx<0?-dx:dx);
-            contact(winner,loser,m);
+            contact(winner,loser,m,winner);
             update_effect(winner,loser,&m->effects[winner==&m->cpu],m);
         }
         if(m->finishing==1 && ++m->finish_wait<468) {

@@ -87,6 +87,10 @@ def fight(rom, core, fighter, reference=None, fixture=False, lead_in=0):
             victim_address=align_fixture(memory,fighter,opponent)
             if lead_in:
                 yield f"{lead_in} release"
+        # A torso tile can lie beyond the opponent's origin at close range.
+        # Read the winner's displayed flip after the KO for both Fatalities.
+        attr1=ctypes.c_ushort.from_address(memory[0x07000000]+21*8+2).value
+        forward="RIGHT" if fixture or not (attr1&0x1000) else "LEFT"
         size = core.retro_serialize_size()
         state = ctypes.create_string_buffer(size)
         assert core.retro_serialize(state,size)
@@ -97,7 +101,7 @@ def fight(rom, core, fighter, reference=None, fixture=False, lead_in=0):
             victims.clear()
             reactions.clear()
             for token in sequence.split():
-                key = token.replace("F","RIGHT" if fixture else direction).replace("-","").replace("+"," ")
+                key = token.replace("F",forward).replace("-","").replace("+"," ")
                 yield ("3 input " if fixture else "4 input ")+key
             yield "950 result"
             poses = art(move)

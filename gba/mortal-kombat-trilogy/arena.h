@@ -49,6 +49,8 @@ static void arena_follow(struct Arena *a,struct Match *m)
     m->cpu.x+=shift;
     for(int i=0;i<2;i++) if(m->effects[i].sequence) m->effects[i].x+=shift;
     a->camera=next;
+    m->left_wall=next==0;
+    m->right_wall=next==a->width[1]-200;
 }
 static void menu_background(void)
 {

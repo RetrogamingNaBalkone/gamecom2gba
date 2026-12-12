@@ -25,7 +25,7 @@ Open `build/mortal-kombat-trilogy/candidate/mortal-kombat-trilogy.gba` in mGBA o
 
 On the original selection grid the dragon emblems remain visible after both unlock codes. The name and animated model identify the highlighted fighter.
 
-A is the single punch button. Distance selects a close or standing punch. Crouch first and press A for the uppercut, or press A in the air for a jumping punch. B and R select high and low kicks. During **Finish Him** or **Finish Her**, the winner can still move, jump, crouch, block and attack. Releasing all controls for 15 refreshes clears partial finishing commands in the port.
+A is the single punch button. Distance selects a close or standing punch. Crouch first, keep holding Down and press A for the uppercut, B or R for a crouching kick, or L for a low block. Press A in the air for a jumping punch. B and R select high and low kicks. During **Finish Him** or **Finish Her**, the winner can still move, jump, crouch, block and attack. Releasing all controls for 15 refreshes clears partial finishing commands in the port.
 
 Select **Mortal Kombat**, choose a fighter and confirm a ladder. The floor display shows the upcoming opponents. Win two rounds to advance. After a loss, press an action button during the countdown to return to fighter selection. Winning the last bout plays the cartridge's Victory animation.
 
@@ -60,16 +60,34 @@ Use `--screenshots DIRECTORY` to retain comparison images. Tests otherwise remov
 
 | Check | Result |
 |---|---|
-| Candidate | 2,958,228 bytes. SHA-256 `41d2e5663192257ba0dca4950f91c9b80479ea8e56bc97ac769a8772817266cb`. |
+| Candidate | 2,961,644 bytes. SHA-256 `0a6c1ffc5cf8445f90e1c33288583b94aea69dcb3d1a7e0305af67b93d1c0671`. |
 | Running | Tigerbyte and mGBA, Reptile on Novice. Both covered 16 pixels in 16 refreshes. The GBA test covers all 13 fighters and eight special commands containing a double forward. |
 | Ermac and Noob Saibot | Both reached the first bout from independent cold starts. Their selected names matched cartridge LCD masks, names persisted into the HUD and both sides dealt damage. Foreground floor and rear masonry sample regions were compared against the original. |
-| Special commands | Ermac action 29 produced the first effect after 33 refreshes on both machines. Noob Saibot action 28 produced it after 32 on game.com and 33 on GBA. |
+| Special commands | Ermac action 29 produced the first effect after 33 refreshes on game.com and 34 on GBA. Noob Saibot action 28 produced it after 32 on game.com and 34 on GBA. |
 | Presentation cadence | With Ermac and Noob, 49/59 frame pairs changed during the interrupted walk and 59/59 during a forward jump. Ermac moved eight pixels over the same 16-refresh interval on both systems. Timer 2 schedules combat independently of presentation. A separate two-console test measures SIO simulation ticks during simultaneous projectiles. |
 | Tournament | The cartridge Novice replay reached Victory with Noob Saibot. The four mGBA keypad replays won 6, 8, 10 and 12 bouts through Victory. The test checks the opponent's last health bar after every bout and identifies the last Victory animation frame in OAM. |
 | Cable | Two mGBA 0.10 cores used the native multiplayer SIO driver. The test brings the second console into VS after the first, selects both hidden fighters, checks a missed attack at starting distance and compares health after both players hit. Both consoles agreed on 70/70 health. Simultaneous projectiles remained visible for 92 refreshes and the simulation advanced on 120 consecutive refreshes. |
 | Hardware | Physical GBA frame pacing, audio and cable operation await verification. |
 
 Run the ladder test with `python scripts/mortal-kombat-trilogy/test_tournament.py ROM --ladder N` where N is 0 through 3. For the two-console test, set `MGBA_BUILD` to an mGBA 0.10 CMake shared-library build on Linux and run `python3 scripts/mortal-kombat-trilogy/test-link.py ROM`.
+
+## Combat regression checks
+
+Run `py scripts/mortal-kombat-trilogy/test_combat.py dist/mortal-kombat-trilogy.gba` from the repository root. Each replay boots into Novice using keypad input. The test reads the combat state in Tigerbyte and mGBA and checks the GBA guard tiles during recoil. Refresh indices start at zero after the opening wait. Opponents and attack times can vary between systems.
+
+| Input | Result on both systems |
+|---|---|
+| Reptile vs Noob, hold block | The first punch costs 1 HP. Reptile keeps his guard up while moving from X 40 to 29 over 18 refreshes, returns to idle and blocks again. Contact starts at 86 on game.com and 82 on GBA. |
+| Reptile, Down for 6 then Down + block for 320 | Low guard persists to contact at 150 / 256. The recoil lasts 14 / 18 refreshes. Both resume standing guard after recovery. |
+| Reptile, Down for 8 then press each action button for 6 | Keeping Down held selects the uppercut, either crouching kick or low guard. Releasing Down on the button press lets the crouch finish without triggering those actions. |
+| Rayden and Jade, Forward for 55, Down for 6, Down + either kick for 5 | Each unblocked kick against a grounded opponent away from the wall takes 75 HP to 72 and triggers reaction 34. |
+| Ermac and Noob projectiles, 5 refreshes per step | The first clean hit takes 75 HP to 57 and raises the shooter's Aggressor meter from 0 to 7. |
+
+Bank `22:6431` checks Down again on the attack sample. The branches at `22:6AA5–6B22` distinguish a crouching kick, a hit near the arena boundary and a blocked hit. On block, `22:6AF2` and the pose override at `20:56E5` combine reaction 34's motion with the standing or crouching guard art from `22:6C35 + 10 × ID + 6/8`. Projectile contact at `22:6746` passes the fighter to the meter update at `22:6B22`.
+
+The previous image (`41d2e566`, 2,958,228 bytes) and this build both showed 459 visible changes over 680 refresh intervals on the Cyrax vs Ermac replay below. Hits one and six still landed at 478 and 815. The finish test now reads the winner's facing from the sprite flip after the knockout because the two torsos can overlap. Rain's first Fatality pose receives its full duration before the second pose starts.
+
+The two-console run dispatched all 26 commands for both players. The keypad and both diagnostic runs completed all 33 finishing sequences and the two boss victories. In the first diagnostic run, Reptile's Brutality against Sektor still gives eight contacts instead of nine. With nine extra refreshes before command entry both machines give eight. See the timing and reaction audit below for the recovery boundary.
 
 ## Cartridge comparisons after player reports
 
@@ -200,7 +218,7 @@ The [cartridge audit](cartridge-audit.md) found no requests for these samples. T
 
 The USA cartridge's Shao Kahn directory at `0x4FB57` has 26 populated slots and 29 distinct poses. The hands-on-hips pose at `0x4FCA0` is action 27, shared by selection confirmation and victory (`23:7339`, `7349`, `7DC5`, `7DD6`). The AI at `22:71AC–71DA` selects attacks and specials 28 and 29. No separate taunt was found. Replaying Noob's Novice route in stock Tigerbyte through refresh 20,614 and releasing all buttons for 3,600 refreshes showed action 27 only after Noob lost the round. Selection and victory retain their existing audio.
 
-`test_voices.py ROM` matches PCM from the mGBA libretro stereo stream at 65,536 Hz against the converted clips. An uppercut that reduced 75 HP to 67, the laugh command and a 75–0 win scored 0.953, 0.992 and 0.998 respectively. A miss, a single Down and a 65–0 win all scored below 0.54.
+`test_voices.py ROM` matches PCM from the mGBA libretro stereo stream at 65,536 Hz against the converted clips. An uppercut that reduced 75 HP to 67, the laugh command and a 75–0 win scored 0.923, 0.989 and 0.998 respectively. A miss, a single Down and a 65–0 win all scored below 0.54.
 
 ## Fidelity limits
 

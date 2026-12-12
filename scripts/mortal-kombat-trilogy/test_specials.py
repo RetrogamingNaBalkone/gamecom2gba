@@ -37,7 +37,7 @@ def diagnostic_host(stage, host):
     return [exe,*host[1:]]
 
 
-def check(host, fighter, move):
+def opening(fighter):
     if fighter==12:
         lines = (t.HERE/"original-noob.txt").read_text().split("18 noob")[0].splitlines()
     else:
@@ -45,6 +45,11 @@ def check(host, fighter, move):
         for key in KEYS[:ORDER.index(fighter)]:
             lines += ["5 input "+key,"18 input"]
     lines += ["18 input","8 input A","220 input","8 input A","278 input"]
+    return lines
+
+
+def check(host, fighter, move):
+    lines = opening(fighter)
     for token in COMMANDS[fighter][29-move].split():
         if token=="hold":
             lines.append("22 input A")

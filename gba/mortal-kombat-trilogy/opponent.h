@@ -23,7 +23,7 @@ static void opponent_input(struct Match *m,int distance)
 {
     struct Fighter *cpu=&m->cpu;
     struct Fighter *p=&m->player;
-    if(!controllable(cpu->action) && cpu->action!=21) return;
+    if(!controllable(cpu->action)) return;
     if(distance<0) distance=-distance;
     int forward=cpu->facing>0?RIGHT:LEFT;
     int close=cpu->cart_id==9?42:32;
@@ -33,12 +33,12 @@ static void opponent_input(struct Match *m,int distance)
     if(m->difficulty>=2 && m->effects[0].sequence) {
         int gap=(m->effects[0].x-cpu->x)*cpu->facing;
         if(gap>=-10*16 && gap<44*16 && random_byte(m)<=0x80) {
-            action(cpu,random_byte(m)<0x80?MOVE_BLOCK:21);
+            action(cpu,random_byte(m)<0x80?MOVE_BLOCK:MOVE_LOW_BLOCK);
             m->think=8;
             return;
         }
     }
-    if(cpu->action==21) action(cpu,MOVE_IDLE);
+    if(cpu->action==MOVE_LOW_BLOCK) action(cpu,MOVE_IDLE);
     // 6F6B checks the health deficit before the distance branches.
     if(p->hp-cpu->hp>30 && random_byte(m)>=0x60 && (cpu->cart_id!=10 || distance<60)) {
         int move=cpu->cart_id==9?(distance<=60?28:29):(random_byte(m)&1?28:29);
