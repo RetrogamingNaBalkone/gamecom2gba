@@ -117,7 +117,10 @@ internal sealed class CombatArt
             writer.Write((sbyte)Delta(vx)); writer.Write((sbyte)Delta(vy));
             writer.Write((sbyte)stepX); writer.Write((sbyte)stepY);
             writer.Write((byte)pieces.Count);
-            writer.Write((byte)((upper!=0 && cart[upper+5]>=128)?1:0));
+            // Cyrax's crouching B extends the leg on pose three, but its
+            // upper piece lacks the attack bit tested at 22:6793.
+            bool cyraxKick=fighter==6 && action==0x4a6c1 && frame==2;
+            writer.Write((byte)(cyraxKick || (upper!=0 && cart[upper+5]>=128)?1:0));
             writer.Write((sbyte)ux); writer.Write((sbyte)(upper!=0?top-cart[upper+2]:top));
             writer.Write((byte)(upper!=0?cart[upper+1]:0)); writer.Write((byte)(upper!=0?cart[upper+2]:0));
             writer.Write((sbyte)lx); writer.Write((sbyte)top);

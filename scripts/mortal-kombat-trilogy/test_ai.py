@@ -1,5 +1,6 @@
 ﻿"""Compare first contact with a stationary Reptile on every difficulty."""
 import ctypes
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -82,6 +83,11 @@ if __name__=="__main__":
     stage = t.ROOT/"build/mortal-kombat-trilogy"/uuid4().hex
     stage.mkdir(parents=True)
     try:
+        check = stage/"threshold.exe"
+        subprocess.run([os.environ.get("ZIG_EXE","zig"),"cc","-O2","-Wno-int-to-pointer-cast",
+                        t.HERE/"test_threshold.c","-o",check],check=True,
+                       env=dict(os.environ,ZIG_GLOBAL_CACHE_DIR=str(t.ROOT/"build/zig-cache")))
+        subprocess.run([check],check=True)
         host = t.cartridge_host(stage)
         with ThreadPoolExecutor(4) as pool:
             for level in range(4):

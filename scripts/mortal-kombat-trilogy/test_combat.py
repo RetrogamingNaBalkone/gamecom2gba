@@ -40,8 +40,11 @@ def cartridge(host, fighter, motion, inspect=None):
     return result
 
 
-def native(rom, fighter, motion, inspect=None):
+def native(rom, fighter, motion, inspect=None, *, instant=False):
     lines = ["30 legal","1 input START","4 menu","1 input A","20 select"]
+    if instant:
+        keys="RIGHT RIGHT A UP L R B RIGHT RIGHT A DOWN RIGHT B RIGHT A LEFT LEFT".split()
+        lines[3:3]=[line for key in keys for line in ("2 input "+key,"5 input")]
     for key in KEYS[:ORDER.index(fighter)]:
         lines += ["1 input "+key,"8 settle"]
     lines += ["1 input A","20 destiny","1 input A","20 tower","1 input A","160 idle"]
@@ -165,6 +168,33 @@ def jumps(play, gba):
 
 
 def combat_rules(rom,host):
+    # Cyrax's original action 19 animates without an active attack bit.
+    # The GBA marks the extended leg only. Action 20 already works.
+    def kick(walk,key):
+        return ([(walk,"RIGHT")] if walk else [])+[(6,"DOWN"),(5,"DOWN "+key),(65,"")]
+    original = cartridge(host,6,kick(45,"B"))
+    assert original[51].move==19 and all(s.victim_hp==75 for s in original)
+    for walk,key,damage,reaction in ((0,"B",0,None),(45,"B",3,34),(35,"B",5,38),(45,"D",3,34)):
+        poses = []
+        def watch_kick(a,memory):
+            if a[20]==19:
+                poses.append((a[21],rom[a[0]-0x08000000+6]))
+        trace = native(rom,6,kick(walk,key),watch_kick)
+        if key=="B":
+            # A counterattack can interrupt recovery. The miss plays all five.
+            assert (2,1) in poses and all(active==(step==2) for step,active in poses)
+            if not walk:
+                assert {step for step,_ in poses}==set(range(5))
+        hit = walk+6+12
+        assert trace[hit].move==(19 if key=="B" else 20)
+        assert all(s.victim_hp==75 for s in trace[:hit])
+        assert all(s.victim_hp==75-damage for s in trace[hit:])
+        if damage:
+            assert trace[hit].victim_move==reaction and trace[hit].meter==7
+        else:
+            assert all(s.meter==0 for s in trace)
+    print("Cyrax crouching kicks: original, miss, grounded and airborne contact passed",flush=True)
+
     # 22:62A3 refuses another special until the previous shot retires.
     # A different opening opponent changes how long the hit reaction lasts.
     for fighter,move,side in ((12,28,"RIGHT"),(11,29,"LEFT")):
@@ -182,6 +212,12 @@ def combat_rules(rom,host):
             assert trace[95].victim_hp==57, trace[95]
             print("Projectile",fighter,starts,flush=True)
 
+    # Instant Aggressor, Night Wolf on Novice. Replay the same opening special.
+    for key,expected in (("C",[(28,3),(15,2)]),("",[(28,24)])):
+        trace = native(rom,8,[(165,key)],instant=True)
+        hits = [(b.victim_move,a.hp-b.hp) for a,b in zip(trace,trace[1:]) if b.hp<a.hp]
+        assert hits==expected, hits
+
     # Check each side separately. Use the actual simulated refreshes, excluding
     # pauses. Another hit at full charge must not restart the expiration clock.
     for fighter,keys in ((6,[(5,"RIGHT A"),(5,"RIGHT")]*220),(3,[(1950,"DOWN C")])):
@@ -191,14 +227,21 @@ def combat_rules(rom,host):
         end = meters.index(0,full)
         assert 74 in meters[full:end] and 200<=end-full<=210, (fighter,full,end)
         meters.clear()
+        if fighter==3:
+            keys=[(5050,"DOWN C")]
         trace = native(rom,fighter,keys,lambda a,m:meters.append(a[25 if fighter==6 else 52]))
         start = meters.index(70)
         reset = meters.index(0,start)
         assert reset-start==206 and trace[reset].hp and trace[reset].victim_hp
-        hit = meters.index(7,reset)
+        hit = meters.index(7 if fighter==6 else 2,reset)
         if fighter==6:
             assert trace[hit-1].victim_hp-trace[hit].victim_hp==5
         else:
+            blocks=[i for i in range(1,start+1) if trace[i].hp<trace[i-1].hp]
+            assert [meters[i] for i in blocks]==list(range(2,71,2))
+            assert trace[start].hp==40 and trace[reset].hp==36
+            assert [trace[i-1].hp-trace[i].hp for i in range(start+1,reset)
+                    if trace[i].hp<trace[i-1].hp]==[2,2]
             assert trace[hit-1].hp-trace[hit].hp==1
         print("Aggressor",fighter,"cart / GBA",end-full,reset-start,flush=True)
 

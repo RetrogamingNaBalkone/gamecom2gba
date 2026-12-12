@@ -549,6 +549,20 @@ static void advance_blood(struct Fighter *f)
     f->frame+=16+4*f->frame[5];
     f->left=f->frame[0];
 }
+static int contact_damage(const struct Match *m,struct Fighter *owner,int damage,int special,int blocked)
+{
+    // Test charge before this contact. A full bar lasts until expire_aggressor.
+    int enhanced=m->aggressor && (m->instant || owner->meter>=70);
+    if(m->aggressor)
+        owner->meter=enhanced?70:clamp(owner->meter+(blocked?2:7),0,70);
+    if(blocked) {
+        if(!enhanced || m->low_damage) return 1;
+        return special?3:2;
+    }
+    if(enhanced) damage+=6;
+    if(m->low_damage) { damage-=2; if(damage>3) damage-=3; }
+    return damage;
+}
 static void contact(struct Fighter *a,struct Fighter *b,struct Match *m,struct Fighter *owner)
 {
     int attacking=a->action==2 || a->action==3 || (a->action>=6 && a->action<=9) || a->action==12 ||
@@ -575,11 +589,9 @@ static void contact(struct Fighter *a,struct Fighter *b,struct Match *m,struct F
         reaction=((m->left_wall && x<=21) || (m->right_wall && x>=178))?MOVE_HIT:MOVE_RECOIL;
     }
     int blocked=(b->action==MOVE_BLOCK || b->action==MOVE_LOW_BLOCK)?b->action:0;
-    if(blocked) { damage=1; reaction=MOVE_RECOIL; }
+    if(blocked) reaction=MOVE_RECOIL;
     // 22:6746 and 6B22 credit projectile hits to the attacker's meter.
-    if(m->aggressor && (m->instant || owner->meter>=70)) { damage+=6; owner->meter=67; }
-    if(m->aggressor) owner->meter+=7;
-    if(m->low_damage && damage!=1) { damage-=2; if(damage>3) damage-=3; }
+    damage=contact_damage(m,owner,damage,special,blocked);
     b->hp=clamp(b->hp-damage,0,75);
     // Cosmetic roll must not consume the CPU's random stream.
     int toasty=a->action==18 && !m->finishing &&

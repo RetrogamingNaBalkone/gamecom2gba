@@ -6,13 +6,14 @@ static unsigned random_byte(struct Match *m)
     return m->random>>24;
 }
 // 23:76B0 writes 0271. Bank 22:6EAD adds twice the ladder index,
-// with two extra additions after the fourth opponent when P1 is ahead.
+// with two extra additions after the fourth opponent when P1 is tied or ahead.
 static int decision_threshold(const struct Match *m)
 {
     static const int base[]={0,0x30,0x90,0xf0};
     int step=2*m->floor;
     if(step>6 && m->player.hp>=m->cpu.hp) step*=3;
-    return (base[m->difficulty]+step)&255;
+    // Keep Hard at the maximum byte draw instead of wrapping on later floors.
+    return clamp(base[m->difficulty]+step,0,255);
 }
 static void cpu_special(struct Match *m,int move)
 {

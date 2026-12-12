@@ -122,11 +122,15 @@ static void paint_banner(const struct Match *fight)
     }
 }
 
+static int meter_pixels(const struct Fighter *f)
+{
+    return clamp(f->meter,0,70)*20/70;
+}
 static int overlay_stamp(const struct Menu *m,int scene,const struct Match *fight)
 {
     if(scene==KONTINUE) return m->countdown;
-    if(scene==ARENA) return (banner_width(fight)<<20)+fight->round*65536+(clamp(fight->player.meter,0,70)/7)*4096+
-        (clamp(fight->cpu.meter,0,70)/7)*256+(fight->player.hp<15)*128+(fight->cpu.hp<15)*64+
+    if(scene==ARENA) return (banner_width(fight)<<20)+(fight->round<<18)+(meter_pixels(&fight->player)<<13)+
+        (meter_pixels(&fight->cpu)<<8)+(fight->player.hp<15)*128+(fight->cpu.hp<15)*64+
         fight->paused*16+(fight->finishing?4+fight->finishing:fight->over?3:
         fight->frames<90?0:fight->frames<150?1:2);
     int h=m->main+4*(m->search!=0)+8*m->option+32*m->row+256*m->sample;
@@ -137,9 +141,9 @@ static int overlay_stamp(const struct Menu *m,int scene,const struct Match *figh
 // AGGRESSOR appears or disappears near the bottom of the LCD.
 static int overlay_bytes(int previous,int next)
 {
-    if((previous^next)&~0xffc0) return SCREEN_BYTES;
-    for(int shift=8;shift<=12;shift+=4)
-        if((((previous>>shift)&15)==10)!=(((next>>shift)&15)==10)) return SCREEN_BYTES;
+    if((previous^next)&~0x3ffc0) return SCREEN_BYTES;
+    for(int shift=8;shift<=13;shift+=5)
+        if((((previous>>shift)&31)==20)!=(((next>>shift)&31)==20)) return SCREEN_BYTES;
     return 5*30*32;
 }
 static void paint_overlay(const struct Menu *m,int scene,const struct Match *fight,int bytes)
@@ -191,7 +195,7 @@ static void paint_overlay(const struct Menu *m,int scene,const struct Match *fig
             int x=side?194:26;
             if(fight->aggressor) {
                 outline(x,24,22,8);
-                int fill=clamp(f->meter,0,70)*20/70;
+                int fill=meter_pixels(f);
                 for(int j=0;j<20;j++) for(int y=26;y<30;y++)
                     dot(x+1+j,y,(side?19-j:j)<fill?4:3);
                 if(bytes==SCREEN_BYTES && !fight->over && !fight->finishing && f->meter>=70) text_at(side?133:27,137,"AGGRESSOR");
