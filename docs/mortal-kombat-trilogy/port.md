@@ -4,6 +4,8 @@ The USA game.com cartridge converts into a native GBA game with tournament and t
 
 The opening story stays at full contrast for 12 seconds so there is time to read it. Press A or Start to go straight to the menu.
 
+Special moves now deal 8 to 18 HP according to reach, timing and risk. See the [move list and balance results](specials.md) for all 26 commands and the remaining repeat strategies.
+
 ## Build and play
 
 The tested image is `dist/mortal-kombat-trilogy.gba`. To regenerate it, pass the USA cartridge to `dist/gamecom2gba.exe`. To build the converter from source, run these commands from the repository root on Windows.
@@ -62,12 +64,13 @@ Use `--screenshots DIRECTORY` to retain comparison images. Tests otherwise remov
 
 | Check | Result |
 |---|---|
+| [Special damage build](specials.md) | 2,981,004 bytes, original palette. SHA-256 6e3335690395177ad3e0654e2fb88ae81a913b9e3de2f38aba4a6ffddb19360b. |
 | Attack and knockout build | 2,980,664 bytes, original palette. SHA-256 `0c34dda937238d6aa16f2957155892a206df2d028e70826f0acaad9a9f6fb903`. |
 | Jump attack build | 2,979,232 bytes with the default palette. SHA-256 `620c5f6d2ca2015c11ae5723045149c49ce9a4f6bcb9c85024e1e152a19f9d15`. |
 | [Palette build](../palettes.md) | 2,978,028 bytes with the default palette. SHA-256 `a19f572eec596609a27735fc39e5c9ba8364e8cb65f85bf168fa4808d5de8277`. |
 | Pre-palette control | 2,977,576 bytes. SHA-256 `4ffc94b15e184d04a6a9c3f9f891130b611844ba1296cbc4598515dbadedf9f1`. |
 | Opening story | Cold boot, no input after launching the cartridge. Tigerbyte showed full contrast at refresh 2125 and the menu at 2172. The previous mGBA build (`152ed206`) switched at 663 and 709. The port deliberately extends the hold to 720 refreshes (663 through 1382). A and Start each reached the menu when pressed after 800 refreshes. |
-| Low-health victory | In silent mGBA, `test_finish.py ROM 12` wins as Noob Saibot with 8 HP by keypad. DANGER remains during FINISH HIM and clears on the first WINS frame for all four finishes and the timeout. The previous build (`a08054d8`) retained it. Physical GBA verification is pending. |
+| Low-health victory | In silent mGBA, `test_finish.py ROM 12` wins as Noob Saibot with 12 HP by keypad. DANGER remains during FINISH HIM and clears on the first WINS frame for all four finishes and the timeout. The previous build (`a08054d8`) retained it. Physical GBA verification is pending. |
 | Running | Tigerbyte and mGBA, Reptile on Novice. Both covered 16 pixels in 16 refreshes. The GBA test covers all 13 fighters and eight special commands containing a double forward. |
 | Ermac and Noob Saibot | Both reached the first bout from independent cold starts. Their selected names matched cartridge LCD masks, names persisted into the HUD and both sides dealt damage. Foreground floor and rear masonry sample regions were compared against the original. |
 | Special commands | Ermac action 29 produced the first effect after 33 refreshes on game.com and 34 on GBA. Noob Saibot action 28 produced it after 32 on game.com and 34 on GBA. |
@@ -89,7 +92,7 @@ Run `py scripts/mortal-kombat-trilogy/test_combat.py dist/mortal-kombat-trilogy.
 | Reptile, Down for 6 then Down + block for 320 | Low guard persists to contact at 150 / 256. The recoil lasts 14 / 18 refreshes. Both resume standing guard after recovery. |
 | Reptile, Down for 8 then press each action button for 6 | Keeping Down held selects the uppercut, either crouching kick or low guard. Releasing Down on the button press lets the crouch finish without triggering those actions. |
 | Rayden and Jade, Forward for 55, Down for 6, Down + either kick for 5 | Each unblocked kick against a grounded opponent away from the wall takes 75 HP to 72 and triggers reaction 34. |
-| Ermac and Noob projectiles, 5 refreshes per step | The first clean hit takes 75 HP to 57 and raises the shooter's Aggressor meter from 0 to 7. |
+| Ermac and Noob projectiles, 5 refreshes per step | The first clean hit takes 75 HP to 57 on the cartridge or 67 on GBA and raises the shooter's Aggressor meter from 0 to 7. |
 
 Standing guard can block low kicks on the USA cartridge. Low guard can prevent contact outright on the lower-body path at `22:6881` and `22:69A3`. Once a hit connects, `22:69E9-69F9` routes either guard to the same damage calculation. Both take one point before bonuses at `22:6B1E`.
 

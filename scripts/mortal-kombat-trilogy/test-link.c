@@ -162,6 +162,19 @@ int main(int argc,char **argv)
         assert(health(0,i)==75 && health(1,i)==75);
     }
     if(argc==6) { special_test(argv); return 0; }
+    if(argc==3 && argv[2][0]=='p') {
+        /* Ermac (P1, 29) and Noob (P2, 28) each fire left on the pad.
+           Let each shot land separately after the caster recovers. */
+        int side=argv[2][1]=='2';
+        int command[]={128,128|32,32,512};
+        for(int i=0;i<4;i++) frames(5,side?0:command[i],side?command[i]:0);
+        frames(165,0,0);
+        for(int i=0;i<2;i++) {
+            fprintf(stderr,"P%d shot on console %d: %d/%d\n",side+1,i+1,health(0,i),health(1,i));
+            assert(health(side,i)==75 && health(!side,i)==67);
+        }
+        return 0;
+    }
     if(argc==3) {
         frames(5,128,128); frames(5,128|32,128|32);
         frames(5,32,32); frames(5,512,512);

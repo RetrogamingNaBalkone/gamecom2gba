@@ -40,14 +40,14 @@ def cartridge(host, fighter, motion, inspect=None):
     return result
 
 
-def native(rom, fighter, motion, inspect=None, *, instant=False):
+def native(rom, fighter, motion, inspect=None, *, instant=False, intro=160):
     lines = ["30 legal","1 input START","4 menu","1 input A","20 select"]
     if instant:
         keys="RIGHT RIGHT A UP L R B RIGHT RIGHT A DOWN RIGHT B RIGHT A LEFT LEFT".split()
         lines[3:3]=[line for key in keys for line in ("2 input "+key,"5 input")]
     for key in KEYS[:ORDER.index(fighter)]:
         lines += ["1 input "+key,"8 settle"]
-    lines += ["1 input A","20 destiny","1 input A","20 tower","1 input A","160 idle"]
+    lines += ["1 input A","20 destiny","1 input A","20 tower","1 input A",f"{intro} idle"]
     start = sum(int(line.split()[0]) for line in lines)
     for length, keys in motion:
         buttons = " ".join({"C":"L","D":"R"}.get(k,k) for k in keys.split())
@@ -205,16 +205,17 @@ def combat_rules(rom,host):
             gba_fx.append(bool(ctypes.c_uint32.from_address(ctypes.addressof(a)+216+4).value))
         original = cartridge(host,fighter,motion,lambda r:cart_fx.append(bool(r[0xcc]&16)))
         port = native(rom,fighter,motion,watch)
-        for trace,fx in ((original,cart_fx),(port,gba_fx)):
+        for trace,fx,damage in ((original,cart_fx,18),(port,gba_fx,8)):
             starts = [i for i in range(1,len(trace)) if trace[i].move==move and trace[i-1].move!=move]
             assert len(starts)>=2 and starts[0]==15, (fighter,starts)
             assert fx[95] and trace[95].move!=move and not fx[starts[1]], (fighter,starts)
-            assert trace[95].victim_hp==57, trace[95]
+            assert trace[95].victim_hp==75-damage, trace[95]
             print("Projectile",fighter,starts,flush=True)
 
     # Instant Aggressor, Night Wolf on Novice. Replay the same opening special.
-    for key,expected in (("C",[(28,3),(15,2)]),("",[(28,24)])):
+    for key,expected in (("C",[(28,3),(15,2)]),("",[(28,8+6)])):
         trace = native(rom,8,[(165,key)],instant=True)
+        assert trace[0].opponent==5  # Jade, action 28
         hits = [(b.victim_move,a.hp-b.hp) for a,b in zip(trace,trace[1:]) if b.hp<a.hp]
         assert hits==expected, hits
 
@@ -290,7 +291,7 @@ def response(rom):
     print("Startup, whiff recovery, crossover facing and both defeat poses passed",flush=True)
 
 
-def verify(play):
+def verify(play, projectile_damage):
     # 22:69E9 and 22:69F6 accept either guard on a connected low kick.
     for guard, motion in ((13, [(125,"C")]), (21, [(6,"DOWN"),(119,"DOWN C")])):
         trace = play(8, motion)
@@ -338,7 +339,7 @@ def verify(play):
         for key, move in (("B",19),("D",20)):
             strike(fighter,move,[(55,"RIGHT"),(6,"DOWN"),(5,"DOWN "+key)],3,(34,))
     for fighter, move, direction in ((11,29,"LEFT"),(12,28,"RIGHT")):
-        strike(fighter,move,[(5,k) for k in ("DOWN","DOWN "+direction,direction,"C")],18,(38,41))
+        strike(fighter,move,[(5,k) for k in ("DOWN","DOWN "+direction,direction,"C")],projectile_damage,(38,41))
 
 
 if __name__=="__main__":
@@ -353,8 +354,8 @@ if __name__=="__main__":
         jumps(lambda f,m: native(rom,f,m), True)
         jumps(lambda f,m: cartridge(host,f,m), False)
         print("Tigerbyte")
-        verify(lambda f,m: cartridge(host,f,m))
+        verify(lambda f,m: cartridge(host,f,m),18)
         print("mGBA")
-        verify(lambda f,m: native(rom,f,m))
+        verify(lambda f,m: native(rom,f,m),8)
     finally:
         shutil.rmtree(stage)

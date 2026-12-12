@@ -74,7 +74,7 @@ def native(rom, level, cpu, delta=None):
             health.append((frame-start,hp))
     t.mgba.run(rom,lines+["730 idle"],probe=observe)
     assert health[0]==(0,75)
-    hits=[f for (_,a),(f,b) in zip(health,health[1:]) if a-b==18]
+    hits=[(f,a-b) for (_,a),(f,b) in zip(health,health[1:]) if a>b]
     return (onset or [731])[0], health[1][0] if len(health)>1 else 731, hits
 
 
@@ -96,7 +96,7 @@ if __name__=="__main__":
                 cpu,attack,hit,specials = refs[0]
                 result = native(rom,level,cpu)
                 print(level,cpu,"attack / damage", (attack,hit),result[:2],
-                      "original specials",specials,"GBA 18-HP hits",result[2],flush=True)
+                      "original specials",specials,"GBA (tick, HP lost)",result[2],flush=True)
                 assert max(result[:2])<731
                 if count>1:
                     spread = [native(rom,level,None,i)[:2] for i in range(count)]

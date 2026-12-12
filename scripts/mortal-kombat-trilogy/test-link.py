@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory() as tmp:
     exe = Path(tmp) / "link-test"
     subprocess.run(["cc", *flags, "-UNDEBUG", str(Path(__file__).with_name("test-link.c")),
                     "-L"+str(build), "-Wl,-rpath,"+str(build), "-lmgba", "-o", exe], check=True)
-    for mode in ([],["effects"]):
+    for mode in ([],["effects"],["p1"],["p2"]):
         subprocess.run([exe, Path(sys.argv[1]).resolve(), *mode], cwd=tmp, check=True, timeout=90)
     if "--roster" in sys.argv:
         # Relative directions, game.com action buttons. Each pair is 29, 28.

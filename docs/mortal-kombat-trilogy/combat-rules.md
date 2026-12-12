@@ -1,5 +1,7 @@
 # Mortal Kombat Trilogy combat rules audit
 
+This audit records the earlier uniform-damage build. See [special move damage](specials.md) for the current values, updated Hard replay and acceptance results.
+
 The GBA port now expires a full Aggressor bar and respects the cartridge's limit of one active special effect per fighter. Repeating a special command while the previous shot is active cannot replace it. A projectile launch pose no longer scores an extra body hit. On Medium and Hard the computer can guard or kick during the cast.
 
 ## Aggressor

@@ -563,6 +563,27 @@ static int contact_damage(const struct Match *m,struct Fighter *owner,int damage
     if(m->low_damage) { damage-=2; if(damage>3) damage-=3; }
     return damage;
 }
+static int special_damage(const struct Fighter *owner,const struct Fighter *source)
+{
+    // Cartridge order, actions 28/29. The effect retains its own 42/43
+    // action even after the caster has returned to idle or started a strike.
+    static const uint8_t base[13][2]={
+        {13, 9}, // Kitana
+        { 8, 8}, // Rain
+        {11, 9}, // Rayden
+        {10,15}, // Reptile
+        {10, 9}, // Mileena
+        { 8,12}, // Jade
+        {15, 0}, // Cyrax 29 only relocates, no attack marker
+        { 8,11}, // Sektor
+        { 8,10}, // Night Wolf
+        {18,16}, // Motaro
+        {13,16}, // Shao Khan
+        {16, 8}, // Ermac
+        { 8,13}  // Noob Saibot
+    };
+    return base[owner->cart_id][source->action&1];
+}
 static void contact(struct Fighter *a,struct Fighter *b,struct Match *m,struct Fighter *owner)
 {
     int attacking=a->action==2 || a->action==3 || (a->action>=6 && a->action<=9) || a->action==12 ||
@@ -576,7 +597,7 @@ static void contact(struct Fighter *a,struct Fighter *b,struct Match *m,struct F
     int special=a->action==28 || a->action==29 || a->action>=42;
     int airborne=b->y<155*16;
     int launch=(a->action>=6 && a->action<=9) || a->action==18;
-    if(special) { damage=18; reaction=airborne?MOVE_TUMBLE:MOVE_SPECIAL_HIT; }
+    if(special) { damage=special_damage(owner,a); reaction=airborne?MOVE_TUMBLE:MOVE_SPECIAL_HIT; }
     else if(airborne) reaction=MOVE_TUMBLE;
     else if(launch) { damage=8; reaction=MOVE_TUMBLE; }
     else if(a->action==MOVE_HIGH_KICK || a->action==2) { damage=7; reaction=36; }
