@@ -16,7 +16,7 @@ No game data is included. You supply the ROM, and the converter checks that it i
 | **Resident Evil 2** | Complete. Tested on real GBA hardware. The full campaign was completed in mGBA. → [Port status and controls](docs/resident-evil-2/resident-evil-2.md) |
 | **Batman & Robin** | [Controls and verification](docs/batman-robin/port.md). Play as Batman or Robin through all four levels, including the first-person rooms, ice climb, final fight and ending. Both heroes finished all four difficulty settings in mGBA. Menu and combat effects play over the six music tracks. Some combat and animation timings still differ from the cartridge. |
 | **Indy 500** | Complete. Tested on real GBA hardware. Qualifying, the race and standings pass on all three difficulties in mGBA. → [Port status and controls](docs/indy-500/indy-500.md) |
-| **Mortal Kombat Trilogy** | Playable on GBA. All four tournaments and two-player cable battles tested in mGBA. Ermac and Noob Saibot are unlocked from the start. [Controls and current limits](docs/mortal-kombat-trilogy/port.md) |
+| **Mortal Kombat Trilogy** | Complete. Tested on real GBA hardware. All four tournaments and two-player cable battles tested in mGBA. Ermac and Noob Saibot are unlocked from the start. [Controls and current limits](docs/mortal-kombat-trilogy/port.md) |
 | **Sonic Jam** | Complete. Tested on real GBA hardware. All twelve acts were completed in mGBA. → [Port status and controls](docs/sonic-jam/sonic-jam.md) |
 
 ## Quick start
