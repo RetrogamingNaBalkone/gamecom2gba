@@ -679,11 +679,13 @@ def upper_reward(state,life):
             yield "1 input LEFT"
     s = state()
     x = s[0]+s[3]
-    assert x == (2320 if life else 3268) and s[8] == 389
     nightmare = s[179] == 3
+    takeoff = 3270 if nightmare and s[178] else 3268
+    assert x == (2320 if life else takeoff) and s[8] == 389
     if nightmare:
         assert not life and s[206] == s[234] == 0
-        assert (s[182],s[232]) == (0,1)
+        assert (s[182],s[232]) == (4 if s[178] else 3,1)
+        assert s[205] == (75500 + 96*500 if s[178] else 71500 + 97*500)
     health,lives = s[182],s[232]
     assert lives > 0 and (life or health < 20), (health,lives)
     before = s[205]
@@ -709,7 +711,10 @@ def upper_reward(state,life):
 def refill_plants(state):
     robin = state()[178]
     for slot in (164,173):
-        yield "1 input RIGHT" if slot == 164 else "1 input LEFT"
+        if slot == 164:
+            yield "2 input RIGHT" if robin else "5 input RIGHT"
+        else:
+            yield "1 input LEFT"
         for tick in range(4000):
             s = state()
             assert s[232] and s[237] == 7
@@ -718,7 +723,7 @@ def refill_plants(state):
             x = s[0]+s[3]
             # On Nightmare follow the left head as each hit pushes it
             # back by 15 pixels. Stop within the 26-pixel punch range.
-            target = (3942 if robin else 3932) if slot == 164 else s[165]+26
+            target = (3938 if robin else 3940) if slot == 164 else s[165]+26
             if slot == 164 and (x < target or s[2]):
                 key = "RIGHT"
             elif slot == 173 and (x > target or not s[2]):
@@ -767,14 +772,13 @@ def fight_plants(state,life):
     hard = state()[179] == 2
     if hard:
         yield "1 input RIGHT"
-    if hard:
         left = 3890
     else:
         left = 3894 if normal else 3890
     right = 3942 if normal or hard else 3946
     # 24:6D72 moves the left mouth 15 pixels back on each hit.
     # Follow it instead of punching from the initial position.
-    follow = hard and state()[178] or normal and not state()[178]
+    follow = hard or (normal and not state()[178])
     period = 4 if hard or follow else 5
     for j in range(6700):
         g = state()
@@ -806,7 +810,7 @@ def campaign_bosses(state,edge=False,life=False):
             return
     assert state()[237] == 8 and state()[232] > 0
     if hard:
-        assert (state()[182],state()[232]) == (17 if state()[178] else 20,1)
+        assert (state()[182],state()[232]) == (17 if state()[178] else 20,1), (state()[182],state()[205])
     yield "165 input"
     for j in range(45):
         if state()[231]:
@@ -903,12 +907,12 @@ def open_vault(state,lift=False,campaign=False,edge=False):
                 break
             yield "1 input"
         assert not state()[232]
-        yield from ["590 input" if robin else "532 input","6 input A","179 input"]
+        yield from ["590 input" if robin else "550 input","6 input A","179 input"]
         s = state()
         assert (s[237],s[232],s[182],s[178],s[205]) == (4,1,20,robin,0)
         yield "1 input RIGHT"
         strikes = 6
-    period = (4 if robin else 6) if nightmare else 5
+    period = 4 if nightmare else 5
     for j in range(8000 if nightmare else 5400):
         s = state()
         assert s[237] == 4
@@ -997,17 +1001,17 @@ def lift_sequence(state):
         periods = (4,-12,4,-15,4,4,4,4,-12,0,-12,4,4,4,4,4,-9,-9,4,-18,4,-18,4,4,4,-12,4,4,4,4,4,4,4,4,-12,-15,-15,-15,-12,-15,-12,-15,-12,4)
     elif state()[178]:
         periods = (
-            -12,-12,-18,0,-15,0,-15,-12,0,-12,4,4,4,4,
-            4,4,-15,4,-12,5,-15,5,-12,0,-12,-18,-12,4,
-            -9,4,-12,-15,4,-12,-15,4,-12,-9,-12,4,-18,-15,
-            4,4,
+            4,-12,-15,4,4,-18,4,4,4,-18,-15,4,4,4,
+            4,-12,4,4,-12,-12,-18,-15,-15,-9,4,-12,-9,4,
+            4,4,4,-12,-12,-15,-18,-18,-9,4,4,-9,-15,-18,
+            4,
         )
     else:
         periods = (
-            4,-12,-9,-18,4,-12,-18,4,4,-12,-9,4,4,4,
-            4,-15,-15,4,-12,4,-12,4,0,-15,-18,-12,-12,4,
-            4,4,4,-12,0,-12,-12,0,4,4,-12,4,4,4,
-            4,
+            4,-12,-15,-15,4,-12,-15,-12,-15,4,-12,-15,4,4,
+            4,0,4,5,4,0,-12,-9,-15,-12,-18,4,0,-12,
+            -18,-12,4,4,4,4,0,-15,0,-12,-12,4,4,0,
+            -12,-15,-15,-18,4,
         )
     stops = set()
     for period in periods:
@@ -1030,7 +1034,9 @@ def lift_sequence(state):
     print("Upper street",s[237],s[232],s[182],s[206],s[234],sorted(stops))
     assert stops == {(y,n) for y in (964,484) for n in range(4)}
     assert s[237] == 7 and s[206] == s[234] == (35 if hard else 40)
-    assert (s[182],s[232]) == ((12,2) if hard else (3 if s[178] else 0,1))
+    assert (s[182],s[232]) == ((8,2) if hard else (6 if s[178] else 3,1))
+    if not hard:
+        assert s[205] == (53500 + 44*500 if s[178] else 51000 + 41*500)
     yield "100 input"
 
 
@@ -1051,29 +1057,27 @@ def campaign_lift(state,reach,edge=False):
         yield "2 input"
     back = False
     if nightmare:
-        yield "1 input RIGHT"
-        period = 17 if state()[178] else 8
-        for i in range(16000):
-            g = state()
-            if g[237] != 5:
-                break
-            assert g[232]
-            x = g[0]+g[3]
-            if (x >= 620 and g[206]) or (x >= 1340 and g[234]):
-                back = True
-            if x < 390 or (not g[206] and x < 1000) or not g[234]:
-                back = False
-            key = "LEFT" if back else "RIGHT"
-            if g[178] and g[234] <= 18:
-                period = 16
-            elif not g[178] and not g[206]:
-                period = 24
-            if 15 <= g[4] <= 22 and i%period == 1:
-                key += " A"
-            elif g[4] in (54,55,94,52) and i%6 == 1:
-                key += " B"
-            yield "1 input "+key
-        assert (g[237],g[232],g[182],g[206]) == (6,1,8 if g[178] else 6,1439)
+        robin = state()[178]
+        if robin:
+            tactics = (
+                -18,-12,-24,-6,-18,-6,-6,27,24,-14,-14,-18,-18,-6,
+                -18,-6,-14,-14,-12,27,24,-14,-24,-6,-6,-14,-12,-12,
+                27,24,-12,-14,27,-12,27,27,-24,-14,-6,27,-12,-12,
+                27,-14,-14,-12,-24,-6,-12,
+            )
+        else:
+            tactics = (
+                -6,-14,-18,24,27,-24,-24,-14,27,-6,-24,-12,-18,-6,
+                24,24,-12,-14,-18,-6,27,24,-24,-18,-6,27,-14,-24,
+                -12,-14,-6,24,-24,-18,27,-6,27,27,-24,-12,-18,-18,
+                -6,-6,-6,27,27,-14,-12,-12,24,-18,-14,-12,
+            )
+        for tactic in tactics:
+            back = yield from street_block(state,back,tactic,False)
+        g = state()
+        expected = (6,1,9,1439,53500) if robin else (6,1,8,1439,51000)
+        assert (g[237],g[232],g[182],g[206],g[205]) == expected
+        assert g[190:192] == (10,10)
         yield "100 input"
         yield from lift_sequence(state)
         return
@@ -1114,21 +1118,30 @@ def campaign_lift(state,reach,edge=False):
                 key += " B"
         yield "1 input "+key
     if hard:
-        assert (g[237],g[232],g[182],g[206],g[190]) == ((6,1,13,1439,0) if g[178] else (6,3,3,1439,0))
+        assert (g[237],g[232],g[182],g[206],g[190]) == ((6,2,20,1439,0) if g[178] else (6,3,4,1439,0))
     if hard and not g[178]:
+        # 44 ordinary defeats and 12 type-2 defeats after the vault.
+        assert g[205] == 12500 + 44*500 + 12*750
         yield "100 input"
         yield from lift_sequence(state)
+        assert state()[205] == 43500 + 39*500
         return
     stops = set()
     resumed = False
+    if hard:
+        assert g[205] == 12500 + 42*500 + 18*750
+    lost_at = []
+    lives = state()[232]
     for i in range(16000):
         s = state()
-        if (normal or hard) and not s[232]:
+        if hard and s[232] != lives:
+            lost_at.append((s[206],s[232],s[182]))
+            lives = s[232]
+        if normal and not s[232]:
             # Check which stops have been cleared before Continue.
             robin = s[178]
-            y = 604 if hard else 964
-            assert not resumed and (s[237],s[206]) == (6,y)
-            assert stops == {(964,n) for n in range(4 if hard else 1)}
+            assert not resumed and (s[237],s[206]) == (6,964)
+            assert stops == {(964,0)}
             yield from ["490 input","6 input A","179 input"]
             s = state()
             assert (s[237],s[232],s[206],s[229],s[178]) == (6,3,1434,0,robin)
@@ -1141,11 +1154,13 @@ def campaign_lift(state,reach,edge=False):
         # original Continue screen and the full four-frame comparison.
         key = lift_input(s,i+phase,stops,8 if normal and not s[178] else 5)
         yield "1 input" if normal and s[178] and not resumed and s[206] <= 964 else key
-    assert resumed == bool((normal or hard) and state()[178])
+    assert resumed == bool(normal and state()[178])
     assert stops == {(y,n) for y in (964,484) for n in range(4)}
     assert state()[237] == 7 and state()[206] == state()[234] == 25+5*difficulty
     if hard:
-        expected = (20,2) if state()[178] else (3,3)
+        # 24:7E03 gives Hard one credit, spent in the vault.
+        assert lost_at == [(344,1,20)] and state()[205] == 47000 + 43*500
+        expected = (17,1)
     elif normal:
         expected = (20,2) if state()[178] else (20,1)
     else:
@@ -1153,6 +1168,43 @@ def campaign_lift(state,reach,edge=False):
     assert (state()[182],state()[232]) == expected, (state()[182],state()[232])
     print("Upper street after both elevator stops",state()[182],"HP",state()[232],"lives")
 
+
+
+def street_block(state,back,tactic,upper):
+    """Release for one frame, then punch within range or jump at a fixed interval."""
+    turn,limit,first,second = (1550,3000,1010,2690) if upper else (620,1340,390,1000)
+    yield "1 input"
+    for i in range(239):
+        g = state()
+        x = g[0]+g[3]
+        if g[237] != (7 if upper else 5) or (upper and x >= 3268 and not g[234]):
+            return back
+        assert g[232]
+        if (x >= turn and g[206]) or (x >= limit and g[234]):
+            back = True
+        if x < first or (not g[206] and x < second) or not g[234]:
+            back = False
+        key = "LEFT" if back else "RIGHT"
+        if upper and not g[206]:
+            if 1720 <= x <= 1770 and 15 <= g[4] <= 22 and not g[2]:
+                key = "RIGHT A"
+            if 1772 <= x <= 1830 and g[4] in (1,15,16,17):
+                key = "LEFT"
+        if tactic > 0:
+            enemies = [a-x for a,f in ((g[174],g[175]),(g[214],g[217])) if f]
+            enemies.extend(g[k]-x for k in range(12,147,9) if g[k+3] and abs(g[k+1]-g[1]-g[7]) < 35)
+            d = min(enemies,key=abs,default=200)
+            if abs(d) < tactic:
+                if (d < 0) != g[2]:
+                    key = "LEFT" if d < 0 else "RIGHT"
+                else:
+                    key = "B" if i%4 == 1 else ""
+        elif 15 <= g[4] <= 22 and i%(-tactic) == 1:
+            key += " A"
+        elif g[4] in (54,55,94,52) and i%6 == 1:
+            key += " B"
+        yield "1 input "+key
+    return back
 
 
 def upper_refill(state):
@@ -1163,61 +1215,34 @@ def upper_refill(state):
     assert state()[179] == 3
     if state()[178]:
         tactics = (
-            -24,-6,-6,-12,-24,27,-24,24,-6,-6,-6,-24,-6,24,
-            -12,27,-12,27,24,-24,-24,-12,-24,-12,27,-12,-6,27,
-            -12,-6,-12,-24,-6,-12,24,-6,-6,-12,27,-12,27,-24,
-            27,-24,27,24,-24,-12,-24,27,27,-6,27,-12,-6,-24,
-            24,-12,24,-12,-6,-6,-6,24,-12,24,-6,-12,-6,24,
-            27,-6,-6,27,27,
+            -24,-12,-14,-24,-18,-24,27,-14,-24,24,24,-6,-6,-6,
+            27,-12,27,-6,-6,-14,-12,27,-12,24,-24,-6,-12,-24,
+            -6,-6,-18,27,-6,-12,-24,-24,-12,-24,-12,-12,-12,-6,
+            27,-12,-6,-24,-6,-18,27,-24,27,-24,27,-14,-14,-14,
+            -14,-14,-6,-6,-18,-12,27,27,27,-24,-14,-18,-6,-18,
+            -6,-12,24,-12,-14,-6,-6,27,-6,-18,27,-12,-6,-14,
+            -6,-24,24,-12,
         )
     else:
         tactics = (
-            -24,-6,-6,-24,-12,27,27,-6,-6,-6,-6,-6,-6,24,
-            -6,-12,27,-12,24,-12,-24,27,-6,-6,-24,27,24,27,
-            -12,-24,-12,27,-14,-6,-24,27,-12,27,-24,27,-24,27,
-            -20,24,-6,24,-6,-24,-12,-14,24,-24,-12,-6,27,-12,
-            -12,-6,-6,27,-24,27,27,27,-6,-12,-24,-12,-12,-12,
-            -6,27,
+            -24,24,-14,-24,-6,-12,27,-14,-12,-18,-24,-18,24,-14,
+            -14,-18,27,-18,-12,-6,-6,27,27,24,-14,-24,-6,-18,
+            -14,27,-6,-6,-6,-24,-18,-12,24,-6,-18,-6,-6,-12,
+            -6,-24,-12,-24,-12,-12,-12,27,-24,27,-24,27,24,-24,
+            24,-14,-24,-12,-18,-24,27,27,-14,24,-6,-6,27,-6,
+            -6,-24,-6,-14,-14,-18,-6,-6,-6,-6,-24,-18,27,27,
+            27,24,-12,-18,-12,
         )
     back = False
     for tactic in tactics:
-        yield "1 input"
-        for i in range(239):
-            g = state()
-            x = g[0]+g[3]
-            assert g[232]
-            if x >= 3268 and (g[179] != 3 or not g[234]):
-                break
-            if (x >= 1550 and g[206]) or (x >= 3000 and g[234]):
-                back = True
-            if x < 1010 or (not g[206] and x < 2690) or not g[234]:
-                back = False
-            key = "LEFT" if back else "RIGHT"
-            # Back up to get a running start if we missed the jump.
-            if 1720 <= x <= 1770 and not g[206] and 15 <= g[4] <= 22 and not g[2]:
-                key = "RIGHT A"
-            if 1772 <= x <= 1830 and g[4] in (1,15,16,17) and not g[206]:
-                key = "LEFT"
-            if tactic > 0:
-                enemies = [a-x for a,f in ((g[174],g[175]),(g[214],g[217])) if f]
-                enemies.extend(g[k]-x for k in range(12,147,9) if g[k+3] and abs(g[k+1]-g[1]-g[7]) < 35)
-                d = min(enemies,key=abs,default=200)
-                if abs(d) < tactic:
-                    if (d < 0) != g[2]:
-                        key = "LEFT" if d < 0 else "RIGHT"
-                    else:
-                        key = "B" if i%4 == 1 else ""
-            elif 15 <= g[4] <= 22 and i%(-tactic) == 1:
-                key += " A"
-            elif g[4] in (54,55,94,52) and i%6 == 1:
-                key += " B"
-            yield "1 input "+key
+        back = yield from street_block(state,back,tactic,True)
     assert state()[206] == state()[234] == 0
     yield from upper_reward(state,False)
 
 
 def upper_street(state,reach,refill=False):
     back = False
+    run_up = False
     nightmare = state()[179] == 3
     first_turn, first_return = (1560,1050) if nightmare and state()[178] else (1830,1560)
     second_turn, second_return = ((3000 if state()[178] else 3030),2690) if nightmare else (3718,3440)
@@ -1240,6 +1265,14 @@ def upper_street(state,reach,refill=False):
         chase = (x>=1800 and g[206] or x>=3750 and g[234]) and d<0
         key = "LEFT" if back or chase else "RIGHT"
         # Run up to the low obstacle at 1830. A standing jump cannot cross it.
+        # On Hard the last guard can fall beyond the takeoff window.
+        if refill and g[179] == 2 and x == 1830 and not g[206] and 15 <= g[4] <= 22:
+            run_up = True
+        if x <= 1700:
+            run_up = False
+        if run_up:
+            yield "1 input LEFT"
+            continue
         if 1760<=x<=1770 and not g[206] and 15 <= g[4] <= 22 and i%5==1:
             key = "RIGHT A"
         if abs(d)<reach:
@@ -1307,7 +1340,7 @@ def jump_gallery(state):
     else:
         raise AssertionError("Failed to descend to the lower gallery")
     if nightmare:
-        assert (x,s[182]) == (1554,12)
+        assert (x,s[182]) == ((1510,6) if robin else (1558,8))
     elif difficulty == 1:
         assert (x,s[182]) == (1554,7 if robin else 9)
     elif difficulty == 2:
@@ -1339,7 +1372,7 @@ def campaign_gallery(state,edge=False,normal=False):
     if nightmare or normal or hard:
         robin = state()[178]
         if nightmare:
-            assert (state()[182],state()[232]) == (11,1)
+            assert (state()[182],state()[232]) == (4 if robin else 7,1)
         elif normal:
             assert (state()[182],state()[232]) == (6 if robin else 8,3)
         else:
@@ -1383,18 +1416,20 @@ def campaign_gallery(state,edge=False,normal=False):
                         break
                     yield "1 input RIGHT"
                 assert not state()[232]
+                if robin:
+                    assert (state()[237],state()[0]+state()[3],state()[205]) == (4,168,87000)
                 yield from ["490 input","6 input A","179 input"]
                 assert (state()[237],state()[232],state()[182],state()[205]) == (4,3,20,0)
             yield from open_vault(state,campaign=True)
             assert state()[237] == 5
             return
-        assert (s[237],s[232],s[182],s[234]) == (4,1,5 if robin else 6,0)
+        assert (s[237],s[232],s[182],s[234]) == (4,1,0 if robin else 1,0)
         print("Nightmare vault",s[182],"HP")
         yield from open_vault(state,campaign=True)
         s = state()
         assert (s[237],s[178],s[179],s[232]) == (5,robin,3,1)
         assert s[206] == s[234] == 28 and s[181] == 18
-        assert s[182] == 12
+        assert s[182] == (11 if robin else 12) and s[205] == 30*500
         print("Nightmare Level 2",s[182],"HP")
         return
     yield "8 input" if state()[178] else "2 input"
@@ -1573,6 +1608,10 @@ def street_clear(image, campaign=False, reference=None, colors=None, edge=False,
                     assert frame == 2004 and state[205] == 2500+750+500
                     assert (state[174:176],state[102],state[105]) == ((486,16),458,12)
             observed.append(counters)
+        # 21:6D31 reads a positive initial stride even when facing left.
+        if nightmare and robin and 2596 <= frame <= 2600:
+            expected = (620,17,0) if frame == 2596 else (620,52,12) if frame == 2600 else (624,52,16)
+            assert state[2] and (state[0]+state[3],state[4],state[193]) == expected, frame
         if nightmare and robin and state[177]==3 and 1996 <= frame < 2005:
             assert state[0]+state[3] == 428 and state[205] == 2250 and counters == (31,35)
             assert (state[174:176],state[102],state[105]) == ((450,12),440,11)
@@ -1618,7 +1657,7 @@ def street_clear(image, campaign=False, reference=None, colors=None, edge=False,
                 # Stay away from the closed gate. Type 2 can strike from
                 # 35 pixels while a standing punch cannot reach that far.
                 if state[237] == 0:
-                    if (x >= 630 and state[206]) or (x >= (972 if robin else 1060) and state[234]):
+                    if (x >= 630 and state[206]) or (x >= (976 if robin else 1072) and state[234]):
                         back = True
                     if x < 390 or (not state[206] and x < 882) or not state[234]:
                         back = False
@@ -1697,12 +1736,12 @@ def street_clear(image, campaign=False, reference=None, colors=None, edge=False,
                 key = "RIGHT A"
             yield "1 input "+key
         if nightmare:
-            assert awards == ([[67,30,0],[10,4,0],[15,2,0]] if robin else
-                              [[68,35,0],[12,2,0],[13,5,0]]), awards
-            expected = (3,13,1,73000 if robin else 78000)
+            assert awards == ([[65,35,0],[9,5,0],[13,4,0]] if robin else
+                              [[66,34,0],[10,4,0],[16,3,0]]), awards
+            expected = (3,9,1,76500 if robin else 76750)
             assert (state[237],state[182],state[232],state[205]) == expected
             print("Nightmare gallery",expected)
-            yield "70 input"
+            yield "70 input" if robin else "76 input"
             yield from campaign_gallery(lambda:state)
             yield from campaign_lift(lambda:state,25 if robin else 27)
             yield "1 input RIGHT"
@@ -1739,12 +1778,20 @@ def street_clear(image, campaign=False, reference=None, colors=None, edge=False,
             if hard:
                 yield from campaign_lift(lambda:state,27)
                 yield "1 input RIGHT"
-                yield from upper_street(lambda:state,24 if robin else 27,True)
+                # Start the punch before the front guard pins Robin at X 1800.
+                yield from upper_street(lambda:state,27,True)
                 yield from ["5 input DOWN A","70 input DOWN"]
-                if not robin:
+                if robin:
+                    yield "4 input"
+                else:
                     yield from ["1 input RIGHT","2 input"]
-                yield from upper_street(lambda:state,24 if robin else 27)
-                assert (state[182],state[232]) == ((19,1) if robin else (18,2))
+                yield from upper_street(lambda:state,28 if robin else 27)
+                assert (state[182],state[232]) == ((19,1) if robin else (16,2)), (state[182],state[232],state[205])
+                if robin:
+                    assert state[205] == 68500 + 72*500
+                else:
+                    # Four patrols score outside the two quotas of 35.
+                    assert state[205] == 63000 + 74*500
                 yield from campaign_bosses(lambda:state)
                 return
             if normal:

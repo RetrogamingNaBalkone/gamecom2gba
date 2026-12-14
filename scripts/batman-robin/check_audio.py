@@ -214,7 +214,13 @@ def check_wave_output(rom,base,offsets):
         times = dac[1:-1,:1]*738/82287+np.arange(32)*44100*631/4915200+5
         observed = pcm[np.rint(times).astype(int)]
         score = np.corrcoef(converted[1:-1].ravel(),observed.ravel())[0,1]
-        print("Wave effect",effect,count,"refills, PCM correlation",round(score,4))
+        # Both recordings use the same interior refill indices. Report
+        # levels relative to digital full scale in each format.
+        level = np.sqrt(np.mean((converted[1:-1].astype(float)/128)**2))
+        source = np.sqrt(np.mean((observed/32768)**2))
+        print("Wave effect",effect,count,"refills, PCM correlation",round(score,4),
+              "RMS cartridge / GBA",round(source,5),round(level,5),
+              "GBA peak",int(np.max(np.abs(converted.astype(int)))))
         assert score > minimum, (effect,score)
 
 
@@ -563,6 +569,37 @@ def check_loops(rom):
     check_wave_output(rom,base,offsets)
 
 
+def check_ending_loops(rows,notes):
+    """Compare four complete repeats separately from the title transition."""
+    for voice,(start,count) in enumerate(((0x5635,48),(0x56c8,38))):
+        address = 0x16a + 2*voice
+        writes = []
+        for i,row in enumerate(rows):
+            if int(row["address"],16) != address:
+                continue
+            ptr = int(row["value"]+rows[i+1]["value"],16)
+            if start <= ptr <= start+3*count:
+                writes.append((int(row["frame"])-1668,ptr-start))
+        # The cartridge writes the terminator before resetting each part.
+        # The GBA cursor advances directly to the first audible note.
+        first = [f for f,d in writes if d == 0]
+        actual = [f for f,d in notes[voice] if d == 0]
+        assert len(first) == len(actual) == 5, (voice,first,actual)
+        assert np.array_equal(np.diff(first),[404,408,407,409]), first
+        assert np.array_equal(np.diff(actual),[394,394,395,394]), actual
+        for cycle in range(4):
+            ref = writes[cycle*(count+1):(cycle+1)*(count+1)]
+            port = notes[voice][cycle*count:(cycle+1)*count]
+            assert [d for _,d in ref] == list(range(0,3*(count+1),3))
+            assert [d for _,d in port] == list(range(0,8*count,8))
+            gaps = [(f-first[cycle])-(g-actual[cycle]) for (f,_),(g,_) in zip(ref[:-1],port,strict=True)]
+            assert max(map(abs,gaps)) <= 16, (voice,cycle,gaps)
+            if not cycle:
+                i = next(i for i,d in enumerate(gaps) if d)
+                print("Ending part",voice,"first different note",i+1,ref[i][0],port[i][0])
+        print("Ending part",voice,"repeat intervals",np.diff(first),np.diff(actual))
+
+
 def check_scene_scores(rom,base,offsets):
     """Compare both score starts outside Sound Test, including delayed starts."""
     code = ["5 input B","25 input","5 input D","25 input"]*3+["1820 input"]
@@ -597,6 +634,7 @@ def check_scene_scores(rom,base,offsets):
             assert abs(f-g)<=1
             source.append((f,starts[a,b]))
         actual = []
+        notes = [[],[]]
         previous = None
         def observe(frame,memory):
             nonlocal previous
@@ -605,10 +643,16 @@ def check_scene_scores(rom,base,offsets):
             ptr = tuple(ctypes.c_uint32.from_address(addr+p).value for p in (700,728))
             if song and not delay and ptr != previous:
                 first = tuple(0x08000000+base+offsets[19+song+6*v]+8 for v in range(2))
+                if name == "ending" and song == 5:
+                    for v in range(2):
+                        if previous is None or ptr[v] != previous[v]:
+                            notes[v].append((frame,ptr[v]-first[v]))
                 if ptr == first:
                     actual.append((frame,song))
             previous = ptr
         mgba.run(rom,gba,probe=observe)
+        if name == "ending":
+            check_ending_loops(rows,notes)
         def changes(seq):
             return [(f,s) for i,(f,s) in enumerate(seq) if not i or s!=seq[i-1][1]]
         assert [s for _,s in changes(source)] == order

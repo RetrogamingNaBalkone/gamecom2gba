@@ -14,9 +14,37 @@ PHASES = [n+8 for n in (29, 219, 375, 401, 427, 452, 478, 503, 529, 554, 580, 60
 MENU = [1460, 1485, 1510, 1535, 1560]
 EXPECTED = "639538fef76d44be0407fdbfe4bdb9d61e97b6de576c89f60e6c4976f538128c"
 
+def options_edges(rom,lut):
+    # One-frame Right probes on the two options.txt entries. The reference
+    # images are the settled Tigerbyte screens at refreshes 100 and 411.
+    keys = [line.split()[2:] for line in batman_tape("options")
+            for _ in range(int(line.split()[0]))]
+    for first,end,before,after in (
+            (39,100,"a58c9383caee6a0702249ffc7b6c1dc0cc74583c97a8e626358627f71a3c9833",
+                    "342b178de8ab89f8800def7c583383c4cd6c14d7295bd8f9f5dc6cf7e2fd3e35"),
+            (394,411,"2d04b082870648ef6dd60b474c5eb5df490245ad3e4c619521bc72becb655a7a",
+                     "8f348ffd3c2be3f50cb87c9be078e55c9e645272c3c7092448fe09457937dfc9")):
+        for tap in (first-1,first,first+1):
+            tape = ["220 input","5 input A","75 input"]
+            for n in range(1,end+1):
+                buttons = keys[n-1] if n <= first-9 else []
+                tape.append("1 input "+("RIGHT" if n==tap else " ".join(buttons)))
+            frames = {}
+            def capture(n,video):
+                i = n-300
+                if i in (first-2,first-1,first,end):
+                    lcd = np.frombuffer(video[2],"<u2").reshape(160,240)[:,20:220]
+                    frames[i] = hashlib.sha256(lut[lcd].tobytes()).hexdigest()
+            mgba.run(rom,tape,video_probe=capture)
+            assert frames[first-2] == frames[first-1] != frames[first], tap
+            assert frames[end] == (before if tap<first else after), tap
+        print("Options visible and accepting Right at",first)
+
+
 def check(exe, image):
     lut = np.full(65536, 255, dtype=np.uint8)
     lut[list(map(pixel, presets(exe)["original"].split(",")))] = [4, 2, 1, 0]
+    options_edges(image.read_bytes(),lut)
     digest = hashlib.sha256()
     observed = []
 

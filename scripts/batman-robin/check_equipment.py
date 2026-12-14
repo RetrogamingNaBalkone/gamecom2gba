@@ -63,6 +63,8 @@ def check_start(builds, robin, selected, extra=0):
         mismatches = [i for i,frame in enumerate(reference) if actual[i] != frame]
         errors += len(mismatches)
         if extra:
+            # Only the three blink edges and the card transfer may shift.
+            assert set(mismatches) <= {14,15,28,29,42,43,56,57,58}, (robin,selected,extra,mismatches)
             print(name,"extra hero wait",extra,"differing frames",mismatches)
         else:
             assert not mismatches, (name,robin,selected,mismatches)

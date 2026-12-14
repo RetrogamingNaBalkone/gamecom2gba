@@ -279,6 +279,13 @@ void play(void) {
             state = TITLE;
             ticks = 0;
         } else if (state == OPTIONS) {
+            // 28:729E -> 748C draws the labels before the first poll.
+            // Keep the selected menu visible during the transfer.
+            if (ticks < 13) continue;
+            if (ticks == 13) {
+                layer(2, 18);
+                draw_options(row, difficulty, music);
+            }
             if (!pressed) continue;
             if ((pressed & UP) && row) row--;
             if ((pressed & DOWN) && row < 3) row++;
@@ -1816,9 +1823,7 @@ void play(void) {
                     snd.gap = 10*BLOCK;
                     snd.cue_frames += 10;
                     state = OPTIONS;
-                    row = 0;
-                    layer(2, 18);
-                    draw_options(row, difficulty, music);
+                    ticks = row = 0;
                 }
                 continue;
             }

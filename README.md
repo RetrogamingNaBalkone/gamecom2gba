@@ -14,7 +14,7 @@ No game data is included. You supply the ROM, and the converter checks that it i
 |---|---|
 | **Duke Nukem 3D** | Complete. Tested in mGBA and on real GBA hardware. → [How to play](docs/duke3d/duke-nukem-3d.md) |
 | **Resident Evil 2** | Complete. Tested on real GBA hardware. The full campaign was completed in mGBA. → [Port status and controls](docs/resident-evil-2/resident-evil-2.md) |
-| **Batman & Robin** | [Controls and verification](docs/batman-robin/port.md). Play as Batman or Robin through all four levels, including the first-person rooms, ice climb, final fight and ending. Both heroes finished all four difficulty settings in mGBA. Menu and combat effects play over the six music tracks. Some combat and animation timings still differ from the cartridge. |
+| **Batman & Robin** | [Controls and verification](docs/batman-robin/port.md). Play as Batman or Robin through all four levels, including the first-person rooms, ice climb, final fight and ending. Both heroes finished all four difficulty settings in mGBA on three palettes. Options now opens at the cartridge timing. Running kicks to the left land at the corrected distance. Menu and combat effects play over the six music tracks. Some combat and animation timings still differ from the cartridge. |
 | **Indy 500** | Complete. Tested on real GBA hardware. Qualifying, the race and standings pass on all three difficulties in mGBA. → [Port status and controls](docs/indy-500/indy-500.md) |
 | **Mortal Kombat Trilogy** | Complete. Tested on real GBA hardware. All four tournaments and two-player cable battles tested in mGBA. Ermac and Noob Saibot are unlocked from the start. [Controls and current limits](docs/mortal-kombat-trilogy/port.md) |
 | **Sonic Jam** | Complete. Tested on real GBA hardware. All twelve acts were completed in mGBA. → [Port status and controls](docs/sonic-jam/sonic-jam.md) |
@@ -30,7 +30,7 @@ No game data is included. You supply the ROM, and the converter checks that it i
 
 3. The `.gba` files appear next to `gamecom2gba.exe`. Copy one to your flash cart or open it in an emulator.
 
-For Batman & Robin, use your US cartridge dump. Add the US external BIOS to preserve the original system lettering on stage cards, pause, Game Over and Continue. Without it, the converter uses lettering from the cartridge. Both options create `batman-robin.gba`.
+For Batman & Robin, use your US cartridge dump. Add the US external BIOS to preserve the original system lettering on stage cards, pause, Game Over and Continue. Without it, the converter uses lettering from the cartridge. Both options create `batman-robin.gba`. In combat, press A to jump, B to strike, L to switch equipment, R to use it and Start to pause. See the [verified build](docs/batman-robin/port.md#verified-build) for the ROM size, SHA-256 and remaining timing differences.
 
 ```powershell
 .\gamecom2gba.exe "Batman & Robin (USA).zip" "[BIOS] Tiger Game.com (USA) (External).zip"
