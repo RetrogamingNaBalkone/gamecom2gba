@@ -27,10 +27,10 @@ internal static class IndyConversion
         if (String.Equals(input, path, StringComparison.OrdinalIgnoreCase) ||
             String.Equals(biosInput, path, StringComparison.OrdinalIgnoreCase))
             throw new IOException("Inputs and output must be different files.");
-        string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        string temp = null;
         try
         {
-            using (var file = new FileStream(temp, FileMode.CreateNew, FileAccess.Write))
+            using (var file = Program.CreateTemporary(path, out temp))
             using (var output = new BinaryWriter(file))
             {
                 using (var runtime = assembly.GetManifestResourceStream(resource))
@@ -41,7 +41,7 @@ internal static class IndyConversion
             Program.Publish(temp, path);
             Console.WriteLine(path);
         }
-        finally { File.Delete(temp); }
+        finally { if (temp != null) File.Delete(temp); }
     }
 
     private static void WriteCompatibilityAssets(byte[] cart, byte[] bios, BinaryWriter output, Palette palette)

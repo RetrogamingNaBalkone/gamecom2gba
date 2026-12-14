@@ -281,7 +281,8 @@ def check_stride(builds):
         path.append((n,pose,x,y))
 
     def image(images,n,lcd):
-        area = lcd[32:140,61:130].tobytes()
+        area = lcd[32:150,:86] if left else lcd[32:140,61:130]
+        area = area.tobytes()
         if not images or images[-1][1]!=area:
             images.append((n,area))
 
@@ -299,11 +300,16 @@ def check_stride(builds):
                 (35,False),(36,False),(38,False),(39,True),(42,True))
             for run,hit in cases:
                 check_kick_contact(builds,exe,bios,game,env,robin,run,hit)
-            run = 12 if robin else 10
-            for delay in range(8,16):
+            # At 22:8EA5 the first step is positive in both directions.
+            # Test a spent stride and a renewed one facing left as well.
+            for direction,delay in [("LEFT",12),("LEFT",15)]+[("RIGHT",d) for d in range(8,16)]:
+                left = direction == "LEFT"
+                run = 12 if robin or left else 10
+                # Stop before Batman's next idle update at 79 or 82.
+                release = 48 if left and not robin else 49
                 def inputs(jump,strike):
-                    return (["1 view RIGHT"]*run + ["1 view RIGHT "+jump]*delay +
-                            ["1 view "+strike]*6 + ["1 view"]*49)
+                    return ([f"1 view {direction}"]*run + [f"1 view {direction} "+jump]*delay +
+                            ["1 view "+strike]*6 + ["1 view"]*release)
                 tape,frames = replay_cart.decode_tape(replay_cart.BOOT+steps+inputs("C","D"))
                 data = subprocess.run([exe,*bios,game,"-","-","-"],input=tape,
                                       env=env,capture_output=True,check=True).stdout
@@ -321,18 +327,18 @@ def check_stride(builds):
                         if delay==12:
                             assert ram[0x21b]==0
                 assert len(boxes)==1,(robin,delay,boxes)
-                end = 100 if robin else 98
-                if delay==12:
+                end = 50 if left else 100 if robin else 98
+                if delay==12 and not left:
                     path = [(52,end-d) for d in (12,8,4,0)]+[(p,end) for p in (10,55,54,1)]
                     assert len(reference)==(27 if robin else 24)
                 ref = edges(expected)
                 assert [row[1] for row in ref] in ([52,10,55,54,1],[52,10,54,1])
-                assert ref[-1][2]==end+16*(delay>=(13 if robin else 14))
+                assert ref[-1][2]==end+(-16 if left else 16)*(delay>=(13 if robin else 14))
                 start = frames[0][0]-1668
                 for name,rom,lut in builds:
                     actual,images = [],[]
                     anchors = set()
-                    case = (name,robin,delay)
+                    case = (name,robin,direction,delay)
                     def observe(n,memory):
                         if n<start:
                             return
@@ -344,6 +350,7 @@ def check_stride(builds):
                             observe.offset = raw.index(marker)
                         st = (ctypes.c_int*574).from_address(base+observe.offset)
                         if st[4]==10:
+                            assert st[2] == left, case
                             anchors.add((st[572],st[573]))
                         record(actual,n-start,st[4],st[0]+st[3],st[1]+st[7])
                     def capture(n,video):
@@ -354,19 +361,21 @@ def check_stride(builds):
                              probe=observe,video_probe=capture)
                     # Pose 10, cartridge attack tables at 23:9E03 and 23:9E3A.
                     width,dy = (32,-14) if robin else (30,-4)
+                    if left:
+                        anchors = {(x-width,y) for x,y in anchors}
                     assert {(x,x+width,y+dy,y+16) for x,y in anchors}==boxes,(case,anchors,boxes)
                     result = edges(actual)
                     assert [row[1] for row in ref]==[row[1] for row in result],(case,ref,result)
                     for a,b in zip(ref[2:],result[2:]):
                         assert a[2:]==b[2:] and abs(a[0]-b[0])<=2,(case,a,b)
-                    if delay==12:
+                    if delay==12 and not left:
                         for trace in (expected,actual):
                             xy = [(p,x) for _,p,x,y in trace]
                             assert [pt for j,pt in enumerate(xy) if not j or pt!=xy[j-1]]==path
                     # Batman's first GBA frame precedes the initial cartridge image.
                     # At delay 8 one more idle image arrives at the very end.
                     start_image = int(not robin)
-                    assert len(images)==len(reference)+start_image+int(not robin and delay==8),case
+                    assert len(images)==len(reference)+start_image+int(not robin and delay==8),(case,len(images),len(reference))
                     for (a,x),(b,y) in zip(reference,images[start_image:]):
                         assert x==y and abs(a-b)<=1,(case,a,b)
                     print(case,"kick Y",ref[1][3],result[1][3],"landing",result[-1])

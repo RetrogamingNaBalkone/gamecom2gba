@@ -772,7 +772,10 @@ def fight_plants(state,life):
     else:
         left = 3894 if normal else 3890
     right = 3942 if normal or hard else 3946
-    period = 4 if hard else 5
+    # 24:6D72 moves the left mouth 15 pixels back on each hit.
+    # Follow it instead of punching from the initial position.
+    follow = hard and state()[178] or normal and not state()[178]
+    period = 4 if hard or follow else 5
     for j in range(6700):
         g = state()
         if g[237] != 7:
@@ -780,7 +783,7 @@ def fight_plants(state,life):
         x = g[0]+g[3]
         if g[164] and (x<right or g[2]):
             key = "RIGHT"
-        elif not g[164] and g[173] and (x>(g[165]+26 if hard and g[178] else left) or not g[2]):
+        elif not g[164] and g[173] and (x>(g[165]+26 if follow else left) or not g[2]):
             key = "LEFT"
         elif not g[164] and not g[173]:
             if life:
@@ -866,9 +869,9 @@ def campaign_bosses(state,edge=False,life=False):
     elif hard:
         expected = (3 if state()[178] else 2,1)
     elif normal:
-        expected = (6,2) if state()[178] else (4,1)
+        expected = (16 if state()[178] else 15,1)
     else:
-        expected = (9,1) if state()[178] else (20,1)
+        expected = (6,1) if state()[178] else (19,1)
     assert (state()[182],state()[232]) == expected, (state()[182],state()[232])
     print("Both plants and bosses defeated, remaining lives",state()[232])
     yield from clear_rooms(state)
@@ -1144,9 +1147,9 @@ def campaign_lift(state,reach,edge=False):
     if hard:
         expected = (20,2) if state()[178] else (3,3)
     elif normal:
-        expected = (3,3) if state()[178] else (8,2)
+        expected = (20,2) if state()[178] else (20,1)
     else:
-        expected = (20,1) if edge or state()[178] else (4,2)
+        expected = (1,2) if state()[178] else (7,2)
     assert (state()[182],state()[232]) == expected, (state()[182],state()[232])
     print("Upper street after both elevator stops",state()[182],"HP",state()[232],"lives")
 
@@ -1285,7 +1288,7 @@ def jump_gallery(state):
     for i in range(3500):
         s = state()
         x = s[0]+s[3]
-        assert s[232] == (2,3,(2 if robin else 1),1)[difficulty]
+        assert s[232] == (2,3,1,1)[difficulty]
         if not difficulty and not robin and 358 <= x <= 378:
             sample = (x,s[1]+s[7],s[4],s[8])
             if not stairs or stairs[-1] != sample:
@@ -1306,11 +1309,11 @@ def jump_gallery(state):
     if nightmare:
         assert (x,s[182]) == (1554,12)
     elif difficulty == 1:
-        assert (x,s[182]) == ((1554,8) if robin else (1556,10))
+        assert (x,s[182]) == (1554,7 if robin else 9)
     elif difficulty == 2:
-        assert (x,s[182]) == ((1556,16) if robin else (1554,16))
+        assert (x,s[182]) == (1554,9 if robin else 15)
     else:
-        assert (x,s[182]) == (1556,19 if robin else 18)
+        assert (x,s[182]) == (1556,18 if robin else 19)
         if not robin:
             # Tigerbyte 21:6947. The landing cancels the last six pixels of travel.
             assert stairs == STAIR_JUMP, stairs
@@ -1338,9 +1341,9 @@ def campaign_gallery(state,edge=False,normal=False):
         if nightmare:
             assert (state()[182],state()[232]) == (11,1)
         elif normal:
-            assert (state()[182],state()[232]) == (7 if robin else 8,3)
+            assert (state()[182],state()[232]) == (6 if robin else 8,3)
         else:
-            assert (state()[182],state()[232]) == ((14,2) if robin else (13,1))
+            assert (state()[182],state()[232]) == (7 if robin else 14,1)
         # Turn before leaving the lower-floor spawn interval (26:762F).
         # Leave time for the next stride before kicking past the guards.
         # A kick at zero travel now stays over the same spot.
@@ -1372,17 +1375,16 @@ def campaign_gallery(state,edge=False,normal=False):
         if normal or hard:
             assert s[237] == 4 and s[234] == 0
             if normal:
-                assert (s[232],s[182]) == (3,4 if robin else 8)
+                assert (s[232],s[182]) == ((2,20) if robin else (3,3))
             else:
-                assert (s[232],s[182]) == ((2,7) if robin else (1,10))
-                if not robin:
-                    for _ in range(5000):
-                        if not state()[232]:
-                            break
-                        yield "1 input RIGHT"
-                    assert not state()[232]
-                    yield from ["490 input","6 input A","179 input"]
-                    assert (state()[237],state()[232],state()[182]) == (4,3,20)
+                assert (s[232],s[182]) == (1,2 if robin else 11)
+                for _ in range(5000):
+                    if not state()[232]:
+                        break
+                    yield "1 input RIGHT"
+                assert not state()[232]
+                yield from ["490 input","6 input A","179 input"]
+                assert (state()[237],state()[232],state()[182],state()[205]) == (4,3,20,0)
             yield from open_vault(state,campaign=True)
             assert state()[237] == 5
             return
@@ -1411,16 +1413,19 @@ def campaign_gallery(state,edge=False,normal=False):
     print("Unmodified Easy Level 1 cleared, Level 2 health",state()[182],"lives",state()[232])
 
 
-def robin_double_hit():
+def robin_double_hit(folders=()):
     """Compare the two independent 26:6C85 calls with the campaign probe."""
-    from check_codes import route as inventory_route
+    from check_codes import menu_tape, route as inventory_route
+    from check_guards import mgba
     out = cart.ROOT/"build/batman-robin"/uuid4().hex
     try:
         tape = list(inventory_route(True,False,True,guards=True))
+        tape = tape[:tape.index("1 guard B")+56]
         for layout,x,y,quota in (("front",72,92,16),("split",96,68,31),("third",92,82,31)):
             frames = out/layout
             pose,delay,points = (12,7,1000) if layout=="third" else (15,10,1250)
-            cart.replay(tape[:tape.index("1 guard B")+56],frames,double_hit=layout)
+            cart.replay(tape,frames,double_hit=layout)
+            reference = {}
             for frame,timer in ((2865,3),(2868,2),(2871,1),(2874,0)):
                 ram = next(frames.glob(f"{frame:06}-*.ram")).read_bytes()
                 front = unpack_from(">BHHB",ram,0x2801)
@@ -1432,7 +1437,37 @@ def robin_double_hit():
                     assert front == (pose+1,x+20,358,delay) and fixed == (12,y+20,358,7)
                     bcd = bytes.fromhex(f"{points:08d}")[::-1]
                     assert ram[0xea] == quota-2 and ram[0x2c4:0x2c8] == bcd
+                score = int(ram[0x2c4:0x2c8][::-1].hex())
+                reference[frame-1668] = ((front[0],front[1],front[3]),fixed,ram[0xea],score)
             print("Cartridge double hit at",x,y,"two defeats for",points,"points")
+            for folder in folders:
+                actual = {}
+                def observe(n,memory):
+                    if n < 1195:
+                        return
+                    base = memory[0x03000000]
+                    if n == 1195:
+                        marker = pack("<5i",70,121,0,0,58)
+                        raw = ctypes.string_at(base,0x7e00)
+                        assert raw.count(marker) == 1
+                        observe.offset = raw.index(marker)
+                    s = (ctypes.c_int*238).from_address(base+observe.offset)
+                    if n == 1195:
+                        # Last pose before release. Align the same two actors
+                        # as double_hit_diagnostic. Slot 10 is the heavy patrol
+                        # seen on the unmodified Nightmare route at X 428.
+                        assert (s[4],s[7],s[178],s[203],s[205]) == (58,239,1,0,0)
+                        s[174:178] = [x,9,3,3] if layout=="third" else [x,13,7,2]
+                        s[195],s[206] = s[177],quota
+                        s[102:107] = [y,358-s[7],-1,1,4]
+                        s[110] = 2
+                    if n in reference:
+                        assert s[237] == 0  # guard_height is fixed on the first street
+                        actual[n] = ((s[175],s[174],s[176]),
+                                     (s[105],s[102],s[103]+s[7],s[106]),s[206],s[205])
+                mgba.run((folder/"batman-robin.gba").read_bytes(),list(menu_tape(tape)),probe=observe)
+                assert actual == reference, (folder,layout,actual,reference)
+                print(folder.name,layout,"both reactions, timers, quota and score matched")
     finally:
         if out.exists():
             rmtree(out)
@@ -1512,7 +1547,7 @@ def street_clear(image, campaign=False, reference=None, colors=None, edge=False,
             wipes.append((state[237],frame))
         if wipes and frame == wipes[-1][1]+10:
             assert effect == 14 and position > 0 and not gap, (frame,effect,position,gap)
-        if nightmare and state[237] < 3:
+        if campaign and state[237] < 3:
             delta = state[205]-getattr(observe,"score",0)
             if delta:
                 # 26:6C8E can award points between quotas without counting
@@ -1680,12 +1715,20 @@ def street_clear(image, campaign=False, reference=None, colors=None, edge=False,
             yield from upper_street(lambda:state,27)
             yield from campaign_bosses(lambda:state)
             return
-        if normal:
-            expected = (3,11,3,48750) if robin else (3,11,3,49750)
-            assert (state[237],state[182],state[232],state[205]) == expected
-        if hard:
-            expected = (3,19,2,50000) if robin else (3,16,1,58750)
-            assert (state[237],state[182],state[232],state[205]) == expected
+        if campaign:
+            # Street, tunnel and interior. Count awards separately from
+            # quotas because patrols can still score between waves.
+            counts,health,lives = (
+                (((30,25),(6,1),(5,2)),20,2),
+                (((30,28),(6,1),(7,1)),20,2),
+                (((54,26),(4,5),(7,3)),13,3),
+                (((60,12),(4,5),(8,2)),8,3),
+                (((56,22),(8,4),(10,3)),16,1),
+                (((36,28),(9,3),(10,3)),17,1),
+            )[2*state[179]+robin]
+            assert awards == [[a,b,0] for a,b in counts], awards
+            score = sum(500*a+750*b for a,b in counts)
+            assert (state[237],state[182],state[232],state[205]) == (3,health,lives,score)
         yield "70 input"
         if campaign:
             if hard and not robin:
@@ -1705,14 +1748,19 @@ def street_clear(image, campaign=False, reference=None, colors=None, edge=False,
                 yield from campaign_bosses(lambda:state)
                 return
             if normal:
-                assert state[182] == (1 if robin else 6) and state[206] == state[234] == 20
+                # The first guard hits the stationary hero before control
+                # returns from the equipment tape. No defeat has scored yet.
+                assert (state[182],state[232],state[206],state[234]) == (19 if robin else 0,2 if robin else 3,20,20), state[182:183]
             # 23:9E03/9E3A extend the punch 20 pixels. The opponent's
             # seven-pixel half-width leaves room to start at 24 or 26.
             reach = 27
             yield from campaign_lift(lambda:state,reach)
+            if normal and not robin:
+                # Release the lift input before the first street patrol.
+                yield "1 input"
             yield from upper_street(lambda:state,reach,reward == "health")
             if normal and not robin:
-                assert (state[182],state[232]) == (4,2)
+                assert (state[182],state[232]) == (18,1)
             if reward != "health":
                 if robin and not edge and not reward:
                     yield "13 input" if normal else "17 input"
@@ -1730,16 +1778,27 @@ def street_clear(image, campaign=False, reference=None, colors=None, edge=False,
         lut[list(map(pixel,colors.split(",")))] = [4,2,1,0]
         actual = []
         resumed = []
-        parked_car = []
+        # Camera X -> (LCD X, width, Tigerbyte shade hash), Y 93..159.
+        # Keep the strips clear of opponents on both routes. Compare on
+        # camera position so changes to earlier fights do not move the test.
+        cars = {
+            1398:(150,20,"29644cfeb7df51bc7cef8201d7b64c2d56aba4ab0f404ca78e0be6e7a4441b81"),
+            1430:(174,20,"8eccca3d0098f63d40b26a9248e54a2204c60d2cf1001cb7ff83ffc4219d37ea"),
+            1506:(124,20,"7cd38f7833ecbbe78c2314e35fd4f74a7fc805b5f378e1dcc2f0e2213590759f"),
+            1574:(40,20,"fad3abb3c37034921b05860f1da4d8e296dc73806475f423f11add1b00cf69aa"),
+            1588:(19,22,"e4c4f3a4be6ed8a38856ac0589ffbf5a17d75f4e6a71f819a92f060fffbdfda7"),
+            1616:(12,20,"12d00ece9d2a1f7d7fa8c6e45d820aee7c116ae18ae98707ed53d4fc6215822b"),
+            1634:(10,20,"63e2c201b9de2cc856c862eeb5f79724409fffea47b1ddb1c893fd7ec2b48073"),
+            1694:(0,20,"45842fb4879e6bf0d5a0a1f11f09c4e02b0a2a71b7963863cbfd058dd1f32955"),
+        }
 
         def capture(frame,video):
             check_batman_bezel(frame,np.frombuffer(video[2],"<u2").reshape(160,240))
-            if difficulty_easy_batman and frame == 9124:
-                # The matching LCD in Tigerbyte at 35175 still shows
-                # camera X 1586. Exclude the guard and both heroes.
-                assert (state[237],state[3],state[7]) == (0,1588,239)
-                car = lut[np.frombuffer(video[2],"<u2").reshape(160,240)[93:,39:61]]
-                parked_car.append(sha256(car.tobytes()).hexdigest())
+            if difficulty_easy_batman and state and state[237]==0 and state[3] in cars:
+                x,width,digest = cars.pop(state[3])
+                assert state[7] == 239
+                car = lut[np.frombuffer(video[2],"<u2").reshape(160,240)[93:,20+x:20+x+width]]
+                assert sha256(car.tobytes()).hexdigest() == digest, (frame,state[3],x)
             if (normal and robin and wipes and wipes[-1][0] == 6 and
                     153 <= frame-wipes[-1][1] <= 156 and len(resumed) < 4):
                 assert (state[237],state[178],state[182],state[232]) == (6,1,20,3)
@@ -1755,7 +1814,7 @@ def street_clear(image, campaign=False, reference=None, colors=None, edge=False,
         difficulty_easy_batman = not (robin or normal or hard or nightmare)
         mgba.run(image,controls,probe=observe,video_probe=capture)
         if difficulty_easy_batman:
-            assert parked_car == ["e4c4f3a4be6ed8a38856ac0589ffbf5a17d75f4e6a71f819a92f060fffbdfda7"], parked_car
+            assert not cars, sorted(cars)
         if normal and robin:
             assert len(resumed) == 4 and resumed == lift_reference
             print("Robin lift Continue matched four complete cartridge frames")
@@ -1766,15 +1825,15 @@ def street_clear(image, campaign=False, reference=None, colors=None, edge=False,
         print("Campaign ending, title reveal and signal matched",len(reference),"cartridge frames")
         # Score IDs at 02CB on the cartridge. Keep menu themes between
         # sections and the uninterrupted first-person theme at Level 3.
-        # 2A:6035 plays song 6 on loss. Normal and Hard Robin resume in the lift.
-        # Both Nightmare runs and Hard Batman use the vault restart.
+        # 2A:6035 plays song 6 on loss. Normal Robin resumes in the lift.
+        # Hard and Nightmare use the vault restart.
         # Both sections restart song 2.
         expected = list(range(13))
         themes = [
             (0,2),(1,3),(2,2),(2,1),(3,3),(4,2),(4,1),(5,3),
             (6,2),(7,3),(8,2),(8,1),(9,1),(10,2),(10,1),(11,3),
             (11,1),(12,2),(12,1),(13,3),(13,5)]
-        losses = [4] if nightmare or (hard and not robin) else [6] if robin and (hard or normal) else []
+        losses = [4] if nightmare or hard else [6] if robin and normal else []
         for loss in losses:
             expected.insert(loss,loss)
             pos = themes.index((loss,2))+1
@@ -2031,7 +2090,10 @@ if __name__ == "__main__":
         reference = []
         lift_reference = None
         if args.nightmare and args.robin:
-            robin_double_hit()
+            folders = [args.candidate]
+            if args.matrix:
+                folders.extend(args.matrix/key for key in ("grayscale","diagnostic"))
+            robin_double_hit(folders)
         if args.campaign or args.normal or args.hard or args.nightmare:
             dest = cart.ROOT/"build/batman-robin"/uuid4().hex
             try:

@@ -210,9 +210,9 @@ internal sealed partial class BatmanConversion
         string path = Path.Combine(directory, "batman-robin.gba");
         if (String.Equals(path, input, StringComparison.OrdinalIgnoreCase))
             throw new IOException("Input and output must be different files.");
-        string tmp = path + "." + Guid.NewGuid().ToString("N");
+        string tmp = null;
         try {
-            using (var output = new BinaryWriter(File.Create(tmp))) {
+            using (var output = new BinaryWriter(Program.CreateTemporary(path, out tmp))) {
                 using (var runtime = Assembly.GetExecutingAssembly().GetManifestResourceStream("batman-robin"))
                     runtime.CopyTo(output.BaseStream);
                 palette.Write(output);
@@ -220,6 +220,6 @@ internal sealed partial class BatmanConversion
             }
             Program.Publish(tmp, path);
             Console.WriteLine("Batman & Robin: " + path);
-        } finally { File.Delete(tmp); }
+        } finally { if (tmp != null) File.Delete(tmp); }
     }
 }

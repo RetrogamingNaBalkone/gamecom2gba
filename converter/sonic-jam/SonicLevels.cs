@@ -203,9 +203,9 @@ internal static class SonicLevels
     static void Dump(string path, byte[,] canvas)
     {
         int h = canvas.GetLength(0), w = canvas.GetLength(1);
-        string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        string temp = null;
         try {
-            using (var file = new FileStream(temp, FileMode.CreateNew, FileAccess.Write))
+            using (var file = Program.CreateTemporary(path, out temp))
             using (var gzip = new GZipStream(file, CompressionMode.Compress))
             using (var output = new BinaryWriter(gzip)) {
                 output.Write(System.Text.Encoding.ASCII.GetBytes(String.Format("P5 {0} {1} 255\n", w, h)));
@@ -218,7 +218,7 @@ internal static class SonicLevels
             }
             Program.Publish(temp, path);
         } finally {
-            File.Delete(temp);
+            if (temp != null) File.Delete(temp);
         }
     }
 

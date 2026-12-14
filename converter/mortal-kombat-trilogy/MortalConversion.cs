@@ -141,9 +141,9 @@ internal static class MortalConversion
         string path=Path.Combine(directory,"mortal-kombat-trilogy.gba");
         if (String.Equals(input,path,StringComparison.OrdinalIgnoreCase))
             throw new IOException("Input and output must be different files.");
-        string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+        string temp = null;
         try {
-            using (var file=new FileStream(temp,FileMode.CreateNew,FileAccess.Write))
+            using (var file=Program.CreateTemporary(path, out temp))
             using (var output=new BinaryWriter(file)) {
                 using (var runtime=Assembly.GetExecutingAssembly().GetManifestResourceStream("mortal-kombat-trilogy"))
                     runtime.CopyTo(file);
@@ -205,6 +205,6 @@ internal static class MortalConversion
             }
             Program.Publish(temp,path);
             Console.WriteLine(path);
-        } finally { if (File.Exists(temp)) File.Delete(temp); }
+        } finally { if (temp != null) File.Delete(temp); }
     }
 }

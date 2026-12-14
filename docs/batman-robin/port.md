@@ -109,6 +109,10 @@ The running handler dispatches a fresh Down at 21:7088 before testing jump at 70
 
 For the running kick, 21:70AC enters 7264 before the horizontal continuation at 72E7. Pose 52 renews its 20-pixel stride through 22:8EAF only if the running jump continues. The kick row at 22:8CFC uses 80h for each axis. At 21:6D42 it copies the remaining horizontal distance from 021B, including zero. The earlier GBA code had already reloaded it.
 
+The first step of a running jump has a different sign rule. For poses 15–22, 21:7295 selects ROM 044EA5, which supplies a positive distance of 20. The call at 72B9 reads that literal at 6D31. Pose 52 moves four pixels right even when facing left. The following steps use CF.2 at 72DF to move left. Applying the facing direction immediately put the GBA hero eight pixels too far left.
+
+On the first street, choose row 1 and hold Left for 12 refreshes. Keep holding Left with jump for 12 or 15, release both and strike for six. With the shorter jump the attack ends at X 50 and both heroes land there. With the longer jump the attack ends at X 46 and the heroes continue to X 34. Batman's rectangles are (20–50, 323–343) and (16–46, 319–339). Robin's are (18–50, 313–343) and (14–46, 309–339). The kick-left build matches these cartridge coordinates. The left-facing LCD sequences match within one refresh, while the landing state in RAM trails by one refresh for Batman and two for Robin.
+
 Run `py scripts/batman-robin/check_equipment.py <candidate> --matrix <matrix> --stride`. Use the same row 1 start as the walk test. Hold Right for ten refreshes with Batman or twelve with Robin. Add jump for twelve, release both, strike for six and release for 49. In both emulators pose 52 reaches X 86, 90, 94, 98 for Batman and 88, 92, 96, 100 for Robin. The kick, recovery and landing (10, 55, 54, 1) stay at the last X on all three palettes. The comparison checks the horizontal path. Batman enters pose 1 after 57 refreshes on the cartridge and 61 on GBA. Robin enters it after 61 and 66. With ten refreshes of running and eleven of jumping Robin lands at X 100 in Tigerbyte, 118 in the previous port and 98 in the new build. Timing differences around the stride boundary remain open.
 
 The controller routes now use different timing for the return to the gallery switch, patrols, elevator and plant approach. Earlier routes could use the additional 20 pixels to reach the next guard. The validation still checks health, lives and both elevator stops. The [Nightmare double hit](#nightmare-double-hit) occurs earlier and the first three scenes now have separate score checks.
@@ -202,7 +206,17 @@ The shortened mGBA route compares the visible gunner above the tank at refreshes
 
 The sound dispatcher at 20:4ADE reads 02C8. Scanning 040000 through 057FFF for the absolute store 39 80 02 C8 gives 25 sites. Two clear the request at 20:42AD and 20:4B05. The other 23 have an immediate ID in the preceding instruction. The apparent references at 20:487E and 4895 start a predecrement read of the score at 02C7. At 20:4EF9 the comparison against 02C8 terminates the score write after 02C7. This audit covers direct stores and leaves computed sound requests open.
 
+The other literal 02 C8 at 053165 sits between 02 46 and 00 C0 in a repeated data record. For indirect playback, 20:4B1D subtracts one from the request, multiplies by three and adds 9E80 in bank 23. The only decoded call to 508C (service 33) is at 4B2A. The other caller of 522C at 2A:664A passes 4 without loading a sample. The apparent second 9E80 at 045E64 belongs to bank 22. At 24:651A–6534 the section index selects a pair of words there for E6 and E8.
+
+Each of the nine unresolved three-byte sample pointers occurs just once in ROM 040000–057FFF, at 047E86, 047E89, 047E8C, 047E8F, 047E9B, 047EA1, 047EA4, 047EAA and 047EAD in ID order. No second table or computed request was identified. Use remains unconfirmed.
+
+### Section dispatch
+
+At 2A:62B5 the retry flag D2.7 suppresses the increment of C8. The branch at 62C7 sends sections 9–11 to 4539 before the normal dispatch. The table at 054553 also has 14 words, selected at 6338 and 6359. The flags at 0545FA select sections 0, 5, 9 and 12 at 62E7. Shared addresses in the two dispatch tables therefore do not establish that a section is skipped.
+
 ### Eighth transition mask
+
+The only copies of the pointer 66 6B C1 in ROM 040000–057FFF are at 0544DC and 057DD6. The indexed lookup at 622B–6232 is the only decoded reference to 64DF and 64C7 in the stage bank. No independent use of the last mask was confirmed.
 
 The eight pointers at 0544C7 match entries 1 through 8 at 057DBE. The last points to 66:6BC1 (ROM 0CCBC1). It expands to 31978 pixels of shade 3 and 22 transparent pixels. At 2A:622B the sequence at 0544DF counts from zero to seven and back. The branch at 62A5 takes step seven directly to 62B1, bypassing the draw call at 62AB. The next step uses index six again. Both entry paths at 626C and 6276 use this same decoder.
 
@@ -291,6 +305,49 @@ The loop test now splits each 304-sample GBA block at the first key-on of the ne
 
 Mean spectral similarities in the 264 sounding windows are 0.962, 0.980, 0.946, 0.970, 0.964 and 0.959 by song. Build 12cbb4b6 gave 0.963, 0.980, 0.938, 0.969, 0.964 and 0.953. Before filtering they were 0.962, 0.979, 0.937, 0.967, 0.962 and 0.950. Individual windows near attacks and rests can differ substantially. A quiet window can still contain the tail of a preceding note. The test checks the second half of every quiet window for sustained extra sound. Amplitude and sample timing remain approximate.
 
+### Music on kick-left
+
+The two runs of `check_audio.py` used the same ROM and Sound Test inputs. The second run adds an independent sample-clock reconstruction. It uses converted notes, the initial oscillator phases and the table verified against cartridge writes. It checks every sample sent to FIFO B across two loops, before mGBA resampling. The first nonzero sample is indexed from zero. The two high-band columns show normalized RMS from 5500 to 8800 Hz before filtering and in FIFO B. The last column compares the final mGBA output with Tigerbyte in that band and from 8800 to 15000 Hz.
+
+| Song | Two loops, refreshes | Similarity before / after test change | First sample | FIFO samples checked | Raw | Filtered | Final band differences |
+|---|---:|---|---:|---:|---:|---:|---|
+| 1 | 1326 | .962 / .962 | 92 | 402800 | .2252 | .1427 | −.0107 / +.0172 |
+| 2 | 957 | .980 / .980 | 91 | 290320 | .2150 | .1342 | −.0066 / +.0160 |
+| 3 | 1673 | .946 / .946 | 91 | 508288 | .2920 | .1886 | −.0200 / +.0184 |
+| 4 | 717 | .970 / .970 | 91 | 217664 | .3193 | .2080 | −.0219 / +.0187 |
+| 5 | 789 | .964 / .964 | 91 | 239552 | .2919 | .1848 | −.0139 / +.0152 |
+| 6 | 478 | .959 / .959 | 91 | 145008 | .3173 | .2078 | −.0219 / +.0071 |
+
+All 1,803,632 FIFO samples matched. The largest DC/RMS was .00168. The 3:1 filter reduces upper harmonics on all six tracks. Tigerbyte applies a one-pole filter at 44100 Hz. The GBA source rate is about 18157 Hz, so most of the upper comparison band lies above its Nyquist limit. The final PCM also includes the core's output conversion. Changing the generator to compensate for that difference would require a separate hardware measurement. The mixer is unchanged.
+
+The following times compare both cartridge score pointers with the first GBA note in each part. Subtract 1513 from the cold cartridge intro and 1668 from the other cartridge routes. These times precede speaker output.
+
+| Route | Tigerbyte | mGBA |
+|---|---|---|
+| Unskipped intro to song 1 | 1450 | 1451 |
+| Nightmare game-over tape, first street song 2 | 863 | 863 |
+| Game Over song 6 and restart | 3082, 3314 | 3081, 3314 |
+| Ending code, song 5 and repeats | 580, 984, 1392, 1799, 2208 | 580, 974, 1368, 1763, 2157 |
+| Back to song 1 | 2268 | 2268 |
+
+The ending music gains 51 refreshes by the fourth repeat. The street also repeats sooner while the GBA keeps music running through effects. On the Nightmare tape the cartridge restarts song 2 at 1484, 2242 and 2968. The port repeats at 1340, 1818, 2296 and 2774. The test checks scene changes separately from repeats. These timing differences remain audible even when the Sound Test pitch and envelope checks pass.
+
+On the ending-code route the only effect request is 17 at 452. Between 581 and 2208 all 191 DAC writes come from the note handler at 20:5BF6. The four complete lead cycles each have 49 pointer writes. Their lengths are 404, 408, 407 and 409 refreshes. The GBA intervals are 394, 394, 395 and 394. No effect interrupted those cycles.
+
+### Paired-wave effects on wave-dac
+
+The previous converter held each DAC level for half a refill. At 20:5E3F, 5ECA and 5ED2 the median write times relative to the first write are 0, 680 and 1306 cycles. The median refill interval is 21503 cycles. The converter now interpolates between these writes and the next R8 value at the midpoint of each 631-cycle wave step. The two levels at 20:5DA2 and 5DA5 are 31 and 2. The relative DAC gain of four follows Tigerbyte. The divisor 5.25 keeps all three converted effects inside signed eight-bit range. Only the PCM payloads changed, with no change to the GBA playback code, music or ROM size.
+
+The independent check compares the converted samples to recorded Tigerbyte audio. It samples 32 values per interior refill at the measured clock, offset by five 44100 Hz samples for the wave write and output latency. The first and last blocks are excluded from correlation because the initial R8 depends on previous activity and the last refill stops playback. GBA keeps the neutral initial value. Effect 8 uses the regular first throw. For 2 and 19 a diagnostic replaces only the request at 20:4ADE. The street damage test also checks 19 under ordinary input.
+
+| Effect | Refills | Correlation on kick-left | Correlation on wave-dac |
+|---|---:|---:|---:|
+| 2 | 54 | .7006 | .9450 |
+| 8 | 156 | .8817 | .9849 |
+| 19 | 128 | .8992 | .9752 |
+
+These are emulator measurements. Correlation does not measure loudness. The converted effects have lower RMS than before. On a first-street throw, pause mutes both DMA streams for 36 refreshes. After resuming, both streams and the voice and effect positions match the uninterrupted route for 45 refreshes.
+
 ### Start flash and first level card
 
 At 28:7DD4 the equipment menu checks the selected row and bit 3 of 021F. At 7DE4 it advances 0227 by four per redraw. Bit 6 selects the alternate Start image, and overflow ends the sequence. The GBA estimates these redraws in display refreshes. The street starts on the same refresh as before. Later equipment screens retain their previous timing.
@@ -304,6 +361,43 @@ The first refresh of A on the Start row is zero. In check_equipment.py the defau
 | Robin | Default or two selected | 14, 28, 43 | 57 | 57 |
 
 The optional `check_equipment.py <candidate> --flash-sweep` repeats these four routes with 0, 1, 7, 12, 13, 14, 15, 16, 17, 20, 30, 60, 100 and 150 extra refreshes before confirming Batman or moving to Robin. Over 4760 original-palette frames, mismatches dropped from 217 to 144. The counts for Batman went from 70 to 36 with default equipment and 46 to 32 with two items. Robin went from 60 to 20 with default equipment but regressed from 41 to 56 with two items. For example, waiting one extra refresh on the two-item Robin route moves the original changes to 15, 30, 44, 58 and 59. The GBA still uses the standard timing. In both original runs the 0112 and B4 pair is (136,5) at 28:7ECC and (12,3) at 20:4A00. These timer samples alone cannot distinguish the two display sequences.
+
+### Screen timing on wave-dac
+
+The ranges below include both endpoints. For the cold intro subtract 1513 from the Tigerbyte frame. For the menu tapes, refresh 1 is the first input after cartridge frame 1968 or mGBA frame 300. Button times are successful inputs on that route. They do not establish the earliest possible press. The music column gives the song or effect at the transition. A delayed song can start after the screen changes.
+
+| Route and screen | Tigerbyte | mGBA | Input and sound |
+|---|---|---|---|
+| Cold license, including columns | 3–187 | 3–187 | Automatic, complete at 11, silent |
+| Title before signal | 188–376 | 188–376 | Automatic, complete at 195 |
+| Signal before first menu lettering | 377–1449 | 377–1449 | Effect 18 twice, stopped at 1414 |
+| Menu | 1450 first letter, 1451 complete | Same | Song 1 at 1450 / 1451, navigation tested after 1460 |
+| Skip with A after 218, 408, 851, 1312 or 1420 refreshes | Menu after 44, 37, 37, 37 or 29 | After 1 in every case | Deliberately immediate skip. Song 1 starts later |
+| options.txt, first visit | 39–345 | 26–345 | A at 26, Right at 66, A at 346 returns. Effect 14, song 1 |
+| Second Options visit | 394–415, partial return at 416 | 381–415 | A at 381 and 416. Full menu at 417 / 416 |
+| pause.txt, Batman selector | 1–106 | 1–105 | A at 1 and 106, effect 14 |
+| Batman equipment including flash | 107–232 | 106–232 | Up at 146, A at 176, effect 14 |
+| Batman card | 233–382 | 233–382 | Both lines at 234. Song 2 at 383, street at 387 |
+| Same route with Right at 106 for five and 190 released | Selector through 301 | Through 300 | Robin confirmed at 301. Scroll images differ by up to five refreshes |
+| Robin equipment including flash | 302–427 | 301–427 | Up at 341, A at 371, effect 14 |
+| Robin card | 428–577 | 428–576 | Clear at 578 / 577, extra cartridge update at 581, street at 582 |
+| pause.txt, pause overlay | 483–518 | 483–518 | Start at 476 and 512. Both DMA streams muted during pause |
+| again.txt, full GAME OVER | 2782–2959 | 2782–2959 | Automatic. Song 6, extra GBA redraw at 2781 |
+| Continue prompt | 2960–3014 | 2960–3014 | Right 2976, Left 2992, A 3008. Music stops at 2960 |
+| Restart through wipe | 3015–3172 | 3015–3172 | Different first redraw, effect 14, song 2 at 3173 |
+| Ending code, animation | 291–1967 | 291–1967 | B D repeated three times on game.com, R B on GBA. Effect 17 then song 5 at 280 |
+| Menu after ending | 1968–2000 sampled | Same | Song 1 at 1968 |
+
+The ending-code comparison covers 1820 frames. The 1987-frame comparison includes the additional return through the title after a campaign victory and remains part of campaign acceptance. For the later cards the following are separate diagnostic timelines, aligned as in the linked tests. They are reference intervals for the final candidate rerun.
+
+| Card | Cartridge and aligned GBA span | Following input screen and music |
+|---|---|---|
+| [Level 1 Stage 2](#level-1-stage-2-entrance) | 60154–60303 | Equipment at 60304, song 1, then song 3 on entry |
+| [Level 2](#vault-and-level-2) | 11016–11164 | Hero at 11165, song 1 |
+| [Level 2 boss room](#level-2-stage-2) | 3355–3515 | Automatic reveal, song 2 |
+| [Level 3](#level-3-opening) | 3878–4027 | Hero at 4028, confirmation at 4084, song 1 continues |
+| [Level 4](#level-3-exits-and-level-4-stage-1) | 4946–5092 | Hero at 5093, song 1 |
+| [Level 4 Stage 2](#level-4-landing-and-stage-2) | 5644–5792 | Equipment at 5793, song 1, then song 3 |
 
 ### Visual checks
 
@@ -376,6 +470,8 @@ For Robin use the first ten lines of robin-street.txt and select the same rows. 
 The two check_spawn.py throw routes compare the guard type, pose, X and remaining hits against the stored actor record at 2800. F1 through F7 hold scratch values for other actors between updates. The LCD comparison covers all 200 by 160 pixels, including the HUD, elevated patrol, projectile, target and hero. Robin has 18 distinct images and Batman has 23.
 
 ### Late kick and landing
+
+The kick-left comparison in `check_spawn.py` reads the cartridge's foot position at 02BA and computes the GBA value from each sprite's height and anchor. In the control run, the cartridge has one RAM sample at Y 311 (2480, timer 6, 021D zero) before descent. The first GBA kick sample is at Y 317. The displayed hero matches in both directions within two refreshes. On descent the feet move through 348, 354, 360, 366 and 372 to floor 389. The camera stays at (0,239). With the 107-refresh wait, the feet remain on 389 through the hit and recovery. The health change happens after landing.
 
 On the first street wait until frame 2443, jump for five refreshes, release for 31 and kick for six. On the 3241876-byte build Batman reached Y 395 on frame 2521 and kept falling while the street continued to run. This reproduces the reported failure without an enemy hit. In mGBA the 3242972-byte candidate also passed a sweep of 858 combinations from the same first-street save state. Wait 0 through 114 refreshes in steps of three, hold A for five, start B 6 through 69 refreshes after starting A in steps of three, hold B for six and release for 65. In all runs the hero anchor stayed above world Y 389. Bank 21:7539 calls 7EF2 when switching to an airborne pose. It checks the span from the previous feet to the new feet against the floors. Checking only the subsequent six-pixel step misses the surface when changing from pose 10 to 54. The GBA now tests the pose change before the step, including stair surfaces.
 
@@ -939,7 +1035,20 @@ Run `check_continue.py` with the same paths and `--blink` to change the selectio
 
 Bank 28 dispatches five decoration lists at 620B. The group must intersect the viewport at 6B28. The individual record must also intersect that same viewport at 6CBF and 6CFD. When building the tile maps, the converter excludes records that cannot meet both tests at once. Art that extends outside its group remains intact.
 
-On the opening street, group 04657E spans X 2280 through 2399. Its record 0465B7 places object 47 at (1600,332). The 69 by 70 graphic cannot enter a 200-pixel viewport that intersects the group. Drawing it unconditionally produced a striped triangle over the parked cars. On the original cartridge, use the unmodified street route from `check_exit.route(False)` and inspect Tigerbyte refresh 35175. The LCD still shows camera X 1586 while the register has reached 1588. On Easy Batman the GBA campaign passes the same car at refresh 10182. The test compares the 22 by 67 unobstructed strip starting at LCD (19,93) against (21,93) on the cartridge. The previous build differed at 288 pixels. All 1474 now match.
+On the opening street, group 04657E spans X 2280 through 2399. Its record 0465B7 places object 47 at (1600,332). The 69 by 70 graphic cannot enter a 200-pixel viewport that intersects the group. Drawing it unconditionally produced a striped triangle over the parked cars. On the original cartridge, use the unmodified street route from `check_exit.route(False)` and inspect Tigerbyte refresh 35175. The LCD still shows camera X 1586 while the register has reached 1588. On Easy Batman the GBA campaign passes the same car at refresh 9124 on wave-dac. The test compares the 22 by 67 unobstructed strip starting at LCD (19,93) against (21,93) on the cartridge. The previous build differed at 288 pixels. All 1474 now match.
+
+The Easy Batman route checks eight strips on first reaching camera X at Y 239, from before the wreck to beyond its right edge. Each strip covers rows 93 through 159. The other seven strips are 20 pixels wide. All three palettes matched after conversion to shade indices.
+
+| Camera X | Tigerbyte refresh | mGBA refresh | GBA LCD X |
+|---|---|---|---|
+| 1398 | 33506 | 7927 | 150 |
+| 1430 | 33960 | 7997 | 174 |
+| 1506 | 34112 | 8964 | 124 |
+| 1574 | 34600 | 9103 | 40 |
+| 1588 | 35175 | 9124 | 19 |
+| 1616 | 35222 | 9205 | 12 |
+| 1634 | 35348 | 9233 | 10 |
+| 1694 | 35850 | 9359 | 0 |
 
 The other unreachable record is 0564CE. It puts a 21 by 16 handhold at (215,3000) in a wall group that begins at Y 3374. The climber must already reach the group at 21:65F2 before 21:658B can test the bottom of the hold. This record cannot contribute either graphics or collision. The `--cliff` route checks the underlying wall at camera (68,2917) against the original LCD at refresh 6451, in addition to the climb and health checkpoints.
 

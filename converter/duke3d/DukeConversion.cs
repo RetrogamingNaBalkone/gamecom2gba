@@ -17,9 +17,7 @@ internal static class DukeConversion
     {
         var standard = Path.Combine(directory, "duke3d-12-maps.gba");
         var extended = Path.Combine(directory, "duke3d-15-maps.gba");
-        string suffix = "." + Guid.NewGuid().ToString("N") + ".tmp";
-        var standardTemp = standard + suffix;
-        var extendedTemp = extended + suffix;
+        string standardTemp = null, extendedTemp = null;
         try
         {
             if (String.Equals(input, standard, StringComparison.OrdinalIgnoreCase) ||
@@ -28,12 +26,12 @@ internal static class DukeConversion
             using (var rom = new MemoryStream())
             {
                 long bonusFlagsOffset = BuildDuke(cart, rom, palette);
-                using (var file = new FileStream(standardTemp, FileMode.CreateNew, FileAccess.Write))
+                using (var file = Program.CreateTemporary(standard, out standardTemp))
                     rom.WriteTo(file);
                 // The campaign header stores the mask as a little-endian word.
                 rom.Position = bonusFlagsOffset;
                 rom.WriteByte(0x07);
-                using (var file = new FileStream(extendedTemp, FileMode.CreateNew, FileAccess.Write))
+                using (var file = Program.CreateTemporary(extended, out extendedTemp))
                     rom.WriteTo(file);
             }
             Program.Publish(standardTemp, standard);
@@ -43,8 +41,8 @@ internal static class DukeConversion
         }
         finally
         {
-            try { File.Delete(standardTemp); }
-            finally { File.Delete(extendedTemp); }
+            try { if (standardTemp != null) File.Delete(standardTemp); }
+            finally { if (extendedTemp != null) File.Delete(extendedTemp); }
         }
     }
 }

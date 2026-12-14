@@ -22,6 +22,17 @@ internal sealed partial class BatmanConversion
         }
     }
 
+    // 20:5E3F writes the previous record's R8. 5ECA and 5ED2 write
+    // the new DAC byte and 88h only 626 cycles apart. Tigerbyte
+    // interpolates between writes. Sample each 631-cycle wave step
+    // at its midpoint, using the median 21503-cycle refill interval.
+    static double WaveDac(double cycle, int first, int middle, int next)
+    {
+        if (cycle < 680) return first + (middle-first)*cycle/680;
+        if (cycle < 1306) return middle + (136-middle)*(cycle-680)/626;
+        return 136 + (next-136)*(cycle-1306)/(21503-1306);
+    }
+
     // 20:5E33 loads two packed 32-step waves and two DAC levels per refill.
     // Mix the 34-byte records here to keep combat within the frame budget.
     void Audio(BinaryWriter output)
@@ -54,8 +65,11 @@ internal sealed partial class BatmanConversion
                         int index = record+(n&31)/2;
                         int a = (cart[index] >> shift) & 15;
                         int b = (cart[index+16] >> shift) & 15;
-                        int dc = (n&16) != 0 ? cart[record+32] : n >= 32 ? cart[record-1] : 128;
-                        int v = (a-8)*7+(b-8+dc-128)/2;
+                        double dc = WaveDac(((n&31)+0.5)*631, n >= 32 ? cart[record-1] : 128,
+                                            cart[record+32], cart[record+33]);
+                        // 20:5DA2/5DA5 set levels 31 and 2. Tigerbyte scales
+                        // DAC four times as strongly. Keep signed 8-bit headroom.
+                        int v = (int)Math.Round(((a-8)*31+(b-8)*2+4*(dc-128))/5.25);
                         output.Write((sbyte)Math.Max(-128,Math.Min(127,v)));
                     }
                     output.Write(0);

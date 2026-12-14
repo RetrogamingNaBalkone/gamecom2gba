@@ -65,9 +65,9 @@ internal static class SonicConversion
         string path = Path.Combine(directory, "sonic-jam.gba");
         if (String.Equals(input, path, StringComparison.OrdinalIgnoreCase))
             throw new IOException("Input and output must be different files.");
-        string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        string temp = null;
         try {
-            using (var file = new FileStream(temp, FileMode.CreateNew, FileAccess.Write))
+            using (var file = Program.CreateTemporary(path, out temp))
             using (var output = new BinaryWriter(file)) {
                 using (var runtime = Assembly.GetExecutingAssembly().GetManifestResourceStream("sonic-jam"))
                     runtime.CopyTo(file);
@@ -101,7 +101,7 @@ internal static class SonicConversion
             Program.Publish(temp, path);
             Console.WriteLine(path);
         } finally {
-            File.Delete(temp);
+            if (temp != null) File.Delete(temp);
         }
     }
 }

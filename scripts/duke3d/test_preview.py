@@ -732,7 +732,9 @@ def main():
         assert [p.read_bytes() for p in outputs] == [expected, extended]
         unrelated.unlink()
         assert set(work.iterdir()) == {converter_dir, raw}
-        assert set(converter_dir.iterdir()) == {exe, *outputs}
+        report = converter_dir / "gamecom2gba-error.log"
+        assert "ZIP contains no readable supported" in report.read_text(encoding="utf-8-sig")
+        assert set(converter_dir.iterdir()) == {exe, report, *outputs}
         if args.reference:
             raw.write_bytes(data)
             bios = []

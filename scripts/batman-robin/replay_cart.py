@@ -53,6 +53,17 @@ def continue_diagnostic(code, section, ammo=3):
     }}""")
 
 
+def wave_diagnostic(code, effect):
+    """Dispatch a different paired-wave sample on the first street throw."""
+    assert effect in (2,19)
+    anchor = "uint16_t at = c->pc;"
+    assert code.count(anchor) == 1
+    return code.replace(anchor,anchor+"""
+    if (at == 0x4ade && rb(c,0x26) == 0x20 && rb(c,0x2c8) == 8)
+        wb(c,0x2c8,%d);
+    """ % effect)
+
+
 def double_hit_diagnostic(code, layout=True):
     """Align the street guard and a fixed patrol with Robin's first shot."""
     anchor = "uint16_t at = c->pc;"
@@ -398,7 +409,7 @@ def prepare_capture(stage, dma, hook):
     return exe, bios, cart
 
 
-def replay(lines, output, dma=None, audio=False, *, watch_frames=None, stair_jump=False, stair_offset=0, tunnel_art=False, pickup_xy=None, effects=False, scores=False, dac=False, opening=False, license_card=False, target_xy=None,
+def replay(lines, output, dma=None, audio=False, *, watch_frames=None, stair_jump=False, stair_offset=0, tunnel_art=False, pickup_xy=None, effects=False, scores=False, dac=False, wave_effect=None, opening=False, license_card=False, target_xy=None,
            fixture_id=None, fixture_xy=None, first_quota=None, first_limit=None, left_camera=False, vault=False, lift=False, falling_guard=False, upper=False, reward=None, token=None, grille=None, vines=False, boss=False, aim=False, yard=False, ledge=False, cover=False, cliff=False, finale=False, ray=False, shards=False, loss_section=None, loss_ammo=3, aim_loss=False, vine_return=False, vine_mouth=False, guard_clock=False, double_hit=False):
     prefix = BOOT[:3] if opening else BOOT
     if license_card:
@@ -417,6 +428,7 @@ def replay(lines, output, dma=None, audio=False, *, watch_frames=None, stair_jum
                  (aim_loss,aim_loss_diagnostic),(aim,lambda code: cleared_poses(aim_diagnostic(code)) if aim == "cleared" else aim_diagnostic(code)),
                  (boss,lambda code: vines_diagnostic(code,True)),
                  (guard_clock,guard_clock_diagnostic),(double_hit,lambda code: double_hit_diagnostic(code,double_hit)),
+                 (wave_effect is not None,lambda code: wave_diagnostic(code,wave_effect)),
                  (stair_jump,lambda code: stair_diagnostic(code,stair_offset)),
                  (vine_mouth,lambda code: vines_diagnostic(code,mouth=True)),
                  (vine_return,lambda code: vines_diagnostic(code,recoil=True)),(vines,vines_diagnostic),(upper,upper_diagnostic),
@@ -453,7 +465,7 @@ def replay(lines, output, dma=None, audio=False, *, watch_frames=None, stair_jum
         if sum((scores,effects,bool(dac))) > 1:
             raise ValueError("The capture core has a single write watch")
         if dac:
-            first_register = "0046" if dac == "music" else "004e"
+            first_register = "0042" if dac == "wave" else "0046" if dac == "music" else "004e"
             env["INDY_WATCH"] = first_register + "-007f:" + str(stage / "dac.csv")
         if watch_frames is not None:
             first, last = watch_frames

@@ -138,7 +138,7 @@ def check_street_effects(rom):
     # interrupts the second and fourth hits before the last refill.
     counts = []
     last = -1
-    for frame,record in waves:
+    for j,(frame,record) in enumerate(waves):
         if frame > last+1:
             counts.append(0)
             first = frame
@@ -149,23 +149,73 @@ def check_street_effects(rom):
             diff = abs((offset<<16)/advances[19]-(frame-first))
             assert diff < .02, diff
             differences[19] = max(diff,differences.get(19,0))
-        check_wave(samples[19],offset,frame,record)
+        check_wave(samples[19],offset,waves,j)
     assert counts == [128,123,128,102], counts
     print("Matched hit wave refills", counts)
     print("Maximum duration error in refreshes", {k:round(v,3) for k,v in differences.items()})
 
 
-def check_wave(pcm,offset,frame,record):
+def check_wave(pcm,offset,waves,j):
+    frame,record = waves[j]
     assert len(record) == 35 and record[-1] == 0x88
-    for i in range(32):
-        # R8 is inherited on the first write. The GBA converter
-        # uses a neutral initial DAC to avoid a random click.
-        dc = record[33] if i >= 16 else record[0] if offset else 128
-        shift = 4*(i%2)
-        a = (record[1+i//2] >> shift) & 15
-        b = (record[17+i//2] >> shift) & 15
-        mixed = (a-8)*7 + int((b-8+dc-128)/2)
-        assert pcm[offset+i] == max(0,min(255,mixed+128)), (frame,i)
+    # R8 holds the previous pair's final byte. After interruption or
+    # completion there is no next R8 write to use for interpolation.
+    if j+1<len(waves) and waves[j+1][0]-frame<1:
+        following = waves[j+1][1][0]
+    elif offset+32 == len(pcm):
+        following = 136  # final byte of all three paired-wave streams
+    else:
+        # Truncated damage sounds. Read the expected R8 values from
+        # ROM 06A2A8 + 34*refills - 1 when no subsequent write occurs.
+        assert len(pcm) == 128*32
+        following = {123:130,102:125}[offset//32+1]
+    values = [record[0] if offset else 128,record[33],record[34],following]
+    dc = np.interp((np.arange(32)+.5)*631,[0,680,1306,21503],values)
+    packed = np.frombuffer(record,"u1",32,1).astype(int)
+    a,b = (((packed[:,None]>>[0,4])&15)-8).reshape(2,32)
+    expected = np.rint((31*a+2*b+4*(dc-128))/5.25)
+    assert np.array_equal(pcm[offset:offset+32],expected+128), (frame,offset)
+
+
+def check_wave_output(rom,base,offsets):
+    """Compare converted effects with recorded audio, independently of check_wave."""
+    steps = [" ".join([n,"input",*keys]) for n,_,*keys in map(str.split,batman_tape("jump")[:17])]
+    for effect,count,minimum in ((2,54,.93),(8,156,.97),(19,128,.96)):
+        out = replay_cart.ROOT/"build/batman-robin"/uuid4().hex
+        try:
+            replay_cart.replay(steps+["6 input B","95 input"],out,audio=True,dac="wave",
+                               wave_effect=None if effect==8 else effect,watch_frames=(2470,2544))
+            pcm = np.fromfile(out/"audio.pcm","<i2")[::2].astype(float)
+            with (out/"dac.csv").open(newline="") as stream:
+                rows = list(csv.DictReader(stream))
+        finally:
+            if out.exists():
+                shutil.rmtree(out)
+        levels = [(r["address"],r["value"]) for r in rows if r["pc"] in ("5da5","5da8")]
+        assert levels == [("0042","1f"),("0044","02")]
+        writes = [r for r in rows if "5e42" <= r["pc"] <= "5ed5"]
+        assert [int(r["address"],16) for r in writes] == [0x4e,*range(0x60,0x80),0x4e,0x4e]*count
+        clocks = np.array([(int(r["frame"])-1)*82287+int(r["cycle"]) for r in writes])
+        dac = clocks.reshape(count,35)[:,[0,33,34]]
+        assert np.median(np.diff(dac[:,0])) == 21503
+        assert np.array_equal(np.median(np.diff(dac),axis=0),[680,626])
+        start = base+offsets[effect-1]
+        assert unpack_from("<I",rom,start)[0] == 32*count
+        converted = np.frombuffer(rom,"i1",32*count,start+4).reshape(count,32)
+        assert converted.min()>-128 and converted.max()<127
+        waves = [(stamp/82287,bytes(int(r["value"],16) for r in writes[i*35:i*35+35]))
+                 for i,stamp in enumerate(dac[:,0])]
+        unsigned = converted.ravel().view("u1")^128
+        for i in range(count):
+            check_wave(unsigned,32*i,waves,i)
+        # Compare the interior refills. The first inherits the CPU's R8
+        # and the last stops the channel. Both wavetable periods are 0278h.
+        # Five PCM samples cover the initial wave write and output latency.
+        times = dac[1:-1,:1]*738/82287+np.arange(32)*44100*631/4915200+5
+        observed = pcm[np.rint(times).astype(int)]
+        score = np.corrcoef(converted[1:-1].ravel(),observed.ravel())[0,1]
+        print("Wave effect",effect,count,"refills, PCM correlation",round(score,4))
+        assert score > minimum, (effect,score)
 
 
 def check_throw_sound(rom,robin):
@@ -197,8 +247,8 @@ def check_throw_sound(rom,robin):
             if not playback:
                 assert length == 32*len(waves)
                 pcm = np.frombuffer(rom,np.uint8,length,ptr-0x08000000)^128
-                for index,(stamp,record) in enumerate(waves):
-                    check_wave(pcm,32*index,stamp,record)
+                for index in range(len(waves)):
+                    check_wave(pcm,32*index,waves,index)
             playback.append((frame+1668,pos))
 
     mgba.run(rom,SKIP+steps+["6 input R","95 input"],probe=observe)
@@ -268,6 +318,51 @@ def music_bands(samples, rate):
     return np.sqrt([power[a:b].sum()/power.sum() for a,b in zip(edges,edges[1:])])
 
 
+def check_music_fifo(rom,base,number,phases,blocks,start,end):
+    """Reconstruct two loops on the sample clock, before mGBA resampling."""
+    # main.c renders before VBlank. The DMA bank follows the voice
+    # cursors by one refresh in the libretro probe.
+    fifo = np.frombuffer(b"".join(blocks[f+1] for f in range(start,end)),"i1")
+    ticks = np.arange(len(fifo),dtype=np.int64)*924*200//2**24
+    wave = np.frombuffer(rom,"i1",32,base+128)
+    env = np.frombuffer(rom,"u1",32,base+160).astype(np.int64)
+    mix = np.zeros(len(fifo),dtype=np.int64)
+    for voice in range(2):
+        offset = unpack_from("<I",rom,base+4*(19+number+6*voice))[0]
+        notes = []
+        while True:
+            step,packed = unpack_from("<II",rom,base+offset)
+            if not packed:
+                break
+            notes.append((step,packed&255,packed>>8))
+            offset += 8
+        steps,gains,durations = np.array(notes).T
+        boundaries = np.r_[0,np.cumsum(durations)*5]
+        if not voice:
+            loop = boundaries[-1]
+        local = ticks%loop
+        note = np.searchsorted(boundaries,local,side="right")-1
+        elapsed = local-boundaries[note]
+        # A note starts muted. Only four of every five timer events
+        # advance the envelope. A rest also freezes the oscillator.
+        index = elapsed-elapsed//5
+        step = np.r_[steps,0][note]
+        gain = np.r_[gains,0][note]
+        level = np.where((index>0)&(step!=0),env[np.clip(index-1,0,31)]*gain//510,0)
+        phase = phases[voice][start-1][0]+np.cumsum(step)-step
+        mix += wave[(phase>>27)&31]*level
+    total = 3*mix+np.r_[0,mix[:-1]]
+    expected = np.sign(total)*((abs(total)+8)//16)
+    diff = np.flatnonzero(fifo!=expected)
+    assert not len(diff), (number,len(diff),diff[:10],fifo[diff[:10]],expected[diff[:10]])
+    first = np.flatnonzero(fifo)[0]
+    assert first == (92 if number==1 else 91), (number,first)
+    rate = round(2**24/924)
+    high = [music_bands(samples[6*304:],rate)[2] for samples in (mix,fifo)]
+    print("BGM",number,"FIFO B",len(fifo),"samples matched, first nonzero",first,
+          "5500-8800 Hz raw and filtered",np.round(high,4))
+
+
 def check_loops(rom):
     steps = ["5 input RIGHT","20 input","5 input A","100 input","5 input DOWN",
              "20 input","5 input DOWN","20 input"]
@@ -317,11 +412,15 @@ def check_loops(rom):
             shutil.rmtree(out)
 
     phases = [{},{}]
+    blocks = {}
     voices = [[],[]]
     previous = [None,None]
     levels = [{},{}]
 
     def observe(frame, memory):
+        base = memory[0x02000000]
+        bank = ctypes.c_uint32.from_address(base+672).value ^ 1
+        blocks[frame+1668] = ctypes.string_at(base+784+336*bank,304)
         for voice,offset in enumerate((700,728)):
             ptr = ctypes.c_uint32.from_address(memory[0x02000000]+offset).value
             base = memory[0x02000000]
@@ -438,6 +537,10 @@ def check_loops(rom):
             print("BGM",number,"voice",voice,checked,"envelope samples matched")
             if not voice:
                 end = restarts[2]
+                span = first_frame,actual[-1][0]
+            else:
+                assert span == (first_frame,actual[-1][0])
+        check_music_fifo(rom,base,number,phases,blocks,*span)
         source = window(reference,begin+6,end)
         port = window(candidate,begin+6-1668,end-1668)
         dc = abs(port.mean())/port.std()
@@ -456,6 +559,62 @@ def check_loops(rom):
                 assert window(candidate,g+10,g+20).std() < 100, (number,f)
         print("BGM",number,"two loops",end-begin,"refreshes, mean similarity",round(np.mean(scores),3))
         assert len(scores) == (66,47,65,31,37,18)[number-1] and np.mean(scores) > .92
+    check_scene_scores(rom,base,offsets)
+    check_wave_output(rom,base,offsets)
+
+
+def check_scene_scores(rom,base,offsets):
+    """Compare both score starts outside Sound Test, including delayed starts."""
+    code = ["5 input B","25 input","5 input D","25 input"]*3+["1820 input"]
+    ending = ["5 input R","25 input","5 input B","25 input"]*3+["1820 input"]
+    over = (replay_cart.HERE/"game-over.txt").read_text().splitlines()
+    intro = ["1650 input"]
+    for name,cart,gba,order in (
+            ("intro",intro,intro,[1]),
+            ("ending",code,SKIP+ending,[1,5,1]),
+            ("game-over",over,SKIP+batman_tape("game-over"),[1,2,6])):
+        out = replay_cart.ROOT/"build/batman-robin"/uuid4().hex
+        try:
+            tape = [" ".join([n,"input",*k]) for n,_,*k in map(str.split,cart)]
+            replay_cart.replay(tape,out,scores=True,license_card=name=="intro")
+            with (out/"scores.csv").open(newline="") as stream:
+                rows = list(csv.DictReader(stream))
+        finally:
+            if out.exists():
+                shutil.rmtree(out)
+        # 20:5BBA and 5C4A store the initial pointers for each part.
+        starts = {(0x5245,0x52bd):1,(0x5374,0x53d7):2,
+                  (0x5635,0x56c8):5,(0x5452,0x5476):6}
+        parts = [[],[]]
+        for i,row in enumerate(rows):
+            if row["pc"] not in ("5bba","5c4a") or row["address"] not in ("016a","016c"):
+                continue
+            voice = int(row["pc"]=="5c4a")
+            parts[voice].append((int(row["frame"])-(1513 if name=="intro" else 1668),
+                                 int(row["value"]+rows[i+1]["value"],16)))
+        source = []
+        for (f,a),(g,b) in zip(*parts,strict=True):
+            assert abs(f-g)<=1
+            source.append((f,starts[a,b]))
+        actual = []
+        previous = None
+        def observe(frame,memory):
+            nonlocal previous
+            addr = memory[0x02000000]
+            song,delay = unpack_from("<II",ctypes.string_at(addr+684,8))
+            ptr = tuple(ctypes.c_uint32.from_address(addr+p).value for p in (700,728))
+            if song and not delay and ptr != previous:
+                first = tuple(0x08000000+base+offsets[19+song+6*v]+8 for v in range(2))
+                if ptr == first:
+                    actual.append((frame,song))
+            previous = ptr
+        mgba.run(rom,gba,probe=observe)
+        def changes(seq):
+            return [(f,s) for i,(f,s) in enumerate(seq) if not i or s!=seq[i-1][1]]
+        assert [s for _,s in changes(source)] == order
+        for (f,s),(g,t) in zip(changes(source),changes(actual),strict=True):
+            assert s==t and abs(f-g)<=1, (name,source,actual)
+        print(name,"score starts, cartridge",source,"GBA",actual)
 
 
 def check_mix(rom):
@@ -500,6 +659,31 @@ def check_mix(rom):
     for n in (2519,2542):
         assert any(n <= f+1668 < n+20 for f in overlap), n
     print("Both music voices and FIFO B matched through the two-hit fight")
+
+    # Pause after both FIFOs become audible on the first throw. The DMA
+    # bank already queued when Start is sampled takes one refresh to drain.
+    prefix = SKIP+batman_tape("jump")[:17]+["6 input R","44 input"]
+    def pause_trace(tail):
+        state = {}
+        def observe(frame,memory):
+            if frame < 825:
+                return
+            base = memory[0x02000000]
+            bank = ctypes.c_uint32.from_address(base+672).value ^ 1
+            state[frame] = (ctypes.string_at(base+684,92),
+                            ctypes.string_at(base+336*bank,304),
+                            ctypes.string_at(base+784+336*bank,304))
+        mgba.run(rom,prefix+tail,probe=observe)
+        return state
+    control = pause_trace(["46 input"])
+    paused = pause_trace(["6 input START","30 input","6 input START","40 input"])
+    assert paused[825] == control[825] and all(map(any,control[825][1:]))
+    for f in range(827,862):
+        assert paused[f] == (control[825][0],bytes(304),bytes(304)), f
+    assert paused[862][1:] == (bytes(304),bytes(304))
+    for f in range(863,908):
+        assert paused[f] == control[f-36], f
+    print("Both FIFOs silent for 36 refreshes and matched uninterrupted playback on resume")
 
 
 def check_signal(rom):

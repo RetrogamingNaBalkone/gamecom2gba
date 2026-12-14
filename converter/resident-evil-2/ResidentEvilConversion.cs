@@ -94,10 +94,10 @@ internal static class ResidentEvilConversion
         string path = Path.Combine(directory, "resident-evil-2.gba");
         if (String.Equals(input,path,StringComparison.OrdinalIgnoreCase))
             throw new IOException("Input and output must be different files.");
-        string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        string temp = null;
         try
         {
-            using (var file = new FileStream(temp, FileMode.CreateNew, FileAccess.Write))
+            using (var file = Program.CreateTemporary(path, out temp))
             using (var output = new BinaryWriter(file))
             {
                 using (var runtime = Assembly.GetExecutingAssembly().GetManifestResourceStream("resident-evil-2"))
@@ -116,21 +116,27 @@ internal static class ResidentEvilConversion
                     WriteTitle(cart, output, i);
                 }
                 offsets[5] = (uint)(file.Position - header);
+                Diagnostics.Stage = "Building Resident Evil 2 cutscenes";
                 output.Write(Cinematics.Build(cart));
                 while ((file.Position & 3) != 0) output.Write((byte)0);
                 offsets[6] = (uint)(file.Position - header);
+                Diagnostics.Stage = "Building Resident Evil 2 rooms and actors";
                 StreetAssets.Write(cart, output);
                 while ((file.Position & 3) != 0) output.Write((byte)0);
                 offsets[7] = (uint)(file.Position - header);
+                Diagnostics.Stage = "Building Resident Evil 2 inventory and fonts";
                 Inventory.Write(cart, output,systemBios);
                 while ((file.Position & 3) != 0) output.Write((byte)0);
                 offsets[8] = (uint)(file.Position - header);
+                Diagnostics.Stage = "Building Resident Evil 2 audio";
                 WriteAudio(cart, output);
                 while ((file.Position & 3) != 0) output.Write((byte)0);
                 offsets[9] = (uint)(file.Position - header);
+                Diagnostics.Stage = "Building Resident Evil 2 campaign";
                 Campaign.Write(cart, output);
                 while ((file.Position & 3) != 0) output.Write((byte)0);
                 offsets[10]=(uint)(file.Position-header);
+                Diagnostics.Stage = "Building Resident Evil 2 switch graphics";
                 WriteSwitch(cart,output);
                 file.Position = header;
                 foreach (var offset in offsets) output.Write(offset);
@@ -138,6 +144,6 @@ internal static class ResidentEvilConversion
             Program.Publish(temp,path);
             Console.WriteLine(path);
         }
-        finally { File.Delete(temp); }
+        finally { if (temp != null) File.Delete(temp); }
     }
 }

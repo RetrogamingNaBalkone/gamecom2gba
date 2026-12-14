@@ -1618,7 +1618,7 @@ static void ascend(StreetState *st, int dy) {
     st->y -= dy-pan;
 }
 
-static void air_step(StreetState *st, unsigned keys) {
+static void air_motion(StreetState *st, unsigned keys, int takeoff) {
     int previous = st->action;
     int old_feet = st->floor_y+st->y-floor_anchor(st,previous);
     const uint8_t *moves = trajectories()+464;
@@ -1703,7 +1703,9 @@ static void air_step(StreetState *st, unsigned keys) {
         unsigned dx = st->action == 52 ? 4 : st->action == 94 ? 6 : 2;
         if (dx > st->travel) dx = st->travel;
         st->travel -= dx;
-        int patrol = horizontal(st,st->facing_left ? -(int)dx : (int)dx);
+        // 21:7295 -> 6D31 reads +20 directly at 22:8EA5 (pose 52).
+        // Only inherited travel (6D42, 72DB) takes its sign from CF.2.
+        int patrol = horizontal(st,st->facing_left && !takeoff ? -(int)dx : (int)dx);
         if (st->action == 52) {
             // A fixed patrol can pin the hero from takeoff. Edge
             // actors and terrain retain the ordinary travel cycle.
@@ -1741,6 +1743,10 @@ static void air_step(StreetState *st, unsigned keys) {
             camera_y(st,descent);
         } else st->y += descent;
     }
+}
+
+static void air_step(StreetState *st, unsigned keys) {
+    air_motion(st,keys,0);
 }
 
 static void hook_step(StreetState *st) {
@@ -2039,7 +2045,7 @@ static int hero_action(StreetState *st, unsigned keys) {
             st->y = floor_anchor(st,st->action);
             st->rise = 256-moves[28];
             st->travel = moves[27];
-            air_step(st,0);
+            air_motion(st,0,1);
             if (!(keys & EARLY_JUMP)) air_step(st,0);
         } else {
             const uint8_t *strike = tables+3*(2*64);

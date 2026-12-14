@@ -25,7 +25,7 @@ No game data is included. You supply the ROM, and the converter checks that it i
 ## Quick start
 
 1. Get `gamecom2gba.exe` (Windows). To build it yourself, see the [development notes](docs/duke3d/duke-nukem-3d-development.md#build-the-converter-on-windows).
-2. Run it with your cartridge dump. A ZIP or a raw ROM both work:
+2. Drag one game.com ZIP, TGC or BIN onto the EXE, or run it from PowerShell. For example:
 
    ```powershell
    .\gamecom2gba.exe "Duke Nukem 3D (USA).zip"
@@ -39,13 +39,23 @@ For Batman & Robin, use your US cartridge dump. Add the US external BIOS to pres
 .\gamecom2gba.exe "Batman & Robin (USA).zip" "[BIOS] Tiger Game.com (USA) (External).zip"
 ```
 
-For Resident Evil 2, pass your US cartridge dump to the same converter. It writes `resident-evil-2.gba` next to the executable. See the game guides for controls and tested routes.
+For Resident Evil 2, the US cartridge alone creates `resident-evil-2.gba`. The optional US external BIOS supplies the original document font. The supported ROM is 2,097,152 bytes with SHA-256 `80d449b89d02ba07ec386c54724e02033eb5373cb6621d5762f7184029ff2cac`. Check the extracted file, not the ZIP.
 
 For Indy 500, pass your US cartridge dump and US external BIOS, in that order. The converter writes `indy-500.gba`. [Build and input details](docs/indy-500/indy-500.md#native-rewrite)
 
 For Mortal Kombat Trilogy, pass your US cartridge dump to create `mortal-kombat-trilogy.gba`. [Controls and verification](docs/mortal-kombat-trilogy/port.md)
 
 For Sonic Jam, pass your US cartridge dump. No BIOS is required. The converter writes `sonic-jam.gba`; see the port guide for the isolated Sonic build and current verified ROM.
+
+## If conversion fails
+
+When you drag a file onto the EXE, the error window stays open until you press a key. The message tells you which step failed.
+
+- **Unsupported dump** — compare the displayed size and SHA-256 with your original dump. Renaming a file does not change its hash.
+- **Multiple games in one ZIP** — extract the game you want and drag that file onto the EXE. For an unreadable archive, try extracting it first.
+- **Cannot save** — close any emulator using the old GBA file and check its Read-only setting. Try a short, writable folder for the EXE and the input files.
+
+For a bug report, include the latest `gamecom2gba-error.log` beside the EXE. If that location is unavailable, the converter prints the alternate log path in the Windows temporary folder. Review the log for private paths before sharing it. Please leave out ROMs and BIOS files.
 
 ## Choose a palette
 

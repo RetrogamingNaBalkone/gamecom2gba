@@ -277,17 +277,21 @@ def check_landing(builds, wait):
 
     out = replay_cart.ROOT / "build/batman-robin" / uuid4().hex
     expected = {}
-    pictures, timers = {}, {}
+    pictures, timers, feet, hero = {}, {}, {}, {}
     try:
         replay_cart.replay(steps+kick("C","D")+["1 move"]*65,out)
         for path in sorted(out.glob("*-move.ram")):
             n = int(path.name[:6])
             ram = path.read_bytes()
             expected[n] = (unpack_from(">H",ram,0x2b2)[0],ram[0xcc],ram[0x2c0])
+            feet[n] = (unpack_from(">HH",ram,0xc4),unpack_from(">H",ram,0x2ba)[0])
+            if not wait and n == 2480:
+                assert (ram[0x210],ram[0x21d]) == (6,0)
             if ram[0xcc] == 10 and ram[0x21d] >= 96:
                 timers[expected[n][0]] = ram[0x210]
             with Image.open(path.with_suffix(".png")) as image:
                 pictures[n] = image.crop((34,60,164,150)).tobytes()
+                hero[n] = image.crop((34,36,96,150)).tobytes()
     finally:
         if out.exists():
             rmtree(out)
@@ -300,11 +304,34 @@ def check_landing(builds, wait):
             times += [hit,next(n for n in states if n>hit and states[n]==(348,1,19))]
         return times
     original = anchors(expected)
+    def descent(states, geometry, events):
+        path = []
+        for n in range(events[0],events[-1]+1):
+            y,pose,hp = states[n]
+            camera,bottom = geometry[n]
+            assert camera == (0,239) and bottom <= 389, (n,states[n],geometry[n])
+            if n >= events[1]:
+                assert bottom == 389, (n,states[n],bottom)
+            record(path,n,(y,pose,hp,bottom))
+        return [row for _,row in path]
+    reference = descent(expected,feet,original)
+    # Tigerbyte can sample 021D before the first six-pixel descent.
+    # With no wait, frame 2480 has timer 6 and 021D=0 at the apex.
+    if not wait:
+        assert original[0] == 2480 and reference[0] == (311,10,20,342)
+        reference = reference[1:]
     assert timers == {317:5,323:4,329:3,335:2,341:1}, timers
     for palette, rom, lut in builds:
+        # street.h floor_anchor, Batman facing right. Read the actual sprite
+        # heights so a bad pose offset cannot hide behind an in-range anchor.
+        limits = pack("<4H",800,2300,65535,2290)
+        assert rom.count(limits) == 1
+        poses = rom.index(limits)+8
+        scene = poses-341*4  # street.h POSE_DATA, in 32-bit words
         offset = None
         for tap in (("",) if wait else ("","A","B")):
             states,frames,counts = {},{},{}
+            geometry,visible = {},{}
             def observe(frame,memory):
                 nonlocal offset
                 n = frame+1668
@@ -317,18 +344,32 @@ def check_landing(builds, wait):
                     assert ram.count(marker) == 1
                     offset = ram.index(marker)
                 s = unpack_from("<189i",ctypes.string_at(base+offset,756))
-                assert s[8] == 389 and s[1] < 160, (palette,n,s[:9])
+                assert s[8] == 389 and 0 < s[1] < 160, (palette,n,s[:9])
                 states[n] = (s[1]+s[7],s[4],s[182])
+                if n in expected:
+                    assert not s[2] and not s[178]
+                    sprite = rom[poses+2*s[4]-1]
+                    height = rom[scene+unpack_from("<I",rom,scene+4*sprite)[0]+1]
+                    bottom = s[1]+s[7]-rom[poses+201+2*sprite]+height
+                    geometry[n] = ((s[3],s[7]),bottom)
                 if s[4] == 10 and s[1]+s[7] <= 347:
                     counts[s[1]+s[7]] = s[188]
             def capture(frame,video):
                 n = frame+1668
                 if n in expected:
-                    frames[n] = lut[np.frombuffer(video[2],"<u2").reshape(160,240)[60:150,54:184]].tobytes()
+                    lcd = np.frombuffer(video[2],"<u2").reshape(160,240)
+                    frames[n] = lut[lcd[60:150,54:184]].tobytes()
+                    visible[n] = lut[lcd[36:150,54:116]].tobytes()
             tail = ["9 input","1 input "+tap,"55 input"]
             mgba.run(rom,["220 input","5 input A","75 input"]+steps+kick("A","B")+tail,
                      probe=observe,video_probe=capture)
             observed = anchors(states)
+            actual = descent(states,geometry,observed)
+            assert actual == reference, (palette,wait,actual,reference)
+            if not tap:
+                for src,dst,events in ((visible,hero,observed),(hero,visible,original)):
+                    for n in range(events[0]-1,events[-1]+3):
+                        assert any(src[n] == dst[k] for k in range(n-2,n+3)), (palette,wait,n)
             assert counts == timers, (palette,counts,timers)
             assert abs(observed[1]-original[1]) <= 1
             for a,b in zip(original,observed,strict=True):

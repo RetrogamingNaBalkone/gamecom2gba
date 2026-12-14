@@ -19,8 +19,22 @@ internal static class Program
     static readonly Cartridge SystemFontBios = new Cartridge("game.com US external BIOS",262144,
         "4cade226b44f09ebf5897b137d5564e5579b4d11b23dcabacd308fb0d18e7077");
 
+    internal static FileStream CreateTemporary(string destination, out string temporary)
+    {
+        temporary = null;
+        Diagnostics.Stage = "Creating " + Path.GetFileName(destination);
+        if (File.Exists(destination) && (File.GetAttributes(destination) & FileAttributes.ReadOnly) != 0)
+            throw new IOException("The existing output is read-only. Move it or clear Read-only in Properties.");
+        string path = Path.Combine(Path.GetDirectoryName(destination), Path.GetRandomFileName());
+        var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
+        temporary = path;
+        Diagnostics.Stage = "Building " + Path.GetFileName(destination);
+        return stream;
+    }
+
     internal static void Publish(string temporary,string path)
     {
+        Diagnostics.Stage = "Saving " + Path.GetFileName(path);
         for (int attempt=0;;attempt++) {
             try {
                 if (File.Exists(path)) File.Replace(temporary,path,null,ignoreMetadataErrors: true);
@@ -48,6 +62,13 @@ internal static class Program
 
     static int Main(string[] args)
     {
+        int result = Run(args);
+        if (result != 0) Diagnostics.KeepErrorVisible();
+        return result;
+    }
+
+    static int Run(string[] args)
+    {
         try
         {
             if (args.Length == 1 && args[0] == "--list-palettes") { Palette.List(); return 0; }
@@ -55,21 +76,31 @@ internal static class Program
             var files = new System.Collections.Generic.List<string>();
             Palette palette = null;
             for (int i = 0; i < args.Length; i++) {
+                if (args[i] == "--") { while (++i < args.Length) files.Add(args[i]); break; }
                 if (args[i] == "--palette") {
                     if (palette != null) throw new ArgumentException("Specify --palette only once.");
-                    if (++i == args.Length || args[i].StartsWith("--") || String.IsNullOrWhiteSpace(args[i]))
+                    if (++i == args.Length || args[i].StartsWith("--", StringComparison.Ordinal) || String.IsNullOrWhiteSpace(args[i]))
                         throw new ArgumentException("Missing value after --palette.");
                     palette = Palette.Parse(args[i]);
-                } else if (args[i].StartsWith("--")) {
+                } else if (args[i].StartsWith("--", StringComparison.Ordinal)) {
                     throw new ArgumentException("Unexpected option: " + args[i]);
                 } else files.Add(args[i]);
             }
             args = files.ToArray();
-            if (args.Length < 1 || args.Length > 2) { Usage(Console.Error); return 2; }
+            if (args.Length < 1 || args.Length > 2) {
+                Console.Error.WriteLine(args.Length == 0
+                    ? "Drag a game.com ZIP, TGC or BIN onto gamecom2gba.exe to convert it."
+                    : "Convert one game at a time. Only the external BIOS can be added as a second file.");
+                Usage(Console.Error);
+                return 2;
+            }
+            Diagnostics.Stage = "Opening the cartridge";
             string input = Path.GetFullPath(args[0]);
             string directory = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
             Cartridge identified;
             byte[] cart = Cartridge.Open(input, out identified, Duke, ResidentEvil, Indy500, SonicJam, MortalKombat, Batman);
+            Diagnostics.Game = identified.Title;
+            Diagnostics.Stage = "Converting " + identified.Title;
             palette = palette ?? Palette.Original;
             Console.WriteLine("Palette: " + palette);
             if (identified == Batman) {
@@ -118,7 +149,7 @@ internal static class Program
         }
         catch (Exception error)
         {
-            Console.Error.WriteLine(error.Message);
+            Diagnostics.Report(error);
             if (error is ArgumentException) Usage(Console.Error);
             return 1;
         }
