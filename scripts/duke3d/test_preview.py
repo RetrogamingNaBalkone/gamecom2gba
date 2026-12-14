@@ -682,6 +682,7 @@ def main():
     parser.add_argument("cartridge", type=Path, help="Duke USA ZIP")
     parser.add_argument("--core", default=os.environ.get("MGBA_LIBRETRO"))
     parser.add_argument("--reference", type=Path, help="reference.c executable")
+    parser.add_argument("--converter", type=Path, default=ROOT / "dist/duke3d/gamecom2gba.exe")
     parser.add_argument("--bios-dir", type=Path, help="directory containing the two game.com BIOS ZIPs")
     args = parser.parse_args()
     core = args.core or next((Path(os.environ["LOCALAPPDATA"]) / "Programs/mGBA")
@@ -697,13 +698,14 @@ def main():
     with preview_directory() as work:
         converter_dir = work / "converter"
         converter_dir.mkdir()
-        exe = Path(shutil.copy2(ROOT / "dist/duke3d/gamecom2gba.exe", converter_dir))
+        exe = Path(shutil.copy2(args.converter, converter_dir))
         outputs = [converter_dir / f"duke3d-{count}-maps.gba" for count in (12, 15)]
         raw = work / "renamed.bin"
         raw.write_bytes(data)
         result = subprocess.run([exe, args.cartridge.resolve()], cwd=work, check=True,
                                 capture_output=True, text=True)
-        assert result.stdout.splitlines() == [str(path) for path in outputs]
+        assert result.stdout.splitlines()[0].startswith("Palette: original ")
+        assert result.stdout.splitlines()[1:] == [str(path) for path in outputs]
         expected, extended = (path.read_bytes() for path in outputs)
         flags = campaign_offset(expected) + 4 * (15 + 5)
         assert expected[flags:flags+4] == bytes(4)
@@ -835,6 +837,14 @@ def main():
                         fields=dict(pair.split("=") for pair in line.split()[1:])
                         hits.append(tuple(int(fields[key]) for key in ("frame","type","health","armor")))
                 assert hits==expected_hits, (scenario,hits)
+                if scenario=="stand still":
+                    screens=[line for line in run.stderr.decode().splitlines() if line.startswith("screen ")]
+                    first=next(i for i,line in enumerate(screens) if line.endswith("pal=90"))
+                    assert screens[first:first+3]==[
+                        "screen frame=4668 pc=5cb1 pages=02 pal=90",
+                        "screen frame=4668 pc=5cb1 pages=01 pal=90",
+                        "screen frame=4693 pc=5cb1 pages=01 pal=e4"]
+                    assert not any("pal=90" in line for line in screens if int(line.split()[1][6:])>=5473)
                 if "GAMECOM_TRACE_ACTOR_MOTION" in trace:
                     for snapshot in ["motion 4345 2 3 2 138 4 0", "motion 4448 2 7 34 98 4 0",
                                      "motion 4579 2 10 32 178 4 0", "motion 4731 2 2 22 178 2 1"]:

@@ -35,6 +35,12 @@ The Duke runtime draws walls and the bezel on BG0, doors on BG1, and scenery on 
 
 On the original opening street, the reference measured 16–17 display intervals between pistol shots and 78 across a reload. In the one-step-forward combat replay, both versions matched the damage from all 11 hits and the 50-frame interval between the first two hits. The first GBA hit arrived nine frames later in that replay. The port has also been checked on physical GBA hardware.
 
+### Damage flash (issue #3)
+
+Start a new game with the default episode and skill, skip the level card and stand still. In Tigerbyte, the first strike (`22:649D`, damage calculation at `22:6B3E`) takes health from 100 to 91 at frame 4667. At 4668 the cartridge copies the entire 200×160 display to the other VRAM page and back with DMA palette `90` on both passes. Each pass maps shade indices to `0,0,1,2`. Together they produce `0,0,0,1`. Normal drawing resumes at 4693. Picking up armor gives the same 25-frame effect at 4456–4480 (95 health, 96 armor). The two simultaneous hits at 5372 produce one flash. The fatal pair at 5473 produces none.
+
+The GBA runtime remaps BG and OBJ colors during VBlank. It leaves transparency and both side strips intact. In the mGBA gameplay replay, health drops at frame 461 and the flash is visible at 463–487. The previous build kept all four shades. The test in `scripts/check_palette_frames.py` checks both campaigns with the original, grayscale and diagnostic palettes. Physical GBA verification of this effect is pending.
+
 ## Inspect the original cartridge in Ghidra
 
 Install the partial `SM8500:BE:16:cart` processor module from `analysis/SM8500` in Ghidra's `Processors/SM8500` directory. Compile `data/languages/sm8500.slaspec` with Ghidra's `sleigh` tool, placing the compiled `sm8500.sla` next to `sm8500.ldefs`. From the repository root:

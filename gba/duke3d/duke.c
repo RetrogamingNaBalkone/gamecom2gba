@@ -458,6 +458,17 @@ static int corridor_step_clear(const struct Encounter *enc,const struct Enemy *e
    display periods. Two attackers therefore repeat more slowly than one. */
 enum { CLOSE_ATTACK_PERIOD=27600, HIT_PAUSE=7950 };
 
+/* Two full-screen DMA passes with DMPL=0x90 each brighten by one shade.
+   Keep transparent index 0 and the bezel at indices 5+ untouched. */
+static void damage_palette(int active) {
+    const uint16_t *palette=(const uint16_t *)assets;
+    for (unsigned i=1;i<=4;i++) {
+        uint16_t color=palette[active ? (i==4 ? 2 : 1) : i];
+        REG16(0x05000000+2*i)=color;
+        REG16(0x05000200+2*i)=color;
+    }
+}
+
 static unsigned random_with_carry(struct Encounter *enc,unsigned depth,unsigned carry) {
     unsigned hi=(enc->seed>>8)&255, rotated=((hi<<1)&255)|carry;
     unsigned sum=(enc->seed&255)+rotated+(hi>>7);
@@ -1402,6 +1413,8 @@ void play(void) {
     const uint32_t *exit_view=0;
     unsigned death_time=0;
     unsigned hurt_pause=0;
+    unsigned flash_ticks=0;
+    int flash_pending=0;
     unsigned taunt_time=0,taunt_seed=0;
     const uint8_t *rooms=campaign+levels[1+position.level];
     unsigned room_count=*(const uint32_t *)rooms;
@@ -1446,6 +1459,14 @@ void play(void) {
         }
         unsigned dt = (uint16_t)(now - previous);
         previous = now;
+        if (flash_pending) {
+            damage_palette(1);
+            flash_pending=0;
+            flash_ticks=25*70224/256; /* 25 display periods in Timer 2 ticks */
+        } else if (flash_ticks) {
+            flash_ticks=dt<flash_ticks ? flash_ticks-dt : 0;
+            if (!flash_ticks) damage_palette(0);
+        }
         sound_tick(dt);
         unsigned keys = ~REG16(0x04000130) & 1023;
         if (entering) {
@@ -1595,7 +1616,10 @@ void play(void) {
                 changed|=advance_street(&atlas,&encounter,room,position.lane,position.depth,elapsed);
                 changed|=close_attacks(&encounter,&inventory,position.lane,position.depth,elapsed,room[0]>1,skill);
             }
-            if (inventory.health && inventory.health<health) sample(MONSTER_FX,9);
+            if (inventory.health && inventory.health<health) {
+                flash_pending=1;
+                sample(MONSTER_FX,9);
+            }
             if (room[0]>1 && inventory.health<health) hurt_pause=HIT_PAUSE;
             if (!inventory.health) {
                 stop_music();

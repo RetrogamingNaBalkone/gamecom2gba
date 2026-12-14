@@ -96,6 +96,9 @@ static uint8_t trace_read(void *context, uint16_t address) {
 
 static void combat_write(void *context, uint16_t address, uint8_t value) {
     const uint8_t *r = machine.bus.ram;
+    if (address==0x34 && value==0x81 && r[0x38]==199 && r[0x37]==159)
+        fprintf(stderr,"screen frame=%d pc=%04x pages=%02x pal=%02x\n",
+                frame_number,machine.cpu.pc,r[0x3d],r[0x3b]);
     if (address==0x208 && r[0x27]==0x22 && machine.cpu.pc==0x6c04) {
         unsigned actor=(unsigned)r[0xe4]*256+r[0xe5];
         if (actor>=0x224 && actor<0x2fc)

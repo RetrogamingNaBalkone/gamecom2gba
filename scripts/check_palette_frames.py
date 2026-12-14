@@ -58,6 +58,9 @@ def routes(game):
                                  for step in ("4 input " + key, "4 menu")] + [
             "170 play", "6 input START", "68 pause", "6 input START", "30 resume",
             "110 walk UP", "65 fire B", "85 strafe RIGHT"]
+        yield ["1000 opening"] + [step for key in ["START"] + ["A"] * 5
+                                 for step in ("4 input " + key, "4 menu")] + [
+            "60 card", "2 input START", "1258 damage"]
     elif game == "resident-evil-2":
         yield ["2092 intro", "8 input A", "97 menu", "5 input A", "43 street", "95 walk RIGHT",
                "6 input START", "55 inventory", "6 input START", "30 resume", "390 walk RIGHT"]
@@ -131,6 +134,12 @@ def compare(game, title, args, palettes, matrix):
                 blank = np.all(raw == 0xffdf, axis=1)
                 normalized[blank] = 6
                 lcd = normalized[:, 20:220]
+                if game == "duke3d" and number == 1:
+                    elapsed = frame - 1049
+                    if 450 <= elapsed <= 500 or 1268 <= elapsed <= 1295:
+                        expected = 1 if 463 <= elapsed < 488 else 3
+                        assert lcd.max() == expected and lcd[136:].max() == expected, (
+                            title, directory, elapsed, lcd.max(), lcd[136:].max())
                 assert lcd[~blank].max(initial=0) <= 3, (title, directory, frame, np.unique(raw[:, 20:220]))
                 # Compare the bezel literally, even if a game color matches a logo.
                 normalized[:, :20] = normalized[:, 220:] = 0
