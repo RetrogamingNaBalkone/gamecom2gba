@@ -25,6 +25,27 @@ internal sealed class TileAtlas
         return id;
     }
 
+    // Text BG entries can reuse a 4bpp tile with its hardware flip bits.
+    // The returned value is a screen entry, not a byte offset or a tile ID.
+    internal int TextEntry(byte[] tile)
+    {
+        if (tile.Length != 32) throw new ArgumentException("Expected a 4bpp tile");
+        int id;
+        if (lookup.TryGetValue(Convert.ToBase64String(tile),out id)) return id;
+        var flipped = new byte[32];
+        for (int flags = 1; flags <= 3; ++flags) {
+            for (int i = 0; i < 32; ++i) {
+                int x = (flags & 1) != 0 ? 3 : 0;
+                int y = (flags & 2) != 0 ? 28 : 0;
+                byte pair = tile[i ^ x ^ y];
+                flipped[i] = x == 0 ? pair : (byte)((pair << 4) | (pair >> 4));
+            }
+            if (lookup.TryGetValue(Convert.ToBase64String(flipped),out id))
+                return id | (flags << 10);
+        }
+        return Add(tile);
+    }
+
     internal int AddOffset(byte[] data)
     {
         return offsets[Add(data)];

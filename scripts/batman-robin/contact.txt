@@ -1,0 +1,44 @@
+5 input A
+100 batman
+5 input A
+35 equip
+5 input UP
+25 start
+5 input A
+100 card
+80 card
+15 init
+10 init
+10 init
+10 init
+10 init
+10 init
+20 idle
+30 idle
+72 input RIGHT
+1 contact0 RIGHT
+1 contact1 RIGHT
+1 contact2 RIGHT
+1 contact3 RIGHT
+1 contact4 RIGHT
+1 contact5 RIGHT
+1 contact6 RIGHT
+1 contact7 RIGHT
+1 contact8 RIGHT
+1 contact9 RIGHT
+1 contact10 RIGHT
+1 contact11 RIGHT
+1 contact12 RIGHT
+1 contact13 RIGHT
+1 contact14 RIGHT
+1 contact15 RIGHT
+1 contact16 RIGHT
+1 contact17 RIGHT
+1 contact18 RIGHT
+1 contact19 RIGHT
+1 contact20 RIGHT
+1 contact21 RIGHT
+1 contact22 RIGHT
+1 contact23 RIGHT
+24 hold RIGHT
+30 release

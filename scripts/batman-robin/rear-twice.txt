@@ -1,0 +1,258 @@
+5 input A
+100 input
+5 input A
+35 input
+5 input UP
+25 input
+5 input A
+295 init
+6 input A
+20 input
+6 input B
+138 input
+6 input B
+234 input
+18 input RIGHT
+6 input B
+114 input
+6 input B
+246 input
+6 input B
+204 input
+6 input D
+33 input
+6 input D
+78 input
+294 input RIGHT
+6 input B
+228 input
+6 input B
+120 input
+30 input LEFT
+42 input DOWN
+150 input RIGHT
+9 input DOWN
+6 input DOWN C
+36 input
+39 input RIGHT
+6 input D
+33 input
+6 input D
+33 input
+6 input D
+33 input
+6 input D
+21 input
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait
+1 wait

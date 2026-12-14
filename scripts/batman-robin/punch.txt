@@ -1,0 +1,43 @@
+5 input A
+100 batman
+5 input A
+35 equip
+5 input UP
+25 start
+5 input A
+100 card
+80 card
+15 init
+10 init
+10 init
+10 init
+10 init
+10 init
+20 idle
+30 idle
+1 move D
+1 move D
+1 move D
+1 move D
+1 move D
+1 move D
+1 move D
+1 move D
+1 move D
+1 move D
+1 move D
+1 move D
+1 recovery
+1 recovery
+1 recovery
+1 recovery
+1 recovery
+1 recovery
+1 recovery
+1 recovery
+1 recovery
+1 recovery
+1 recovery
+1 recovery
+1 recovery
+1 recovery

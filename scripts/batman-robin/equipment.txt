@@ -1,0 +1,31 @@
+5 input A
+100 batman
+5 input A
+35 equip
+5 input A
+25 one
+5 input DOWN
+25 second
+5 input A
+25 two
+5 input DOWN
+25 third
+5 input A
+25 full
+5 input UP
+25 second
+5 input A
+25 remove
+5 input UP
+25 first
+5 input UP
+25 done
+5 input A
+15 flash
+15 flash
+15 flash
+15 flash
+15 flash
+25 transition
+50 stage
+100 street

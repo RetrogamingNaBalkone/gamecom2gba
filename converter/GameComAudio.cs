@@ -12,7 +12,7 @@ internal static class GameComAudio
     };
 
     internal static void WriteSample(byte[] cart, int p, BinaryWriter output, int initialIndex=0,
-                                     int trailingBytes=0)
+                                     int trailingBytes=0, Func<int,int> extendedStep=null)
     {
         int end=checked(p+((cart[p]*256+cart[p+1])*256+cart[p+2])+trailingBytes);
         if (end < p+3 || end > cart.Length) throw new InvalidDataException("Invalid ADPCM sample length.");
@@ -23,6 +23,13 @@ internal static class GameComAudio
             int code=(cart[i]>>(half*4))&15, lookup=index|(code>>1);
             int range=lookup>>3,magnitude=lookup&7;
             output.Write((byte)(value^128));
+            if (range >= 8 && extendedStep != null) {
+                int pair=extendedStep(lookup & 127);
+                int amount=pair>>8;
+                value=Math.Min(255,Math.Max(0,value+((code&1)==0 ? amount : -amount)));
+                index=pair&255;
+                continue;
+            }
             int delta=Steps[range,magnitude];
             value=Math.Min(255,Math.Max(0,value+((code&1)==0 ? delta : -delta)));
             int shift=magnitude<2 ? -1 : magnitude<4 ? 0 : magnitude<6 ? 2 : magnitude-3;

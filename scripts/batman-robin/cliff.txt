@@ -1,0 +1,46 @@
+150 climb UP
+162 climb RIGHT
+888 climb UP
+54 climb RIGHT
+610 climb UP
+39 climb LEFT
+84 climb UP
+4 climb LEFT
+190 climb UP
+9 climb
+95 climb UP
+10 climb
+83 climb UP
+102 climb RIGHT
+155 climb UP
+42 climb RIGHT
+320 climb UP
+42 climb LEFT
+250 climb UP
+115 climb UP
+100 climb UP
+42 climb LEFT
+306 climb UP
+44 climb LEFT
+306 climb UP
+102 climb RIGHT
+151 climb UP
+68 climb UP
+44 climb LEFT
+230 climb UP
+44 climb LEFT
+84 climb UP
+44 climb LEFT
+306 climb UP
+332 climb UP
+105 climb RIGHT
+30 climb UP
+45 climb LEFT
+32 climb UP
+4 climb RIGHT
+34 climb
+124 climb UP
+208 climb UP
+54 climb
+160 climb LEFT
+108 climb

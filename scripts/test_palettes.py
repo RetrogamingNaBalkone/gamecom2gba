@@ -60,7 +60,7 @@ def test(exe, work, keep, baseline, only=None):
         if only and game != only:
             continue
         cart = next((ROOT / "originals" / game).glob("*.zip"))
-        files = [cart, bios] if game == "indy-500" else [cart]
+        files = [cart, bios] if game in ("indy-500", "batman-robin") else [cart]
         paths = [work / (title + ".gba") for title in titles]
         indy = game == "indy-500"
         stock = palettes["original"]
@@ -75,7 +75,7 @@ def test(exe, work, keep, baseline, only=None):
         log = subprocess.check_output([exe, *files], text=True)
         assert "Palette: original " + stock in log
         originals = {p: p.read_bytes() for p in paths}
-        if baseline and game != "batman-robin":
+        if baseline and (game != "batman-robin" or (baseline/"batman-robin.gba").is_file()):
             for p, data in originals.items():
                 previous = (baseline / p.name).read_bytes()
                 if indy:

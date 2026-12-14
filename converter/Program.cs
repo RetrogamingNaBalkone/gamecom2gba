@@ -41,7 +41,7 @@ internal static class Program
     {
         writer.WriteLine("Usage: gamecom2gba INPUT.zip|INPUT.tgc|INPUT.bin [EXTERNAL-BIOS.zip|EXTERNAL-BIOS.bin] [--palette NAME|RRGGBB,RRGGBB,RRGGBB,RRGGBB]");
         writer.WriteLine("Creates the GBA image(s) next to the executable. The default palette is original.");
-        writer.WriteLine("Resident Evil 2 can use the US external BIOS for the system font. Indy 500 requires it.");
+        writer.WriteLine("Batman & Robin and Resident Evil 2 can use the US external BIOS for the system font. Indy 500 requires it.");
         writer.WriteLine("Use --list-palettes to see presets. Place --palette anywhere, lightest color first.");
         writer.WriteLine("Example: gamecom2gba game.zip --palette FFFFFF,AAAAAA,555555,000000");
     }
@@ -73,8 +73,15 @@ internal static class Program
             palette = palette ?? Palette.Original;
             Console.WriteLine("Palette: " + palette);
             if (identified == Batman) {
-                if (args.Length != 1) throw new ArgumentException("Batman & Robin takes only a cartridge dump.");
-                BatmanConversion.Write(cart, directory, input, palette);
+                byte[] font = null;
+                if (args.Length == 2) {
+                    Cartridge matched;
+                    string path = Path.GetFullPath(args[1]);
+                    if (String.Equals(path, Path.Combine(directory, "batman-robin.gba"), StringComparison.OrdinalIgnoreCase))
+                        throw new IOException("BIOS input and output must be different files.");
+                    font = Cartridge.Open(path, out matched, SystemFontBios);
+                } else Console.WriteLine("Using cartridge lettering. Supply the US external BIOS for the original system font.");
+                BatmanConversion.Write(cart, directory, input, palette, font);
             } else if (identified == MortalKombat) {
                 if (Assembly.GetExecutingAssembly().GetManifestResourceInfo("mortal-kombat-trilogy")==null)
                     throw new InvalidOperationException("This converter was built without Mortal Kombat Trilogy.");

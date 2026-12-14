@@ -1,0 +1,14 @@
+5 input A
+120 start
+5 input RIGHT
+190 right
+5 input LEFT
+190 left
+5 input RIGHT
+190 right
+5 input A
+35 equip
+5 input UP
+25 start
+5 input A
+65 card

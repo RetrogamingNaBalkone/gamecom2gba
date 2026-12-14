@@ -38,6 +38,8 @@ public class GameComBios extends GhidraScript {
         }
         seed(0x1020, "reset");
         seed(0x20f1, "cartridge_service");
+        // The indirect jump at 3DA0 uses the word selected by service ID.
+        seed(word(0x3da4 + 2 * 0x1c), "service_1c");
         seed(0x2142, "irq_return_2142");
         seed(0x22fa, "kernel_22fa");
         // Follow every immediate call target until no new code appears.

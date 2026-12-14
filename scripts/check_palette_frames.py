@@ -15,6 +15,23 @@ import mgba
 import test_native as indy
 
 
+def batman_tape(name):
+    # Keep tapes in cartridge notation so Tigerbyte replays the same actions.
+    buttons = {"A": "L", "B": "R", "C": "A", "D": "B", "PAUSE": "START"}
+    steps = []
+    gameplay = False
+    for line in (SCRIPTS / "batman-robin" / (name + ".txt")).read_text().splitlines():
+        ticks, label, *keys = line.split()
+        if label in ("init", "loading", "street"):
+            gameplay = True
+        if label == "over":
+            gameplay = False
+        if gameplay:
+            keys = [buttons.get(k, k) for k in keys]
+        steps.append(" ".join([ticks, label, *keys]))
+    return steps
+
+
 def routes(game):
     if game == "indy-500-compat":
         # LCD off at startup, then a DMA fill at the split logo.
@@ -26,7 +43,16 @@ def routes(game):
 
     if game == "batman-robin":
         yield ["1460 menu", "5 input RIGHT", "10 options", "5 input RIGHT", "10 exit", "5 input LEFT", "10 back"]
-        yield ["220 title", "4 input A", "20 menu"]
+        for path in ("options", "heroes", "equipment", "robin",
+                     "lettering", "street", "contact", "avoid", "robin-street",
+                     "jump", "punch", "duck", "throw", "pause", "cycle",
+                     "run-jump", "combo", "jump-strike", "low-strike", "fight", "stagger",
+                     "heavy", "heavy-throw", "patrol-contact", "patrol-throw",
+                     "ranged", "lob-avoid", "wall", "hook-land", "edge", "upper-jump",
+                     "upper-contact", "upper-avoid", "fourth-lift", "balcony-fight", "balcony-throw",
+                     "platform-drop", "balcony-drop", "street-pickup", "double-jump", "roof-get", "life",
+                     "game-over", "again", "street-prop", "rear-twice", "rear-evade"):
+            yield ["220 title", "5 input A", "75 menu"] + batman_tape(path)
     elif game == "duke3d":
         yield ["1000 opening"] + [step for key in ["START"] + ["A"] * 5
                                  for step in ("4 input " + key, "4 menu")] + [
@@ -64,6 +90,19 @@ def pixel(code):
     return (v & 31) << 11 | (v & 992) << 1 | (v >> 10)
 
 
+def check_batman_bezel(frame, raw):
+    # RGB565 from the shared Bezel.Draw masks, B3B4AF case and 292A2A ink.
+    # Only the first two cold boot refreshes precede video initialization.
+    if frame <= 2 and np.all(raw == 0xffdf):
+        return
+    for side, strip, expected in (
+        ("game.com", raw[:, :20], "a1b953bf37f6cf47a8549925640d529ed841832fb7ed5e840cdf170f1badbca4"),
+        ("tiger", raw[:, 220:], "81a16b688b369418929ee0ee5172f6493450c0d191b4f7d4fbda2fd9dfa9c3e8"),
+    ):
+        assert hashlib.sha256(strip.tobytes()).hexdigest() == expected, (
+            "bezel", side, frame, np.unique(strip))
+
+
 def compare(game, title, args, palettes, matrix):
     sources = [(matrix / key, palettes[key]) for key in ("original", "grayscale", "diagnostic")]
     if args.baseline and game == "indy-500":
@@ -85,6 +124,8 @@ def compare(game, title, args, palettes, matrix):
 
             def check(frame, video):
                 raw = np.frombuffer(video[2], "<u2").reshape(160, 240)
+                if game == "batman-robin":
+                    check_batman_bezel(frame, raw)
                 normalized = lut[raw]
                 # Forced blank also covers the bezel. Sonic can switch mid-frame.
                 blank = np.all(raw == 0xffdf, axis=1)

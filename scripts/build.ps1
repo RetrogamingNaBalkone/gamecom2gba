@@ -99,7 +99,8 @@ try {
     $resources += "/resource:$stage/mkt.bin,mortal-kombat-trilogy"
     $sources += @(Get-ChildItem "$root/converter/mortal-kombat-trilogy/*.cs" | ForEach-Object FullName)
     Run $zig @('cc','-target','thumb-freestanding-eabi','-mcpu=arm7tdmi','-O2','-ffreestanding','-Wall','-Werror','-c',"$root/gba/batman-robin/main.c",'-o',"$stage/batman.o")
-    Run $zig @('ld.lld','--oformat=binary','-T',"$root/gba/duke3d/rom.ld","$stage/start.o","$stage/batman.o",'-o',"$stage/batman.bin")
+    Run $zig @('ld.lld','-T',"$root/gba/batman-robin/rom.ld","$stage/start.o","$stage/mkt-div.o","$stage/batman.o",'-o',"$stage/batman.elf")
+    Run $zig @('objcopy','-O','binary',"$stage/batman.elf","$stage/batman.bin")
     Run $fix @("$stage/batman.bin",'-tBATMAN-ROBIN','-cGBAR','-m00')
     $resources += "/resource:$stage/batman.bin,batman-robin"
     $sources += @(Get-ChildItem "$root/converter/batman-robin/*.cs" | ForEach-Object FullName)

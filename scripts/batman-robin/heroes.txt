@@ -1,0 +1,20 @@
+5 input A
+20 batman
+20 pose
+20 pose
+20 pose
+20 pose
+20 pose
+5 input RIGHT
+15 move
+15 move
+15 move
+15 move
+15 move
+15 move
+15 move
+15 robin
+5 input A
+35 select
+40 next
+100 next

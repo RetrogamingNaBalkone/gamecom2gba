@@ -1,0 +1,21 @@
+5 input A
+100 batman
+5 input A
+35 equip
+5 input UP
+25 start
+5 input A
+50 flash
+1 reveal
+1 reveal
+1 reveal
+1 reveal
+1 reveal
+1 reveal
+146 card
+1 load
+1 load
+1 load
+1 load
+1 load
+1 load

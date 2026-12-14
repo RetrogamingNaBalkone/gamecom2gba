@@ -78,7 +78,8 @@ def png(shades, path):
                      + chunk(b"PLTE", palette) + chunk(b"IDAT", zlib.compress(scan)) + chunk(b"IEND", b""))
 
 
-def build(stage, tigerbyte, zig, dma, coverage=False, traffic=False, rtc_carry=False, pcm_latch=False):
+def build(stage, tigerbyte, zig, dma, coverage=False, traffic=False, rtc_carry=False, pcm_latch=False,
+          cpu_diagnostic=None):
     source = tigerbyte / "src"
     executable = stage / "capture.exe"
     sources = sorted((source / "cpu").glob("*.c")) + sorted((source / "sys").glob("*.c"))
@@ -102,7 +103,7 @@ def build(stage, tigerbyte, zig, dma, coverage=False, traffic=False, rtc_carry=F
         shim.write_text(code, encoding="utf-8")
         sources[sources.index(original)] = shim
         compiler.append(f"-I{source / 'sys'}")
-    if coverage or traffic or rtc_carry:
+    if coverage or traffic or rtc_carry or cpu_diagnostic:
         original = source / "cpu/sm8521.c"
         code = original.read_text(encoding="utf-8")
         if coverage or traffic:
@@ -119,6 +120,8 @@ def build(stage, tigerbyte, zig, dma, coverage=False, traffic=False, rtc_carry=F
             code = code.replace(anchor, "uint8_t carry = c->ps1 & FC;\n"
                                 "       ww(c, r, sub16(c, rw(c, r), 1, 0, 1));\n"
                                 "       if (at == 0x21fb) c->ps1 = (c->ps1 & ~FC) | carry; } /* decw */")
+        if cpu_diagnostic:
+            code = cpu_diagnostic(code)
         shim = stage / "sm8521.c"
         shim.write_text(code, encoding="utf-8")
         sources[sources.index(original)] = shim

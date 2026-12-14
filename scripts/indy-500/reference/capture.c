@@ -17,6 +17,7 @@
 static gcsystem_t machine;
 static int current_frame;
 static int trace_through = INT_MAX;
+static int watch_from;
 #ifdef INDY_TRAFFIC
 static FILE *traffic;
 static int traffic_start;
@@ -181,9 +182,11 @@ void capture_pc(uint16_t pc) {
 }
 #endif
 static FILE *dma;
+static int dma_from;
 
 static void record_bus(const char *event, uint16_t address, uint8_t value) {
     const uint8_t *r = machine.bus.ram;
+    if (current_frame < dma_from) return;
     fprintf(dma, "%d,%d,%04x,%s,%04x,%02x", current_frame, machine.bus.cur_cycle,
             machine.cpu.pc, event, address, value);
     for (int i = 0x25; i <= 0x28; ++i) fprintf(dma, ",%02x", r[i]);
@@ -201,7 +204,7 @@ static void capture_write(void *ctx, uint16_t address, uint8_t value) {
     gcbus_write(ctx, address, value);
     if (current_frame > trace_through) return;
     if (dma && (address == 0x30 || address == 0x31)) record_bus("lcd", address, value);
-    if (watchlog && address >= watch0 && address <= watch1) {
+    if (watchlog && current_frame >= watch_from && address >= watch0 && address <= watch1) {
         const uint8_t *r = machine.bus.ram;
         fprintf(watchlog, "%d,%04x,%02x,%02x,%04x,%02x,%d\n", current_frame, machine.cpu.pc,
                 r[0x26], r[0x27], address, value, machine.bus.cur_cycle);
@@ -252,6 +255,8 @@ int main(int argc, char **argv) {
     const char *wspec = getenv("INDY_WATCH");   /* start-end:path */
     if (wspec) {
         char path[1024];
+        const char *from = getenv("INDY_WATCH_FROM");
+        if (from && (sscanf(from, "%d", &watch_from) != 1 || watch_from < 1)) return 2;
         if (sscanf(wspec, "%x-%x:%1023s", &watch0, &watch1, path) != 3) return 2;
         watchlog = fopen(path, "w");
         if (!watchlog) return 1;
@@ -259,6 +264,7 @@ int main(int argc, char **argv) {
         machine.cpu.wr = capture_write;
     }
     if (argv[5][0] != '-') {
+        if (getenv("INDY_DMA_FROM")) dma_from = atoi(getenv("INDY_DMA_FROM"));
         dma = fopen(argv[5], "w");
         if (!dma) return 1;
         fprintf(dma, "frame,cycle,pc,event,address,value,mmu1,mmu2,mmu3,mmu4");

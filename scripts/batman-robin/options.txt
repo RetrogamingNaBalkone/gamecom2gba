@@ -1,0 +1,30 @@
+5 input RIGHT
+20 options
+5 input A
+35 normal
+5 input RIGHT
+20 hard
+5 input RIGHT
+20 nightmare
+5 input RIGHT
+20 easy
+5 input LEFT
+20 nightmare
+5 input DOWN
+20 bgm
+5 input LEFT
+20 bgm6
+5 input RIGHT
+20 bgm1
+5 input DOWN
+20 sound
+5 input A
+50 play
+5 input DOWN
+20 exit
+5 input A
+30 back
+5 input A
+30 reopen
+5 input A
+30 return
