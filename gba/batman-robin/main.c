@@ -213,7 +213,7 @@ void play(void) {
     unsigned ending_frame = 0, campaign_end = 0, resume_card = 0;
     unsigned return_menu = 0, return_ticks = 0, return_delay = 0;
     enum { ENDING, END_WIPE, LICENSE, TITLE, SWEEP, MENU, OPTIONS, HERO, EQUIP, FLASH, CARD, STREET,
-           GAME_OVER, CONTINUE_PROMPT, RESTART, END_CARD, TITLE_REVEAL, SHAFT, CLIMB, VAULT, LIFT, BRIDGE, BOSS_CARD, STAGE_END, NEXT_CARD, YARD, YARD_EQUIP, YARD_OPEN, AIM_REVEAL, REVEAL } state = LICENSE;
+           GAME_OVER, CONTINUE_PROMPT, RESTART, END_CARD, TITLE_REVEAL, SHAFT, CLIMB, VAULT, LIFT, BRIDGE, BOSS_CARD, STAGE_END, NEXT_CARD, YARD, LAST_YARD, AIM_REVEAL, REVEAL } state = LICENSE;
     for (unsigned i = 0; i < sizeof snd; ++i) ((volatile uint8_t *)&snd)[i] = 0;
     timer_start();
     for (;;) {
@@ -273,7 +273,7 @@ void play(void) {
         // starts ten refreshes later. The boss door closes first.
         if ((ticks == 1 && (state == RESTART || state == SHAFT || state == CLIMB ||
              state == VAULT || state == LIFT || state == BRIDGE || state == STAGE_END ||
-             state == YARD || state == YARD_EQUIP)) || (state == BOSS_CARD && ticks == 62)) {
+             state == YARD || state == LAST_YARD)) || (state == BOSS_CARD && ticks == 62)) {
             effect(14);
             if (snd.effect == 14) {
                 snd.gap = 10*BLOCK;
@@ -427,7 +427,7 @@ void play(void) {
                     // Resume after the equipment flash even when 2A:630B
                     // skipped the screen and the hero pose timer is live.
                     ticks = 57;
-                    state = next_stage == 11 ? YARD_OPEN : REVEAL;
+                    state = REVEAL;
                     street.hero = robin;
                     street.ammo[0] = street.ammo[1] = 10;
                     continue;
@@ -796,58 +796,30 @@ void play(void) {
                 }
             }
             continue;
-        } else if (state == YARD_EQUIP || state == YARD) {
+        } else if (state == LAST_YARD || state == YARD) {
             static const uint8_t frames[] = {60,71,78,85,91,97,103,113,119,125,132,139,145,151};
             for (unsigned i = 0; i < sizeof frames; ++i) {
                 if (ticks != frames[i]) continue;
-                if (state == YARD_EQUIP && !i) aim_draw(&street);
+                if (state == LAST_YARD && !i) aim_draw(&street);
                 if (state == YARD && i < 6) recovery_layer(95+i);
                 else yard_wipe(95+(i <= 6 ? i : 13-i));
                 REG(0x48) = 0x1e;
             }
             if (ticks == 104) {
-                if (state == YARD_EQUIP && unlocked) {
-                    aim_start(&street,robin,2);
-                    aim_draw(&street);
-                } else if (state == YARD_EQUIP) {
-                    for (unsigned bg = 0; bg < 4; ++bg) {
-                        REG(8+2*bg) = (maps[bg]<<8) | (chars[bg]<<2) | bg | (bg == 2 ? 0x4000 : 0);
-                        REG(0x10+4*bg) = REG(0x12+4*bg) = 0;
-                    }
-                    next_stage = 11;
-                    music_start(1,0);
-                    row = slots = ticks = 0;
-                    layer(2,47);
-                    draw_equipment(row,slots);
-                    state = EQUIP;
-                    continue;
-                } else {
-                    aim_start(&street,robin,1);
-                    aim_draw(&street);
+                // Skip the cartridge's 2A:630E menu. Match confirming
+                // the default pair without changing the unlock flag.
+                if (state == LAST_YARD && !unlocked) {
+                    street.items = (1u << 1) | (1u << 2);
+                    street.item = 0;
+                    street.ammo[0] = street.ammo[1] = 10;
                 }
+                aim_start(&street,robin,state == LAST_YARD ? 2 : 1);
+                aim_draw(&street);
             }
             if (ticks == 152) {
                 REG(0x48) = 0x17;
                 REG(0) = 0x3740;
-                music_start(state == YARD_EQUIP ? 3 : 2,0);
-                state = STREET;
-                ticks = pending = 0;
-            }
-            continue;
-        } else if (state == YARD_OPEN) {
-            static const uint8_t frames[] = {58,69,75,83,89,97,103};
-            for (unsigned i = 0; i < sizeof frames; ++i)
-                if (ticks == frames[i]) yard_wipe(101-i);
-            if (ticks == 58) {
-                REG(0x48) = 8;
-                aim_start(&street,robin,2);
-                aim_draw(&street);
-            }
-            if (ticks == 60) REG(0x48) = 0x1e;
-            if (ticks == 109) {
-                REG(0x48) = 0x17;
-                REG(0) = 0x3740;
-                music_start(3,0);
+                music_start(state == LAST_YARD ? 3 : 2,0);
                 state = STREET;
                 ticks = pending = 0;
             }
@@ -1212,7 +1184,7 @@ void play(void) {
                     // The yard holds the last drawn pose until the
                     // wipe. Only then does 2A:7B3B see the empty slot.
                     if (street.section == 9) aim_draw(&street);
-                    state = street.section == 9 ? YARD : street.section == 10 ? YARD_EQUIP : STAGE_END;
+                    state = street.section == 9 ? YARD : street.section == 10 ? LAST_YARD : STAGE_END;
                     aim_flash(0);
                     music_start(0,0);
                     ticks = 0;

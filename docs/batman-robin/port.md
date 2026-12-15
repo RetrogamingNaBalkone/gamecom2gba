@@ -6,7 +6,7 @@ Run `py scripts/batman-robin/check_fonts.py build/batman-robin/candidate --matri
 
 ## Verified build
 
-The menu and museum build (`dist/batman-robin.gba`) is 3338520 bytes. Its SHA-256 is `762a256bacbfde0045c0f92a5ea9e068ebb029f8d8f7baa2a733a9e015b17c96`. The US external BIOS was supplied for the original system fonts. The cartridge hash and the Ghidra import procedure are under [Cartridge research](#cartridge-research). Earlier hashes and routes in the research notes below refer to earlier builds.
+The Level 3 build (`dist/batman-robin.gba`) is 3337204 bytes. Its SHA-256 is `d6ae45a3b6caabd9be26bec8c50adbf1a7741763c3021f4a2ae905943c96aa74`. The US external BIOS was supplied for the original system fonts. The cartridge hash and the Ghidra import procedure are under [Cartridge research](#cartridge-research). Earlier hashes and routes in the research notes below refer to earlier builds.
 
 The title and searchlight now take separate A presses. Holding A
 through the first 80 refreshes of the searchlight produces the same
@@ -1020,6 +1020,10 @@ The GBA now initializes both enemy poses and both prop indices to zero in every 
 At 2A:6EAF input polls continue between timer ticks. 2A:6830 changes hand pose every third tick. The two throw slots preserve the camera and target coordinates at input. At 2A:68A2 a timer store is indexed by RR14. In Tigerbyte a centered throw can stay on pose four with EF advancing past three. Moving the aim down before release can hit the center opponent and add 500 points. A separate directional and attack replay still shows timing differences, particularly while scrolling. The [scenery audit](#level-3-destructible-scenery-audit) and full campaigns below cover later throws, destructible cover, pickups and room exits. Enemy selection still depends on the estimated poll clock. No physical GBA test has been performed.
 
 ## Level 3 exits and Level 4 Stage 1
+
+The GBA port goes straight from the second room to the third during the bat wipe. The cartridge opens equipment selection at 2A:630E, but the reticle rooms use fixed attacks. The port automatically accepts the default pair and refills both counters to 10. The unlimited equipment code still keeps all five items. Level 4 opens its usual hero and equipment screens.
+
+On the shortened `check_vault.py --yard` route, leave all buttons released between rooms. Room 11 initializes at refresh 4594 instead of 4717. Its first enemy counter change comes at 4676 instead of 4803. The test aligns subsequent images by those 127 refreshes. Use `--yard-stock` to check the change from 3/7 to 10/10 and the inventory on the wall.
 
 Use check_vault.py --yard with the three palette builds. The diagnostic clears the four opponent counts at 2A:66F5 on both machines. It tests transitions independently of completing the fights. The thresholds at 2A:6752 are 180, 170, 160 and 150. The last two rooms use separate foreground and background layers from 2A:79A1. The foreground covers moving enemies. The bat wipe uses BG3.
 

@@ -562,7 +562,7 @@ def check_room_damage(before,after):
 
 
 def clear_rooms(state,expected=None):
-    """Use only the controller from the Level 3 equipment screen onward."""
+    """Use only the controller from the Level 3 hero screen onward."""
     robin = state()[178]
     lives = state()[232]  # Verified immediately after the second boss.
     yield "365 input"
@@ -579,16 +579,13 @@ def clear_rooms(state,expected=None):
         counts = [a[8] for a in actors]
         if not sum(counts):
             completed.append(s[182])
-            if stage == 9:
+            if stage in (9,10):
                 yield "160 input"
                 continue
             yield "300 input"
             if robin and stage == 11:
                 yield from ["5 input RIGHT","190 input"]
             yield from ["6 input A","42 input","5 input UP","24 input","5 input A"]
-            if stage == 10:
-                yield "130 input"
-                continue
             break
         # Break the right crate for health. On Nightmare also collect
         # the exposed refill before climbing the wall. Punch the close attacker

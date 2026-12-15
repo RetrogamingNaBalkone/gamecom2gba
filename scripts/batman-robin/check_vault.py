@@ -75,6 +75,9 @@ def yard_shots(item, button):
 
 
 SPENT_YARD = object()
+# On the shortened yard route, direct entry advances the first playable
+# last-room refresh by 127 frames relative to confirming the default pair.
+YARD_SKIP = 127
 
 
 def reference(out, lift=False, vines=False, boss=False,aim=False,yard=False,ledge=False,cover=False,cliff=False,finale=False,duo=False,ending=False,timeout=False,ray=False,shards=False,grille=None,token=None,reward=None,wall_loss=False,vine_return=False,vine_mouth=False):
@@ -290,10 +293,10 @@ def ride(state,boss,aim,yard,ledge,cover,cliff,finale,duo,timeout):
                         elif yard.startswith("10"):
                             yield f"{369-wait} input"
                         else:
-                            yield from ["542 input","6 input UP","24 input","6 input A","152 input"]
+                            yield f"{730-YARD_SKIP} input"
                         yield from yard_shots(yard,"R")
                         return
-                    yield from ["904 input","6 input A","542 input","6 input UP","24 input","6 input A"]
+                    yield from ["904 input","6 input A",f"{578-YARD_SKIP} input"]
                     yield from ["490 input","6 input A","42 input","5 input UP","24 input","5 input A"]
                     if cliff:
                         yield "137 input"
@@ -1016,6 +1019,7 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
     plant_hp = set()
     cover_changes = []
     item_room = int(yard[:2]) if isinstance(yard,str) else 12
+    direct_yard = yard and yard is not SCENERY and item_room >= 11
     spent = yard is SPENT_YARD
     stocks = {}
     item_frames = []
@@ -1042,13 +1046,19 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
     screens = {}
     thrown = []
     diagnostic = False
+
+    def reference_frame(frame):
+        n = frame+1668
+        if direct_yard and upper is not None and n-upper+2740 >= 4594:
+            return n+YARD_SKIP
+        return n
     live = latest = None
     def observe(frame,memory):
         nonlocal live
         if diagnostic:
             return
         nonlocal offset,state,opened,panel_phase,upper,entrance
-        n = frame+1668
+        n = reference_frame(frame)
         if n < 2850:
             return
         ram = memory[0x03000000]
@@ -1163,6 +1173,9 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
                     st[180],st[181],st[190],st[191] = 1,18,3,7
             if state[231] == 1 and state[168] == 1:
                 st[168],st[173],st[169] = 28,0,1
+        if direct_yard and upper and n-upper+2740 == 4594+YARD_SKIP:
+            # No Up or A between the second room and this reveal.
+            assert state[237] == 11, state[237]
         if spent and upper and n-upper+2740 in (4266,4460,4851,5404):
             from check_equipment import hud_mask
             stocks[n] = (state[237],state[180],state[181],state[190],state[191]),hud_mask(memory)
@@ -1291,7 +1304,7 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
             latest = lut[np.frombuffer(video[2],"<u2").reshape(160,240)[:,20:220]]
             assert 255 not in latest
             return
-        n = frame+1668
+        n = reference_frame(frame)
         if aim and upper is not None and 4084 <= n-upper+2743 <= 4204:
             check_batman_bezel(n-upper+2743,np.frombuffer(video[2],"<u2").reshape(160,240))
         if cliff and not wall_loss and state and state[237] == 12 and state[3] == 68 and state[7] == 2917:
@@ -1811,7 +1824,7 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
                     with Image.open(out/f"yard/{n:06}-view.png") as original:
                         assert mask.any() and np.array_equal(np.asarray(original)[10:24,85:116][mask],
                                                              screens[k][10:24,85:116][mask]),(n,stock)
-                print("Spent grenade and stock 3/7 retained until reselection, fresh pair on wall")
+                print("Spent grenade and stock 3/7 retained until automatic refill, fresh pair on wall")
                 return
             if yard:
                 assert state[7] == 3381
@@ -1830,7 +1843,7 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
                     worst = max(worst,abs(delta))
                     last = k+delta
                 print("53 wall and climb samples, maximum absolute timing error",worst)
-            intervals = ((4241,4596),(4596,4629),(4768,4839),(4839,4903),(4903,5151)) if yard else (
+            intervals = ((4241,4596),(4768,4839),(4839,4903),(4903,5151)) if yard else (
                 (3557,3878),(3878,4108),(4170,4470))
             folder = "yard" if yard else "aim"
             if not yard:
@@ -1846,18 +1859,14 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
                 last = None
                 prev = count = worst = 0
                 for n in range(first,stop):
-                    top = 0 if first in (3878,4596,4903) else 26
+                    top = 0 if first in (3878,4903) else 26
                     with Image.open(out/f"{folder}/{n:06}-view.png") as original:
                         a = np.asarray(original)[top:].copy()
                     k = upper-2743+n if not yard else upper-2740+n
                     if yard:
-                        # The wipes and the equipment screen each restart
-                        # the clock. Anchor to the first complete view.
+                        # Anchor each wipe to the first complete view.
                         if n < 4303:
                             k -= 4
-                        elif first == 4596:
-                            # The last fully black refresh precedes the equipment reveal.
-                            k -= 3 if n == 4596 else 2
                         elif 4768 <= n < 4839:
                             k += 1
                         if 4346 <= n <= 4355:
@@ -1886,7 +1895,7 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
                     if np.array_equal(last,a):
                         continue
                     matches = [d for d in range(-4,5)
-                               if k+d > prev and np.array_equal(a,screens[k+d][top:])]
+                               if k+d > prev and k+d in screens and np.array_equal(a,screens[k+d][top:])]
                     assert matches, n
                     shift = min(matches,key=abs)
                     worst = max(worst,abs(shift))
