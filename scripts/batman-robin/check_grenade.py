@@ -1,4 +1,5 @@
 """Gas grenade sweep, damage and scoring in the two Robin menu orders."""
+from batman_boot import skip_intro
 import argparse
 import ctypes
 from pathlib import Path
@@ -145,7 +146,7 @@ def run(capture,builds,robin,choices,delay=0,difficulty=None):
                 shot=(x-(20 if s[203]==2 else 30),x,s[7],s[7]+159)
             rows.append((s[4],s[191],s[15],s[177],s[175],s[206],s[205],s[1]+s[7],s[195],shot))
             effects.append(ctypes.c_uint32.from_address(mem[0x02000000]+760).value)
-        mgba.run(rom,["220 input","5 input A","75 input"]+steps+tape("R","L"),probe=sample)
+        mgba.run(rom,skip_intro()+steps+tape("R","L"),probe=sample)
         assert report(name,rows)==expected
         assert 11 in effects
 

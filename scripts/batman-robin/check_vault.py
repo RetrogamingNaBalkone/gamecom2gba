@@ -1,4 +1,5 @@
 """Check the vault fight and Level 2 handoff with two separate console diagnostics."""
+from batman_boot import skip_intro
 import argparse
 from collections import Counter
 import csv
@@ -400,7 +401,7 @@ def room_approach(state):
 
 
 def gba_route(state,lift=False,boss=False,aim=False,yard=False,ledge=False,cover=False,cliff=False,finale=False,duo=False,timeout=False,room_loss=False):
-    yield from ["220 input","5 input A","75 input"]+batman_tape("jump")[:17]
+    yield from skip_intro()+batman_tape("jump")[:17]
     yield from ["28 input RIGHT","6 input B","172 input","6 input A","12 input","6 input A",
                 "232 input","24 input RIGHT","313 input","5 input UP","25 input","5 input A","109 input"]
     yield from room_approach(state)

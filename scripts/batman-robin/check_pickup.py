@@ -1,4 +1,5 @@
 """Exercise pickups and the rooftop target in disposable copies."""
+from batman_boot import skip_intro
 import argparse
 import ctypes
 from pathlib import Path
@@ -41,7 +42,7 @@ def compare(image, lut, x):
     marker = struct.pack("<2H",63,66)+bytes([226])*13
     assert image.count(marker) == 1
     test = image.replace(marker,struct.pack("<2H",x,381)+marker[4:])
-    mgba.run(test,["220 input","5 input A","75 input"]+lines,video_probe=capture)
+    mgba.run(test,skip_intro()+lines,video_probe=capture)
     assert len(original) == len(candidate), (x,len(original),len(candidate))
     for (a,ref),(b,actual) in zip(original,candidate):
         assert ref == actual and abs(a-b) <= (3 if x == 84 else 2), (x,a,b)
@@ -82,7 +83,7 @@ def target(image, lut, punch):
 
     test = relocated_target(image)
     gba = [line.replace("hit D","hit B").replace("shoot B","shoot R") for line in lines]
-    mgba.run(test,["220 input","5 input A","75 input"]+gba,video_probe=capture)
+    mgba.run(test,skip_intro()+gba,video_probe=capture)
     assert len(candidate) == len(original), (punch,len(candidate),len(original))
     for (a,ref),(b,actual) in zip(original,candidate):
         assert ref == actual and abs(a-b) <= 2, (punch,a,b)
@@ -145,7 +146,7 @@ def grenade_pickup(images, robin, stock=None):
                     assert not s[208] and s[190]==10
                     s[190] = stock
         gba = [line.replace("input A","input L").replace("hit D","hit B") for line in tail]
-        mgba.run(relocated_target(image),["220 input","5 input A","75 input"]+prefix+gba,probe=probe)
+        mgba.run(relocated_target(image),skip_intro()+prefix+gba,probe=probe)
         picked = pickup_frame(actual)
         assert contact==picked,(robin,contact,picked)
         print("Robin" if robin else "Batman","pickup cart/GBA",contact,picked,
@@ -190,7 +191,7 @@ def prop(image, lut, index, low):
     test = image.replace(marker,struct.pack("<HH",74,y)+marker[4:])
     # Translate only the trailing D, keeping DOWN intact.
     gba = [line[:-1]+"B" if line.endswith(" D") else line for line in lines]
-    mgba.run(test,["220 input","5 input A","75 input"]+gba,video_probe=capture)
+    mgba.run(test,skip_intro()+gba,video_probe=capture)
     assert len(candidate) == len(original), (index,low,len(original),len(candidate))
     for (a,ref),(b,actual) in zip(original,candidate):
         assert ref == actual and abs(a-b) <= 2, (index,low,a,b)
@@ -242,7 +243,7 @@ def gate(image, lut, quota):
             lcd = np.frombuffer(video[2], "<u2").reshape(160,240)[:,20:220]
             record(candidate,frame+1668,lut[lcd].tobytes())
 
-    mgba.run(test,["220 input","5 input A","75 input"]+steps,video_probe=capture)
+    mgba.run(test,skip_intro()+steps,video_probe=capture)
     assert len(candidate) == len(original), (args,len(original),len(candidate))
     for (a,ref),(b,actual) in zip(original,candidate):
         assert ref == actual and abs(a-b) <= 2, (args,a,b)

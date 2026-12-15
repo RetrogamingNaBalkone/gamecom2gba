@@ -1,4 +1,5 @@
 """Finite and unlimited stocks, and the gallery's hidden pickup."""
+from batman_boot import skip_intro
 import argparse
 import ctypes
 from hashlib import sha256
@@ -124,7 +125,7 @@ def gallery(rom,robin):
         p=slots+20*i
         assert unpack_from('<HH',image,p)==(988,337 if i==4 else 357)
         pack_into("<H",image,p,74)
-    steps=["220 input","5 input A","75 input"]+batman_tape("jump")[:17]+["28 input RIGHT","6 input B","172 input","6 input A","12 input","6 input A","232 input","24 input RIGHT","313 input","5 input UP","25 input","5 input A","139 input"]
+    steps=skip_intro()+batman_tape("jump")[:17]+["28 input RIGHT","6 input B","172 input","6 input A","12 input","6 input A","232 input","24 input RIGHT","313 input","5 input UP","25 input","5 input A","139 input"]
     if robin: steps[5:5]=['5 input RIGHT','190 input']
     end=sum(int(s.split()[0]) for s in steps)
     steps+=["6 input B","75 input","51 input DOWN"]

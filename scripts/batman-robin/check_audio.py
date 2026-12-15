@@ -1,4 +1,5 @@
 """Compare Sound Test on the cartridge and the US BIOS GBA build, without playback."""
+from batman_boot import skip_intro
 import argparse
 import csv
 import ctypes
@@ -14,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from check_palette_frames import mgba, batman_tape
 
 MGBA_SAMPLES_PER_FRAME = 280896/256
-SKIP = ["220 input", "5 input A", "75 input"]
+SKIP = skip_intro()
 
 
 def render(rom, steps, probe=None):

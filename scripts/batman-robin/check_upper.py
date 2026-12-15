@@ -1,4 +1,5 @@
 """Cross the first upper patrol and compare a rightward hit and a boundary miss."""
+from batman_boot import skip_intro
 import argparse
 import ctypes
 from pathlib import Path
@@ -74,7 +75,7 @@ def check(builds, nudge):
     path = [(t, *struct.unpack_from(">HH",d,0x2b0), d[0xcc])
             for t,d in ram.items() if t in (2664,2667,2670,2673,2676,2679,2682,2685)]
     assert path[0][1:] == (76,210,94) and path[-1][1:] == (118,259,1)
-    tape = (["220 input","5 input A","75 input"]+batman_tape("upper-contact")[:split]+
+    tape = (skip_intro()+batman_tape("upper-contact")[:split]+
             [s.replace(" C "," A ") for s in post])
     for folder,colors in builds:
         lut = np.full(65536,255,dtype=np.uint8)

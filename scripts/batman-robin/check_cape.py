@@ -1,4 +1,5 @@
 """First and last protected polls, with controlled incoming contacts."""
+from batman_boot import skip_intro
 import argparse
 import ctypes
 from pathlib import Path
@@ -86,7 +87,7 @@ def compare(capture,builds,slot,robin,active):
                     s[175]=0
                 grille=(ctypes.c_uint8*10).from_address(observe.addr+574*4)
                 grille[0],grille[8],grille[9]=118,1,1
-        tape=["220 input","5 input A","75 input"]+steps+[s.replace(" B"," R") for s in attack]
+        tape=skip_intro()+steps+[s.replace(" B"," R") for s in attack]
         mgba.run(rom,tape,probe=observe)
         actual=verify(rows)
         print(name,hit,actual,rows[actual-1:actual+1],flush=True)

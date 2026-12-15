@@ -1,4 +1,5 @@
 """Compare opening decisions for fixed input sets. Only actual walk opportunities count."""
+from batman_boot import skip_intro
 import argparse
 from collections import Counter
 import ctypes
@@ -108,7 +109,7 @@ def observe(capture,rom,steps,robin):
         if s[177]==2 and s[175] in (5,11) and "pose" not in observed:
             observed["pose"] = s[175]
             assert s[175] == (5 if s[207]>=128 else 11)
-    mgba.run(rom,["220 input","5 input A","75 input"]+steps,probe=probe)
+    mgba.run(rom,skip_intro()+steps,probe=probe)
     def movement(rows):
         return next((i,x) for i,x in rows.items() if x<90)
     spawned = next(n-first for n,r in history.items() if first-6<=n<=end and r[0x2801])

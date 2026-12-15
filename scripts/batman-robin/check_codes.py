@@ -419,6 +419,84 @@ def check(items, lives, builds=(), robin=False):
             rmtree(out)
 
 
+def menu_codes(builds):
+    """Compare code effects in all four 28:7E14 callers after a cold boot."""
+    from check_guards import mgba
+    from check_audio import SKIP
+    import ctypes
+    from struct import pack, unpack_from
+
+    def taps(*keys):
+        return [s for k in keys for s in ("5 press "+k,"100 wait")]
+
+    for menu,entry,finish in (
+        ("Start",[],taps("A","A")),
+        ("Options cursor",taps("RIGHT"),taps("A","A")),
+        ("Options",taps("RIGHT","A"),taps("A","LEFT","A","A")),
+        ("Hero",taps("A"),taps("A")),
+        ("Equipment",taps("A","A"),taps("UP","A"))):
+        # Lives ends on Right. Inventory sends Up and two Lefts.
+        # On Options this returns to the difficulty row. On Equipment
+        # the extra Up reaches Start, which rewrites 0208..020A.
+        seq = entry+code(("C","LEFT","DOWN","B","RIGHT"))+code(("D","UP","LEFT","LEFT"))
+        if menu == "Hero":
+            finish = ["190 wait"]+finish
+        lines = seq+finish+["240 load"]
+        out = cart.ROOT/"build/batman-robin"/uuid4().hex
+        try:
+            cart.replay(lines,out,effects=True)
+            data = next(out.glob("*-load.ram")).read_bytes()
+            assert data[0x2c1] == 30 and data[0xd0]&6 == 6, menu
+            equipment = menu == "Equipment"
+            assert data[0x208:0x20b].hex() == ("8a0100" if equipment else "c007c0"), menu
+            expected = (data[0xbf]&15,data[0x2c1],6 if equipment else 62,0)
+        finally:
+            if out.exists():
+                rmtree(out)
+        mapping = {"C":"L","D":"B","B":"R"}
+        steps = SKIP+[" ".join([n,tag,*(mapping.get(k,k) for k in keys)])
+                      for n,tag,*keys in map(str.split,lines)]
+        for name,rom,_ in builds:
+            end = sum(int(step.split()[0]) for step in steps)
+            seen = []
+            def probe(n,mem):
+                if n < end-150 or seen:
+                    return
+                ram = ctypes.string_at(mem[0x03000000],0x7e00)
+                i = ram.find(pack("<4i",70,109,0,0))
+                if i >= 0:
+                    s = unpack_from("<238i",ram,i)
+                    seen.append((s[179],s[232],s[181],s[178]))
+            mgba.run(rom,steps,probe=probe)
+            assert seen == [expected], (menu,name,seen,expected)
+            print(name,menu,"both codes",seen[0])
+
+
+def ending_menus(builds):
+    """The ending must restore the menu that invoked it, including its cursor."""
+    from check_audio import SKIP
+    from check_guards import mgba
+    from hashlib import sha256
+    for name,rom,_ in builds:
+        reference = None
+        for keys in ((),("RIGHT","A","DOWN"),("A","RIGHT"),("A","A","DOWN","A")):
+            prefix = SKIP+[s for k in keys for s in ("5 press "+k,"215 wait")]
+            end = sum(int(step.split()[0]) for step in prefix)
+            images = {}
+            def capture(n,video):
+                if n-end in (0,310,365,466):
+                    images[n-end] = sha256(video[2]).digest()
+            mgba.run(rom,prefix+code(("R","B")*3)+["50 wait","5 press A","110 wait"],
+                     video_probe=capture)
+            assert images[0] == images[466], (name,keys)
+            animation = images[310],images[365]
+            assert animation[0] != animation[1]
+            if reference is None:
+                reference = animation
+            assert animation == reference, (name,keys)
+        print(name,"ending and return in all four menus")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("candidate",nargs="?",type=Path)
@@ -438,6 +516,8 @@ if __name__ == "__main__":
             lut[list(map(pixel,colors[name].split(",")))] = [4,2,1,0]
             builds.append((name,(folder/"batman-robin.gba").read_bytes(),lut))
     if builds:
+        menu_codes(builds)
+        ending_menus(builds)
         from check_exit import street_clear
         for name,rom,_ in builds:
             for robin in (False,True):

@@ -1,4 +1,5 @@
 """Compare guard variants with a fresh silent Tigerbyte run, including respawns."""
+from batman_boot import skip_intro
 import argparse
 import ctypes
 import hashlib
@@ -233,7 +234,7 @@ def compare(rom, lut, name, expected, limit):
         assert (camera+x,y-5,action,ammo,broken,bool(taken&128)) == roof[n], (n,roof[n])
         verified.add(n)
 
-    mgba.run(rom, ["220 input","5 input A","75 input"]+batman_tape(name),
+    mgba.run(rom, skip_intro()+batman_tape(name),
              video_probe=capture, probe=observe if roof or protection or lob else None)
     if lob:
         assert observe.final==final==((54,20) if name=="lob-avoid" else (70,18))
@@ -269,12 +270,90 @@ def compare(rom, lut, name, expected, limit):
     assert len(offsets) <= limit and all(abs(delta) <= 1 for _,delta in offsets), offsets
 
 
+def robin_contact(rom, lut, keep=None, repeat=False):
+    """Cold Normal start. Select Robin, jump, kick once and punch in place."""
+    from check_blink import entry_tape, guard_capture
+    with guard_capture(None) as capture:
+        # A longer run against type 3 exposes a separate double-contact
+        # bug. Keep the cartridge expectation in the standalone repro.
+        cases = ((0,29,3,500),) if repeat else ((36,25,2,750),(0,25,3,500),(17,25,1,500))
+        for wait,run,kind,points in cases:
+            entry,_ = entry_tape(wait,0,0,1)
+            start = 300+sum(int(line.split()[0]) for line in entry)
+            def fight(jump,attack):
+                return [f"{run} input RIGHT","5 input "+jump,"17 input","6 input "+attack,
+                        "35 input"]+["5 input "+attack,"12 input"]*13
+
+            frames = ["1 view "+" ".join(line.split()[2:]) for line in fight("C","D")
+                      for _ in range(int(line.split()[0]))]
+            images = {n:None for n in range(start+40,start+151)} if keep else None
+            _,history = capture(entry+frames,history=True,images=images)
+            pose = {1:11,2:15,3:12}[kind]
+            src = []
+            previous = None
+            for n,data in history.items():
+                if data[0x2801]==pose and previous!=pose:
+                    src.append((n-start,data[0xcc],data[0x2807]&3))
+                previous = data[0x2801]
+            assert history[min(history)][0x2800]==kind and data[0xea]==24
+            assert int(data[0x2c4:0x2c8][::-1].hex())==points
+            assert [r[2] for r in src]==[1,0] and (src[0][1]==10)==(kind!=2),src
+            assert src[1][1] in (6,9)
+            base = None
+            hits,sounds,video = [],[],{}
+            last = (0,0,0)
+            def observe(n,memory):
+                nonlocal base,last
+                if n<start:
+                    return
+                if base is None:
+                    ram = memory[0x03000000]
+                    buf = ctypes.string_at(ram,0x7e00)
+                    marker = struct.pack("<4i",70,116,0,0)
+                    assert buf.count(marker)==1
+                    base = ram+buf.index(marker)
+                s = (ctypes.c_int*240).from_address(base)
+                if n==start:
+                    assert s[177:180]==[kind,1,1] and s[195]==1
+                effect,_,position = struct.unpack("<3I",ctypes.string_at(memory[0x02000000]+760,12))
+                if effect and (effect!=last[0] or position<last[1]):
+                    sounds.append((n-start,effect,s[182]))
+                if s[196]==15 and last[2]!=15:
+                    assert s[175]==pose
+                    hits.append((n-start,s[4],s[195],s[198]))
+                last = effect,position,s[196]
+                if n==start+len(frames):
+                    assert (s[205],s[206],s[182])==(points,24,data[0x2c0]),(kind,run,hits,sounds,s[205:207],s[182])
+            def screen(n,raw):
+                if keep and start+40<=n<=start+150:
+                    video[n] = lut[np.frombuffer(raw[2],"<u2").reshape(160,240)[:,20:220]]
+            mgba.run(rom,skip_intro()+entry+fight("A","B"),
+                     probe=observe,video_probe=screen)
+            assert [(a==10,hp,width) for _,a,hp,width in hits]==[(kind!=2,1,36),(False,0,0)],hits
+            assert all(abs(ref[0]-actual[0])<=7 for ref,actual in zip(src,hits)),(src,hits)
+            assert hits[1][1] in (6,9)
+            assert [e for _,e,_ in sounds]==([19,1,1] if kind==2 else [1,1]),sounds
+            if keep:
+                keep.mkdir(parents=True,exist_ok=True)
+                for n,raw in images.items():
+                    if n-start in (49,54,58,66,74,96,101,117,122,127,136):
+                        for label,frame in (("cart",np.frombuffer(raw,np.uint8).reshape(160,200)),("gba",video[n])):
+                            Image.fromarray(frame*60).save(keep/f"{kind}-{run}-{label}-{n-start}.png")
+            print("Robin guard",kind,run,"cart",src,"GBA",hits,"sounds",sounds,"points",points)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("exe",type=Path)
     parser.add_argument("image",type=Path)
+    parser.add_argument("--robin-contact",action="store_true")
+    parser.add_argument("--repeat-kick",action="store_true",help="Reproduce the separate type 3 double hit")
+    parser.add_argument("--keep-contact",type=Path)
     args = parser.parse_args()
     lut = np.full(65536,255,dtype=np.uint8)
     lut[list(map(pixel,presets(args.exe)["original"].split(",")))] = [4,2,1,0]
+    robin_contact(args.image.read_bytes(),lut,args.keep_contact,args.repeat_kick)
+    if args.robin_contact or args.repeat_kick:
+        sys.exit(0)
     for name,(expected,limit) in ROUTES.items():
         compare(args.image.read_bytes(),lut,name,expected,limit)

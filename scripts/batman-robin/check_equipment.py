@@ -1,4 +1,5 @@
 """Two non-ammunition slots. Compare the first street and diagnostic vault entrance."""
+from batman_boot import skip_intro
 import argparse
 import ctypes
 from itertools import permutations
@@ -59,7 +60,7 @@ def check_start(builds, robin, selected, extra=0):
                 return
             lcd = np.frombuffer(video[2],"<u2").reshape(160,240)[:,20:220]
             actual.append(lut[lcd].tobytes())
-        mgba.run(rom,["220 input","5 input A","75 input"]+steps,video_probe=capture)
+        mgba.run(rom,skip_intro()+steps,video_probe=capture)
         assert len(actual) == len(reference)
         mismatches = [i for i,frame in enumerate(reference) if actual[i] != frame]
         errors += len(mismatches)
@@ -109,7 +110,7 @@ def check_ammo(builds):
                             observe.offset = raw.index(marker)
                         s = (ctypes.c_int*205).from_address(base+observe.offset)
                         actual[n] = (s[180],s[190],s[191],int(bool(s[203])),s[4])
-                    mgba.run(rom,["220 input","5 input A","75 input"]+steps+
+                    mgba.run(rom,skip_intro()+steps+
                              tail("L","R"),probe=observe)
                     for trace in (expected,actual):
                         values = list(trace.values())
@@ -166,7 +167,7 @@ def check_loadouts(builds):
                 else:
                     steps = pair_menu(robin,choices)
                     steps[-3] = steps[-3].replace("input","menu")
-                    port = ["220 input","5 input A","75 input"]+steps
+                    port = skip_intro()+steps
                     rows = {packed>>4,packed&15}-{0}
                     if len(rows)<2:
                         rows |= {1,2} if not rows else {2 if 1 in rows else 1}
@@ -273,7 +274,7 @@ def check_misses(builds):
                             anchors["gba"] = (s[0],s[4])
                         actual[n] = (s[180],s[190+slot],(s[200],s[201]+s[7]) if s[203] else None,
                                      s[206],s[205])
-                    mgba.run(rom,["220 input","5 input A","75 input"]+steps+
+                    mgba.run(rom,skip_intro()+steps+
                              tail("L","R"),probe=observe)
                     flights = []
                     for trace in (reference,actual):
@@ -339,7 +340,7 @@ def check_paused_items(builds):
                         s = (ctypes.c_int*584).from_address(base+observe.offset)
                         actual[n] = (s[180],s[190] if 1 in pair else 0,s[191] if 4 in pair else 0,
                                      s[583],s[4],s[188])
-                    mgba.run(rom,["220 input","5 input A","75 input"]+steps+
+                    mgba.run(rom,skip_intro()+steps+
                              tail("L","R","START"),probe=observe)
                     for trace in (expected,actual):
                         initial,before,paused,held,resumed,done = trace.values()
@@ -406,7 +407,7 @@ def hit_cycle(builds,keep):
                     if keep and name=="original" and edge-40<=n<=edge+26:
                         lcd = np.frombuffer(video[2],"<u2").reshape(160,240)[:,20:220]
                         save_hit(keep,robin,n,"gba",lut[lcd])
-                mgba.run(rom,["220 input","5 input A","75 input"]+steps+
+                mgba.run(rom,skip_intro()+steps+
                          tail("L","R"),probe=observe,video_probe=capture)
                 print(name,observe.timer,events(actual))
                 assert reference[edge+26][1]==2
@@ -561,7 +562,7 @@ def check_pairs(builds,keep=None,*,dispatch_only=False):
                             pixels = opaque[n]
                             assert pixels[:,:12].any() and np.array_equal(lut[icon][pixels],icons[n][pixels]),(case,n,reference[n],actual[n],np.sum((lut[icon]!=icons[n])&pixels))
                             seen.append(n)
-                    mgba.run(rom,["220 input","5 input A","75 input"]+steps+
+                    mgba.run(rom,skip_intro()+steps+
                              tail("L","R"),probe=observe,video_probe=capture)
                     assert seen==list(icons)
                     if folder and name=="original":
@@ -648,7 +649,7 @@ def check_single(builds):
                                 icon = np.frombuffer(video[2],"<u2").reshape(160,240)[10:24,105:136]
                                 assert np.array_equal(lut[icon],expected[n][1]), (name,robin,row,remove,n)
                                 samples.append(n)
-                        mgba.run(rom,["220 input","5 input A","75 input"]+steps+
+                        mgba.run(rom,skip_intro()+steps+
                                  tail("L","R"),probe=observe,video_probe=capture)
                         assert samples == list(expected)
                 print("Robin" if robin else "Batman","single row",row+1,"both orders, HUD, cycling and activation matched")
@@ -696,7 +697,7 @@ def check_icon_sweep(build):
                         if start <= n < start+len(frames):
                             lcd = np.frombuffer(video[2],"<u2").reshape(160,240)[:,20:220]
                             record(actual,n-start,lut[lcd])
-                    mgba.run(rom,["220 input","5 input A","75 input"]+steps+taps("L"),
+                    mgba.run(rom,skip_intro()+steps+taps("L"),
                              video_probe=capture)
                     assert len(expected)==len(actual)==8, (robin,default,delay,len(expected),len(actual))
                     for (a,x),(b,y) in zip(expected[1:],actual[1:]):
@@ -767,7 +768,7 @@ def check_kick_contact(builds,exe,bios,game,env,robin,run,hit):
             if n>=start:
                 lcd = np.frombuffer(video[2],"<u2").reshape(160,240)[:,20:220]
                 images.append(area(lut[lcd]))
-        mgba.run(rom,["220 input","5 input A","75 input"]+steps+inputs("A","B"),
+        mgba.run(rom,skip_intro()+steps+inputs("A","B"),
                  probe=observe,video_probe=capture)
         actual = contacts(rows)
         assert bool(actual)==hit and anchors==positions,(case,actual,expected,anchors,positions)
@@ -864,7 +865,7 @@ def check_stride(builds):
                         if n>=start:
                             lcd = np.frombuffer(video[2],"<u2").reshape(160,240)[:,20:220]
                             image(images,n-start,lut[lcd])
-                    mgba.run(rom,["220 input","5 input A","75 input"]+steps+inputs("A","B"),
+                    mgba.run(rom,skip_intro()+steps+inputs("A","B"),
                              probe=observe,video_probe=capture)
                     # Pose 10, cartridge attack tables at 23:9E03 and 23:9E3A.
                     width,dy = (32,-14) if robin else (30,-4)
@@ -944,7 +945,7 @@ def check_walk(builds):
                             lcd = np.frombuffer(video[2],"<u2").reshape(160,240)[:,20:220]
                             record(actual,n-start,lut[lcd])
                     gba = [line[:-1]+"B" if line.endswith(" D") else line.replace(" C"," A") for line in tail]
-                    mgba.run(rom,["220 input","5 input A","75 input"]+steps+gba,
+                    mgba.run(rom,skip_intro()+steps+gba,
                              probe=observe,video_probe=capture)
                     assert len(actual)==len(expected), (case,len(actual),len(expected))
                     for (a,x),(b,y) in zip(expected,actual):
@@ -1069,7 +1070,7 @@ def check_combat(builds,stance=False):
                             assert np.array_equal(lut[lcd[icon]],src[icon]), (case,"icon",n-start)
                         if n >= end-lag:
                             icons.append(lut[lcd[10:24,85:116]])
-                    mgba.run(rom,["220 input","5 input A","75 input"]+steps+gba+["1 view"]*lag,
+                    mgba.run(rom,skip_intro()+steps+gba+["1 view"]*lag,
                              probe=observe,video_probe=capture)
                     assert len(actual)==len(original)
                     assert len(images)==len(reference), (case,len(images))
@@ -1159,7 +1160,7 @@ def run(builds, robin, mode):
                 edge = 94 if mode=="cape" else 100
                 assert np.array_equal(lcd[47:150,41:edge],reference[47:150,41:edge])
 
-        mgba.run(rom,["220 input","5 input A","75 input"]+route(True),probe=observe,video_probe=capture)
+        mgba.run(rom,skip_intro()+route(True),probe=observe,video_probe=capture)
         assert actual.keys() == original.keys()
         if vault:
             for data in (original,actual):

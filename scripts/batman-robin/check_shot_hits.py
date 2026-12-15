@@ -1,4 +1,5 @@
 """Single ordinary hits at cold boot and a second target moved into the same sweep."""
+from batman_boot import skip_intro
 import argparse
 import ctypes
 from pathlib import Path
@@ -63,7 +64,7 @@ def run(capture,builds,robin,difficulty,double,keep):
             for n in range(end+event,end+event+3):
                 save_hit(folder,robin,n,source,np.frombuffer(frames[n],"u1").reshape(160,200))
     save("cart",images,ref)
-    prefix = ["220 input","5 input A","75 input"]+steps
+    prefix = skip_intro()+steps
     for name,rom,lut in builds:
         rows,frames,music = [],{},[]
         def score(mem):
@@ -119,7 +120,7 @@ def blink_throw(capture,builds,robin,*,hook=False,cape=False,gas=False,blades=Fa
     if blades:
         assert ram[0xcf]&1
     gba_steps = steps[:-2]+["6 input L","20 input"] if hook or blades else steps
-    tape = ["220 input","5 input A","75 input"]+gba_steps+["5 input R","60 input"]
+    tape = skip_intro()+gba_steps+["5 input R","60 input"]
     for name,rom,_ in builds:
         base,actual,music = {},{},[]
         def score(mem):
@@ -237,7 +238,7 @@ def rear_hit(capture,builds,robin,keep):
         def picture(n,video):
             if keep and name=="original" and n>start:
                 frames[n] = lut[np.frombuffer(video[2],"<u2").reshape(160,240)[:,20:220]].tobytes()
-        mgba.run(rom,["220 input","5 input A","75 input"]+steps+["5 input R","105 input"],
+        mgba.run(rom,skip_intro()+steps+["5 input R","105 input"],
                  probe=observe,video_probe=picture)
         events = sequence(trace,"gba",frames)
         assert all(abs(a-b)<=4 for a,b in zip(ref,events,strict=True)),(ref,events)

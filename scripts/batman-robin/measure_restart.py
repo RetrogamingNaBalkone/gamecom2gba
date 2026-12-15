@@ -1,4 +1,5 @@
 """Measure the first two street redraws after confirming Continue on Nightmare."""
+from batman_boot import skip_intro
 import argparse
 import csv
 from hashlib import sha256
@@ -34,7 +35,7 @@ def measure(rom, lut, delay, output):
         if start-2 <= n <= start+5:
             frames[n] = lut[np.frombuffer(video[2],"<u2").reshape(160,240)[:,20:220]]
             assert 255 not in frames[n]
-    mgba.run(rom,["220 input","5 input A","75 input"]+batman_tape("again")[:confirm]+tail,
+    mgba.run(rom,skip_intro()+batman_tape("again")[:confirm]+tail,
              video_probe=capture)
     same = [n for n,img in frames.items() if np.array_equal(img,full)]
     changes = [n for n,img in frames.items() if n-1 in frames and not np.array_equal(frames[n-1],img)]

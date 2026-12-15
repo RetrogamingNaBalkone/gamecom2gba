@@ -6,9 +6,32 @@ Run `py scripts/batman-robin/check_fonts.py build/batman-robin/candidate --matri
 
 ## Verified build
 
-The local build is `dist/batman-robin.gba`, 3322860 bytes. Its SHA-256 is `ffcf4c600ae94e8e2e18108b2dadacccd1aef2a3c6ff2ae1afb4c4e8d7d90d12`. The US external BIOS was supplied for the original system fonts. The cartridge hash and the Ghidra import procedure are under [Cartridge research](#cartridge-research). Earlier hashes and routes in the research notes below refer to earlier builds.
+The menu and museum build (`dist/batman-robin.gba`) is 3338520 bytes. Its SHA-256 is `762a256bacbfde0045c0f92a5ea9e068ebb029f8d8f7baa2a733a9e015b17c96`. The US external BIOS was supplied for the original system fonts. The cartridge hash and the Ghidra import procedure are under [Cartridge research](#cartridge-research). Earlier hashes and routes in the research notes below refer to earlier builds.
 
-The [Options screen](#screen-timing-after-the-options-fix) now opens and accepts input 13 refreshes later, matching both cartridge visits. Title skip remains immediate. The first step of a running kick to the left now lands both heroes at the correct distance. Three [sound effects](#paired-wave-effects-on-wave-dac) use revised DAC timing. See [Controls](#controls) for the full button mapping.
+The title and searchlight now take separate A presses. Holding A
+through the first 80 refreshes of the searchlight produces the same
+images as automatic playback. A second press skips the searchlight.
+The port waits two refreshes before starting effect 18 on a manual
+transition so a fast double tap does not start a clipped sample.
+With no input, all 1457 opening frames matched the US cartridge.
+See [Controls](#controls) for code entry in all four menus and
+[the upper museum route](#hockey-stick-reach-and-the-upper-museum-route)
+for the invisible guard fix.
+
+The previous 3337220-byte image and this build (+1300 bytes) matched
+on all 2332 street-prop frames from mGBA refresh 687, with 703 visible
+updates and 731 counter advances. The old tape pressed A at 221.
+The new tape presses A at 219, releases at 220 and presses again at 221.
+Both reach the menu with the same timer phase. The code, opening,
+ending, gallery and palette checks use silent mGBA and Tigerbyte.
+Batman finished Normal on original, grayscale and diagnostic palettes.
+Each run matched 1987 frames of the ending, title reveal and searchlight.
+The earlier 24-campaign result below belongs to a previous build.
+This build has not been tested on physical hardware.
+
+### Earlier build results
+
+The [Options screen](#screen-timing-after-the-options-fix) now opens and accepts input 13 refreshes later, matching both cartridge visits. The first step of a running kick to the left now lands both heroes at the correct distance. Three [sound effects](#paired-wave-effects-on-wave-dac) use revised DAC timing. See [Controls](#controls) for the full button mapping.
 
 A [running kick](#running-input-and-kick-distance) now inherits the unspent horizontal distance, including zero. Pressing Down and jump together during a run starts a crouch. Both heroes can [walk crouched](#walking-while-crouching), turn and strike low. They can [throw or use the hook while crouching](#items-while-crouching-and-controls-after-a-hit) and act as soon as they stand after a hit. The [HUD](#equipment-and-ice) shows the intermediate hook icon during Batman's double press. Rapid presses of L select each item in order, even during jumps and punches. Simultaneous L and R select without activating the item. Choosing one item grants the [automatic second item](#equipment-and-ice). The [opening equipment flash and first card](#start-flash-and-first-level-card) match the reference on four standard routes. The second yard accepts the last throw toward the truck before turning left. The reticle stays on the rear truck after the [return sweep from the tractor](#destroying-both-vehicles-in-one-visit). Switching tracks in Sound Test preserves the phase of both voices. The [first Level 4 card and selector](#first-level-4-card-and-selector) match the cartridge frame by frame from the closing wipe through the fifth pose on all three acceptance palettes. The [Level 3 scenery tests](#level-3-destructible-scenery-audit) cover all three rooms. All 79 checks passed in one run, including 24 controller campaigns and the 1987-frame ending comparison for each campaign. Testing used silent mGBA and diagnostic Tigerbyte runs with the US BIOS. No physical handheld was tested.
 
@@ -35,21 +58,56 @@ Run `py scripts/batman-robin/check_all.py dist` for the palette matrix and 79 em
 
 The first-street kick and return hit tests cover 2574 input timings. The gallery regression checks a separate [running jump onto the stairs](#running-jump-onto-the-gallery-stairs). The music tests compare both voices through two loops of every track and verify uninterrupted playback during menu input, throws and melee contacts.
 
+### Robin's opening fight on Normal
+
+The first guard can be one of three types. The earlier kick sweep counted
+kick poses and return hits. It could pass even when Robin stopped outside
+punch range and never defeated the first opponent. The new
+`check_guards.py --robin-contact` route boots both systems without memory
+edits, selects Robin, keeps the default difficulty and tests all three
+types. The regular guard suite runs it automatically.
+
+At 26:67CA the cartridge loads FE from byte 6 of the current guard pose.
+At 7417 and 74AF the upper edge is F4 minus FE. The 31 at 741C extends
+only the lower edge. The earlier GBA melee check extended both edges
+by 31. In the failing tape Robin's kick ends at world Y 331. The sprinting
+type 2 guard in pose 6 starts at 358 Р Р†РІвЂљВ¬РІР‚в„ў 19 = 339. The old check used 327,
+registered a hit above his head and left him 30 pixels away. A standing
+punch reaches 20 pixels plus the guard's 7-pixel half width. Repeated
+attacks from this position missed while the guard kept hitting Robin.
+Each loss of health started effect 19 again.
+
+For Level 1 Stage 1 the port now reads the pose anchor when a jumping
+kick crosses a sprinting type 2 guard (poses 5Р Р†Р вЂљРІР‚Сљ10). Other melee windows
+remain unchanged. The projectile path already used the pose anchor.
+On the type 2 tape Robin takes one hit and lands two punches for 750
+points. The type 1 and 3 tapes require a kick followed by a punch for
+500 points. The checks compare both health changes, the bar, defeat
+quota, score and sound starts. Differences of up to seven refreshes in
+contact timing remain across the three tapes.
+
+An independent case remains open. With 29 refreshes of running before
+the jump, a type 3 guard can take both hits from one kick on GBA.
+The cartridge arms the kick at 21:727A and consumes D2.0 at 26:68E0.
+Use `check_guards.py <exe> <rom> --repeat-kick` to reproduce the
+discrepancy against the cartridge expectation of a kick and a punch.
+
 ### Known differences
 
 - A short tap during recovery can queue the next action. This intentionally improves responsiveness. The GBA does not use Select for sound or Start + Select for the system menu.
 - Some attack, throw and animation changes differ by several refreshes. The timer that selects guard actions is estimated. A different input history can change an encounter.
-- The [equipment flash](#start-flash-and-first-level-card) can shift with additional waits. Single taps near a transition can register on different refreshes, especially when pausing. The Hard approach with Robin still differs at 76–80 and 166–170. The cartridge redraws only part of the screen at 4983. Protection blinks follow the local timer in each version.
+- The [equipment flash](#start-flash-and-first-level-card) can shift with additional waits. Single taps near a transition can register on different refreshes, especially when pausing. The Hard approach with Robin still differs at 76Р Р†Р вЂљРІР‚Сљ80 and 166Р Р†Р вЂљРІР‚Сљ170. The cartridge redraws only part of the screen at 4983. Protection blinks follow the local timer in each version.
 - The ending score repeats faster than in Tigerbyte. The GBA retains the 200 Hz music clock. Changing interrupt handling in a diagnostic Tigerbyte build reduced the drift over four repeats from 51 to 8 refreshes. Timing on a physical game.com remains unknown.
 - The six tracks follow the original note sequences. The synthesized waveforms still differ from the cartridge.
 - Physical GBA performance, input feel and sound have not been verified.
 
 ## Controls
 
-- Press A to skip the title or signal animation. Use Left and Right to select Start or Options and A to confirm. Exit stays in the game and can start the lives code.
-- For 30 lives, highlight Exit with two presses of Right from Start. Press **A, Left, Down, R, Right**. Wait for the confirmation sound, press Left twice to return to Start and press A. To combine both bonuses, enter the equipment code first. Continue restores the normal lives for the selected difficulty.
-- In the main menu, R B R B R B plays the ending animation. A skips it.
-- In the main menu, press B, Up, Left, Left. Wait for the confirmation sound and select Start. Choose either hero to skip equipment selection. L cycles through all five items and both throwing items have unlimited ammunition.
+- Press A on the title to start the moving searchlight. Release A and press it again to open the menu. Holding A lets the animation play. The cartridge skips both screens with one press. Left and Right move the cursor and A confirms. Exit stays on screen and does not quit the game.
+- Enter codes in the main menu, Options, hero selection or equipment selection. Directions also move the cursor or change the highlighted setting. Wait for the confirmation sound before continuing.
+- **30 lives** ? L, Left, Down, R, Right. From Start, press Left once afterwards to return to Start. At Exit you can still use A instead of L. Continue restores the normal lives for the difficulty.
+- **All five items and unlimited throws** ? B, Up, Left, Left. Enter this before equipment selection to skip that screen. If you enter it on the equipment screen, confirming Start replaces the items with your selected pair, as on the cartridge. Both bonus codes work together.
+- **Ending animation** ? R, B, R, B, R, B. Press A during playback to return to the menu where you entered the code.
 - In Options, use Up and Down to move and Left and Right to change difficulty or BGM number. Press A on difficulty or Exit to return. Press A on Sound Test to play the selected BGM.
 - Select Batman or Robin with Left and Right. Wait for the light to settle and press A. Move through equipment with Up and Down, toggle up to two items with A and confirm Start with A. With no selection you get the standard throwing item and grappling hook. Select just one item to keep it and fill the other slot automatically. Press L to switch between them.
 - In gameplay use Left and Right to move and Down to crouch. To [walk crouched](#walking-while-crouching), hold Down and then press forward, or add Down while running. Tap the opposite direction to turn, then press it again to walk. Press B for a low strike. The mapping below applies after the menus. Select has no function. Start with Select held behaves like Start alone. The handheld system menu and sound toggle are omitted.
@@ -113,9 +171,9 @@ The running handler dispatches a fresh Down at 21:7088 before testing jump at 70
 
 For the running kick, 21:70AC enters 7264 before the horizontal continuation at 72E7. Pose 52 renews its 20-pixel stride through 22:8EAF only if the running jump continues. The kick row at 22:8CFC uses 80h for each axis. At 21:6D42 it copies the remaining horizontal distance from 021B, including zero. The earlier GBA code had already reloaded it.
 
-The first step of a running jump has a different sign rule. For poses 15–22, 21:7295 selects ROM 044EA5, which supplies a positive distance of 20. The call at 72B9 reads that literal at 6D31. Pose 52 moves four pixels right even when facing left. The following steps use CF.2 at 72DF to move left. Applying the facing direction immediately put the GBA hero eight pixels too far left.
+The first step of a running jump has a different sign rule. For poses 15Р Р†Р вЂљРІР‚Сљ22, 21:7295 selects ROM 044EA5, which supplies a positive distance of 20. The call at 72B9 reads that literal at 6D31. Pose 52 moves four pixels right even when facing left. The following steps use CF.2 at 72DF to move left. Applying the facing direction immediately put the GBA hero eight pixels too far left.
 
-On the first street, choose row 1 and hold Left for 12 refreshes. Keep holding Left with jump for 12 or 15, release both and strike for six. With the shorter jump the attack ends at X 50 and both heroes land there. With the longer jump the attack ends at X 46 and the heroes continue to X 34. Batman's rectangles are (20–50, 323–343) and (16–46, 319–339). Robin's are (18–50, 313–343) and (14–46, 309–339). The kick-left build matches these cartridge coordinates. The left-facing LCD sequences match within one refresh, while the landing state in RAM trails by one refresh for Batman and two for Robin.
+On the first street, choose row 1 and hold Left for 12 refreshes. Keep holding Left with jump for 12 or 15, release both and strike for six. With the shorter jump the attack ends at X 50 and both heroes land there. With the longer jump the attack ends at X 46 and the heroes continue to X 34. Batman's rectangles are (20Р Р†Р вЂљРІР‚Сљ50, 323Р Р†Р вЂљРІР‚Сљ343) and (16Р Р†Р вЂљРІР‚Сљ46, 319Р Р†Р вЂљРІР‚Сљ339). Robin's are (18Р Р†Р вЂљРІР‚Сљ50, 313Р Р†Р вЂљРІР‚Сљ343) and (14Р Р†Р вЂљРІР‚Сљ46, 309Р Р†Р вЂљРІР‚Сљ339). The kick-left build matches these cartridge coordinates. The left-facing LCD sequences match within one refresh, while the landing state in RAM trails by one refresh for Batman and two for Robin.
 
 Run `py scripts/batman-robin/check_equipment.py <candidate> --matrix <matrix> --stride`. Use the same row 1 start as the walk test. Hold Right for ten refreshes with Batman or twelve with Robin. Add jump for twelve, release both, strike for six and release for 49. In both emulators pose 52 reaches X 86, 90, 94, 98 for Batman and 88, 92, 96, 100 for Robin. The kick, recovery and landing (10, 55, 54, 1) stay at the last X on all three palettes. The comparison checks the horizontal path. Batman enters pose 1 after 57 refreshes on the cartridge and 61 on GBA. Robin enters it after 61 and 66. With ten refreshes of running and eleven of jumping Robin lands at X 100 in Tigerbyte, 118 in the previous port and 98 in the new build. Timing differences around the stride boundary remain open.
 
@@ -189,6 +247,80 @@ The accepted SHA-256 is `30b889c30ede7f5994d96cf6a4cccbb5bc2b78864758f0a3ed51475
 - Bank 21:7295 selects action 52 for a running jump. Bank 20:4A27 subtracts 20 pixels from the anchor on the transition to action 94. A Tigerbyte write trace at frame 2484 confirms the adjustment before downward motion. The queued follow-up at 21:6F55 uses the pointer table at 22:8744. Bank 21:7919 blocks forward movement within 20 pixels of a live actor.
 - Bank 26:6710 activates patrols within the camera margins. The eight upper patrol records begin at ROM 04AAB2. Bank 26:71B9 reads their endpoints through 25:893E. Guard resistance comes from 25:90A4. Bank 26:68CC clears it for a projectile. For a melee strike, 26:6B8C either returns the guard to idle or starts knockback. The health gauge uses widths from 28:703B and expires after 15 updates at 26:6009.
 
+### Code entry and touch controls
+
+The cartridge checks three sequences at 20:45C4 before 28:7E14
+returns to the current menu. The GBA shares one history across these
+menus. In menus only, L represents C, R represents B, B represents D
+and A confirms. A at Exit remains an alias for C. The cartridge
+accepts the lives code from Start without selecting Exit.
+
+In Tigerbyte, Options accepted the lives code (02C1 = 30), the inventory
+code (0208?020A = C0 07 C0) and the ending code (track 5).
+The equipment handler at 28:7BDE rewrites 0208?020A when Start is
+confirmed. It leaves D0.1 set, so 28:6E6E still hides the ammo count.
+The GBA tracks this flag separately from the available items.
+The code tests compare combined codes on both machines and verify
+the menu image before and after the ending on all three GBA palettes.
+
+The following BIOS cell numbers are hexadecimal. In Tigerbyte the
+main menu uses 1C/1D, 20/21 and 24/25 (28:722B). Options uses 22Р Р†Р вЂљРІР‚Сљ25,
+3CР Р†Р вЂљРІР‚Сљ3F, 56Р Р†Р вЂљРІР‚Сљ59 and 74/81 (28:732F). Repeated taps change difficulty,
+advance the track or play it. Hero selection at 28:785F maps the two
+portrait regions to Left and Right. Equipment at 28:7B3F maps taps to
+five rows and Start. The corresponding GBA actions use the D-pad and A.
+Continue uses BIOS service 81 at 2A:6094 and offers Yes and No on GBA.
+
+After the first 17 lines of wall.txt, touch each of the 130 cells in
+row order for six refreshes and release for six. Compare with idle
+input in Tigerbyte. All 260 samples kept C2/C3 clear, X at 70 and
+equipment at 8A 01 00. Eleven pose samples differed in idle or hit
+timing. The street reads buttons at 20:4143. Level 3 reads the button
+ports at 2A:7C40 for aiming and attacks.
+
+### Landing and damage on the first street
+
+Batman on Normal can fall 315 pixels without losing health. After
+`roof-get.txt`, wait 10 refreshes, hold Right for 133 and release for
+220. At X 296 the floor changes from 74 to 389. Tigerbyte lands at
+4061 and mGBA at 4060, both with 17 HP before and after the fall.
+The floor test at 21:68D8 sets C9.3 via 64DE. The handler at 7649
+restores the standing pose without subtracting health.
+
+On `platform-drop.txt` at X 70, dropping from floor 300 to 389 costs
+one HP at 2659 on the cartridge and 2660 on GBA. At 24:768D the hero
+is already standing. The active rectangle at F94F spans X 52Р Р†Р вЂљРІР‚Сљ76 and
+Y 358Р Р†Р вЂљРІР‚Сљ368. Its source is F801, the type 2 guard in pose 11 at (90,358).
+Insert 36 idle refreshes before the first duck and repeat the same
+drop. Both systems retain 20 HP through refresh 2733.
+
+### Hockey stick reach and the upper museum route
+
+On Normal as Batman, use the first 17 steps of `wall.txt`, run right
+for 75 refreshes, then crouch and attack. On the cartridge the low
+strike at X 122 covers 122Р Р†Р вЂљРІР‚Сљ142. The type 2 guard at X 156 starts at
+149 (26:74AF). Both Tigerbyte and mGBA show a miss and a return hit
+at a distance of 34 pixels. The stick reaches 38 pixels (26:7343).
+Pose 11 has no special immunity at 26:7417.
+
+At the second locked gate, step a little left, hold Down until crouched
+and press A (C on game.com). The last drop zone spans X 3012Р Р†Р вЂљРІР‚Сљ3083
+on floor 289. At X 3080 both systems landed on floor 389 and spawned
+a guard on the left. The preceding platform also allows a drop at
+X 2860Р Р†Р вЂљРІР‚Сљ3020 on floor 307. The elevated floors fail the spawn test
+at 26:762F. On floor 389 the front slot stops after camera X 2880,
+but the rear slot remains available here. Normal requires 25 defeats
+in the second area.
+
+The museum diagnostics position the hero directly in Stage 2.
+At camera Y Р Р†РІвЂљВ¬РІР‚в„ў5 the cartridge compares FFFB as unsigned at 26:6748.
+Patrol F8F0 at (2600,79) stayed out of the active list with its timer
+unchanged for 20 updates. It resumed at camera Y 0. The earlier GBA
+build hid the sprite but continued combat. In `check_exit.py --gallery`,
+Batman jumps at X 2620 on floor 109. The guard must stay in pose 10
+with timer 2 through refresh 3526. Restoring the camera to zero
+resumes the attack and costs one HP at 3532.
+
 ### Gallery object FA31
 
 The Ghidra export now follows 24:69D9. At 24:65DD the cartridge initializes FA31 to pose 22, world X 1096, Y 140, timer 10 and difficulty-dependent resistance. The dispatch at 26:6330 calls 774E, tests both camera axes and delegates to 20:4577. On expiry the timer reloads to 15. Four eight-byte tables at ROM 04AA6E, 04AA76, 04AA7E and 04AA86 choose poses 22 through 29. Bank 24:620B uses the existing 25:806A sprite list. F965 stores a directional contact rectangle. Bank 24:6ADB starts sound 14 hex, protected by 20:4B18.
@@ -210,17 +342,17 @@ The shortened mGBA route compares the visible gunner above the tank at refreshes
 
 The sound dispatcher at 20:4ADE reads 02C8. Scanning 040000 through 057FFF for the absolute store 39 80 02 C8 gives 25 sites. Two clear the request at 20:42AD and 20:4B05. The other 23 have an immediate ID in the preceding instruction. The apparent references at 20:487E and 4895 start a predecrement read of the score at 02C7. At 20:4EF9 the comparison against 02C8 terminates the score write after 02C7. This audit covers direct stores and leaves computed sound requests open.
 
-The other literal 02 C8 at 053165 sits between 02 46 and 00 C0 in a repeated data record. For indirect playback, 20:4B1D subtracts one from the request, multiplies by three and adds 9E80 in bank 23. The only decoded call to 508C (service 33) is at 4B2A. The other caller of 522C at 2A:664A passes 4 without loading a sample. The apparent second 9E80 at 045E64 belongs to bank 22. At 24:651A–6534 the section index selects a pair of words there for E6 and E8.
+The other literal 02 C8 at 053165 sits between 02 46 and 00 C0 in a repeated data record. For indirect playback, 20:4B1D subtracts one from the request, multiplies by three and adds 9E80 in bank 23. The only decoded call to 508C (service 33) is at 4B2A. The other caller of 522C at 2A:664A passes 4 without loading a sample. The apparent second 9E80 at 045E64 belongs to bank 22. At 24:651AР Р†Р вЂљРІР‚Сљ6534 the section index selects a pair of words there for E6 and E8.
 
-Each of the nine unresolved three-byte sample pointers occurs just once in ROM 040000–057FFF, at 047E86, 047E89, 047E8C, 047E8F, 047E9B, 047EA1, 047EA4, 047EAA and 047EAD in ID order. No second table or computed request was identified. Use remains unconfirmed.
+Each of the nine unresolved three-byte sample pointers occurs just once in ROM 040000Р Р†Р вЂљРІР‚Сљ057FFF, at 047E86, 047E89, 047E8C, 047E8F, 047E9B, 047EA1, 047EA4, 047EAA and 047EAD in ID order. No second table or computed request was identified. Use remains unconfirmed.
 
 ### Section dispatch
 
-At 2A:62B5 the retry flag D2.7 suppresses the increment of C8. The branch at 62C7 sends sections 9–11 to 4539 before the normal dispatch. The table at 054553 also has 14 words, selected at 6338 and 6359. The flags at 0545FA select sections 0, 5, 9 and 12 at 62E7. Shared addresses in the two dispatch tables therefore do not establish that a section is skipped.
+At 2A:62B5 the retry flag D2.7 suppresses the increment of C8. The branch at 62C7 sends sections 9Р Р†Р вЂљРІР‚Сљ11 to 4539 before the normal dispatch. The table at 054553 also has 14 words, selected at 6338 and 6359. The flags at 0545FA select sections 0, 5, 9 and 12 at 62E7. Shared addresses in the two dispatch tables therefore do not establish that a section is skipped.
 
 ### Eighth transition mask
 
-The only copies of the pointer 66 6B C1 in ROM 040000–057FFF are at 0544DC and 057DD6. The indexed lookup at 622B–6232 is the only decoded reference to 64DF and 64C7 in the stage bank. No independent use of the last mask was confirmed.
+The only copies of the pointer 66 6B C1 in ROM 040000Р Р†Р вЂљРІР‚Сљ057FFF are at 0544DC and 057DD6. The indexed lookup at 622BР Р†Р вЂљРІР‚Сљ6232 is the only decoded reference to 64DF and 64C7 in the stage bank. No independent use of the last mask was confirmed.
 
 The eight pointers at 0544C7 match entries 1 through 8 at 057DBE. The last points to 66:6BC1 (ROM 0CCBC1). It expands to 31978 pixels of shade 3 and 22 transparent pixels. At 2A:622B the sequence at 0544DF counts from zero to seven and back. The branch at 62A5 takes step seven directly to 62B1, bypassing the draw call at 62AB. The next step uses index six again. Both entry paths at 626C and 6276 use this same decoder.
 
@@ -232,7 +364,7 @@ Run `py scripts/batman-robin/check_codes.py build/batman-robin/candidate --matri
 
 In a separate run, C, Left, Down, B, Right invokes 20:4629. Move left to Start and select the default equipment. The first street starts with 30 lives and bytes 8A 01 00. On the final boot enter both codes in succession. The street starts with 30 lives and C0 07 C0. Bank 28:6F0C draws both life digits at X 24 and 30, Y 16. The cartridge test checks these and the ammo area against the control. With only the inventory code, frame 2329 starts the card, 2330 adds the last 387 pixels, 2492 clears the lettering and 2496 reveals the street. With both codes the complete card appears at 2644, clears at 2809 and gives way to gameplay at 2813. Those timings use C from Start on the cartridge.
 
-The GBA uses the existing A to C mapping at Exit. Start and Options still confirm immediately with A. On both machines the final Right returns the cursor to Exit. The original handler at 20:4629 sets D0 bit 2 and writes 30 to 02C1. The checks at 24:7E10, 7E1D, 7E2B and 7E37 preserve that count on all four difficulties. The GBA consumes the bonus on the first street. Continue uses the ordinary difficulty counts at 2A:60AA. The test checks each difficulty from Options and a rejected sequence with Up substituted for Down on Nightmare.
+The GBA maps L to C everywhere in these menus and also accepts A at Exit. Start and Options still confirm immediately with A. On both machines the final Right returns the cursor to Exit. The original handler at 20:4629 sets D0 bit 2 and writes 30 to 02C1. The checks at 24:7E10, 7E1D, 7E2B and 7E37 preserve that count on all four difficulties. The GBA consumes the bonus on the first street. Continue uses the ordinary difficulty counts at 2A:60AA. The test checks each difficulty from Options and a rejected sequence with Up substituted for Down on Nightmare.
 
 On the Exit route, both heroes start with 30 and lose a life to the first guard through controller input alone. The tests read the initial lives, count the confirmation sounds, compare the ammo display and check all 84 pixels of both digits at 30 and 29. They run with and without the inventory code on each acceptance palette. The older RAM override is no longer used. The table gives the inclusive refresh interval for the complete first card. Partial text passes can differ.
 
@@ -315,12 +447,12 @@ The two runs of `check_audio.py` used the same ROM and Sound Test inputs. The se
 
 | Song | Two loops, refreshes | Similarity before / after test change | First sample | FIFO samples checked | Raw | Filtered | Final band differences |
 |---|---:|---|---:|---:|---:|---:|---|
-| 1 | 1326 | .962 / .962 | 92 | 402800 | .2252 | .1427 | −.0107 / +.0172 |
-| 2 | 957 | .980 / .980 | 91 | 290320 | .2150 | .1342 | −.0066 / +.0160 |
-| 3 | 1673 | .946 / .946 | 91 | 508288 | .2920 | .1886 | −.0200 / +.0184 |
-| 4 | 717 | .970 / .970 | 91 | 217664 | .3193 | .2080 | −.0219 / +.0187 |
-| 5 | 789 | .964 / .964 | 91 | 239552 | .2919 | .1848 | −.0139 / +.0152 |
-| 6 | 478 | .959 / .959 | 91 | 145008 | .3173 | .2078 | −.0219 / +.0071 |
+| 1 | 1326 | .962 / .962 | 92 | 402800 | .2252 | .1427 | Р Р†РІвЂљВ¬РІР‚в„ў.0107 / +.0172 |
+| 2 | 957 | .980 / .980 | 91 | 290320 | .2150 | .1342 | Р Р†РІвЂљВ¬РІР‚в„ў.0066 / +.0160 |
+| 3 | 1673 | .946 / .946 | 91 | 508288 | .2920 | .1886 | Р Р†РІвЂљВ¬РІР‚в„ў.0200 / +.0184 |
+| 4 | 717 | .970 / .970 | 91 | 217664 | .3193 | .2080 | Р Р†РІвЂљВ¬РІР‚в„ў.0219 / +.0187 |
+| 5 | 789 | .964 / .964 | 91 | 239552 | .2919 | .1848 | Р Р†РІвЂљВ¬РІР‚в„ў.0139 / +.0152 |
+| 6 | 478 | .959 / .959 | 91 | 145008 | .3173 | .2078 | Р Р†РІвЂљВ¬РІР‚в„ў.0219 / +.0071 |
 
 All 1,803,632 FIFO samples matched. The largest DC/RMS was .00168. The 3:1 filter reduces upper harmonics on all six tracks. Tigerbyte applies a one-pole filter at 44100 Hz. The GBA source rate is about 18157 Hz, so most of the upper comparison band lies above its Nyquist limit. The final PCM also includes the core's output conversion. Changing the generator to compensate for that difference would require a separate hardware measurement. The mixer is unchanged.
 
@@ -338,7 +470,7 @@ The ending music gains 51 refreshes by the fourth repeat. The street also repeat
 
 On the ending-code route the only effect request is 17 at 452. Between 581 and 2208 all 191 DAC writes come from the note handler at 20:5BF6. The four complete lead cycles each have 49 pointer writes. Their lengths are 404, 408, 407 and 409 refreshes. The GBA intervals are 394, 394, 395 and 394. No effect interrupted those cycles.
 
-The first lead difference is note 5 at 657 versus 656. Bass note 2 starts at 588 versus 589. Each cycle has 48 lead and 38 bass notes, plus the cartridge terminator in each part. The converter preserves the duration byte. At 20:5981 the divider at 0176 counts five timer services per unit. Both parts use that divider. Timer 1 runs at 4915200 / (1024 × 24) = 200 Hz, the same nominal rate as the GBA mixer.
+The first lead difference is note 5 at 657 versus 656. Bass note 2 starts at 588 versus 589. Each cycle has 48 lead and 38 bass notes, plus the cartridge terminator in each part. The converter preserves the duration byte. At 20:5981 the divider at 0176 counts five timer services per unit. Both parts use that divider. Timer 1 runs at 4915200 / (1024 Р вЂњРІР‚вЂќ 24) = 200 Hz, the same nominal rate as the GBA mixer.
 
 In Tigerbyte, the first ending cycle has 30 gaps longer than 36000 crystal cycles between writes to 0176. The mean is 25191 cycles, versus 24575 with no such gaps for the same song in Sound Test. The timer overflow handler in `src/sys/gcbus.c` tests the source enable, global enable and priority before raising an interrupt. Of the first 5400 overflows with song 5 selected and reload 24, 100 found the source disabled and 49 more found global interrupts disabled. In a disposable emulator build, latching the request through the global mask for that song gave intervals of 401, 401, 398 and 406. Latching through both masks gave 395, 394, 398 and 398. This control experiment changes interrupt delivery and can change the bass terminator timing. It leaves eight refreshes of drift and does not establish how the original handheld handles masked requests. The port retains the 200 Hz clock. The 51-refresh difference against standard Tigerbyte remains audible.
 
@@ -388,25 +520,25 @@ The ranges below include both endpoints. For the cold intro subtract 1513 from t
 
 | Route and screen | Tigerbyte | mGBA | Input and sound |
 |---|---|---|---|
-| Cold license, including columns | 3–187 | 3–187 | Automatic, complete at 11, silent |
-| Title before signal | 188–376 | 188–376 | Automatic, complete at 195 |
-| Signal before first menu lettering | 377–1449 | 377–1449 | Effect 18 twice, stopped at 1414 |
+| Cold license, including columns | 3Р Р†Р вЂљРІР‚Сљ187 | 3Р Р†Р вЂљРІР‚Сљ187 | Automatic, complete at 11, silent |
+| Title before signal | 188Р Р†Р вЂљРІР‚Сљ376 | 188Р Р†Р вЂљРІР‚Сљ376 | Automatic, complete at 195 |
+| Signal before first menu lettering | 377Р Р†Р вЂљРІР‚Сљ1449 | 377Р Р†Р вЂљРІР‚Сљ1449 | Effect 18 twice, stopped at 1414 |
 | Menu | 1450 first letter, 1451 complete | Same | Song 1 at 1450 / 1451, navigation tested after 1460 |
-| Skip with A after 218, 408, 851, 1312 or 1420 refreshes | Menu after 44, 37, 37, 37 or 29 | After 1 in every case | Deliberately immediate skip. Song 1 starts later |
-| options.txt, first visit | 39–345 | 39–345 | A at 26, Right at 66, A at 346 returns. Effect 14, song 1 |
-| Second Options visit | 394–415, partial return at 416 | 394–415 | A at 381 and 416. Full menu at 417 / 416 |
-| pause.txt, Batman selector | 1–106 | 1–105 | A at 1 and 106, effect 14 |
-| Batman equipment including flash | 107–232 | 106–232 | Up at 146, A at 176, effect 14 |
-| Batman card | 233–382 | 233–382 | Both lines at 234. Song 2 at 383, street at 387 |
+| Skip with A after 218, 408, 851, 1312 or 1420 refreshes | Menu after 44, 37, 37, 37 or 29 | Title starts the signal. A during the signal opens the menu in one refresh | Separate presses prevent accidentally skipping the signal |
+| options.txt, first visit | 39Р Р†Р вЂљРІР‚Сљ345 | 39Р Р†Р вЂљРІР‚Сљ345 | A at 26, Right at 66, A at 346 returns. Effect 14, song 1 |
+| Second Options visit | 394Р Р†Р вЂљРІР‚Сљ415, partial return at 416 | 394Р Р†Р вЂљРІР‚Сљ415 | A at 381 and 416. Full menu at 417 / 416 |
+| pause.txt, Batman selector | 1Р Р†Р вЂљРІР‚Сљ106 | 1Р Р†Р вЂљРІР‚Сљ105 | A at 1 and 106, effect 14 |
+| Batman equipment including flash | 107Р Р†Р вЂљРІР‚Сљ232 | 106Р Р†Р вЂљРІР‚Сљ232 | Up at 146, A at 176, effect 14 |
+| Batman card | 233Р Р†Р вЂљРІР‚Сљ382 | 233Р Р†Р вЂљРІР‚Сљ382 | Both lines at 234. Song 2 at 383, street at 387 |
 | Same route with Right at 106 for five and 190 released | Selector through 301 | Through 300 | Robin confirmed at 301. Scroll images differ by up to five refreshes |
-| Robin equipment including flash | 302–427 | 301–427 | Up at 341, A at 371, effect 14 |
-| Robin card | 428–577 | 428–576 | Clear at 578 / 577, extra cartridge update at 581, street at 582 |
-| pause.txt, pause overlay | 483–518 | 483–518 | Start at 476 and 512. Both DMA streams muted during pause |
-| again.txt, full GAME OVER | 2782–2959 | 2782–2959 | Automatic. Song 6, extra GBA redraw at 2781 |
-| Continue prompt | 2960–3014 | 2960–3014 | Right 2976, Left 2992, A 3008. Music stops at 2960 |
-| Restart through wipe | 3015–3172 | 3015–3172 | Different first redraw, effect 14, song 2 at 3173 |
-| Ending code, animation | 291–1967 | 291–1967 | B D repeated three times on game.com, R B on GBA. Effect 17 then song 5 at 280 |
-| Menu after ending | 1968–2000 sampled | Same | Song 1 at 1968 |
+| Robin equipment including flash | 302Р Р†Р вЂљРІР‚Сљ427 | 301Р Р†Р вЂљРІР‚Сљ427 | Up at 341, A at 371, effect 14 |
+| Robin card | 428Р Р†Р вЂљРІР‚Сљ577 | 428Р Р†Р вЂљРІР‚Сљ576 | Clear at 578 / 577, extra cartridge update at 581, street at 582 |
+| pause.txt, pause overlay | 483Р Р†Р вЂљРІР‚Сљ518 | 483Р Р†Р вЂљРІР‚Сљ518 | Start at 476 and 512. Both DMA streams muted during pause |
+| again.txt, full GAME OVER | 2782Р Р†Р вЂљРІР‚Сљ2959 | 2782Р Р†Р вЂљРІР‚Сљ2959 | Automatic. Song 6, extra GBA redraw at 2781 |
+| Continue prompt | 2960Р Р†Р вЂљРІР‚Сљ3014 | 2960Р Р†Р вЂљРІР‚Сљ3014 | Right 2976, Left 2992, A 3008. Music stops at 2960 |
+| Restart through wipe | 3015Р Р†Р вЂљРІР‚Сљ3172 | 3015Р Р†Р вЂљРІР‚Сљ3172 | Different first redraw, effect 14, song 2 at 3173 |
+| Ending code, animation | 291Р Р†Р вЂљРІР‚Сљ1967 | 291Р Р†Р вЂљРІР‚Сљ1967 | B D repeated three times on game.com, R B on GBA. Effect 17 then song 5 at 280 |
+| Menu after ending | 1968Р Р†Р вЂљРІР‚Сљ2000 sampled | Same | Song 1 at 1968 |
 
 At 28:729E the cartridge waits before entering Options at 28:748C. On wave-dac the screen and input became active 13 refreshes early. The GBA now keeps the previous menu visible through that wait. Right on 38 or 393 leaves the difficulty unchanged. Right on 39, 40, 394 or 395 changes it. check_opening.py checks both visits.
 
@@ -417,27 +549,27 @@ For each tap test we replayed the prefix, replaced the remaining input with sile
 | Cold menu | Right | 1451 | 1451 |
 | Options on each visit | Right | 39, 394 | 39, 394 |
 | Hero after Start on 1 | Right | 3 | 2 (1 used by Start) |
-| Hero after A on 1–5 and release | A | 8 | 7 |
+| Hero after A on 1Р Р†Р вЂљРІР‚Сљ5 and release | A | 8 | 7 |
 | Equipment after Batman on 106 | Up | 109 | 107 |
-| Robin after Right on 106–110 | A | 267 | 268 |
+| Robin after Right on 106Р Р†Р вЂљРІР‚Сљ110 | A | 267 | 268 |
 | Equipment after Robin on 301 | Up | 303 | 302 |
 | First street after the Batman card | Pause / Start | 383 | 388 |
-| Resume after pause on 476–481 | Pause / Start | 490 | 484 |
+| Resume after pause on 476Р Р†Р вЂљРІР‚Сљ481 | Pause / Start | 490 | 484 |
 | Continue | A | 2961 | 2961 |
 | Menu after the ending code | Right | 1968 | 1969 |
 
-At 28:7DD4–7DF4 the cartridge increments 0227 by four per redraw until carry. The redraw phase varies with time spent in the selector. The GBA estimates that phase from refreshes. Across 14 waits, two heroes and two loadouts, 144 of 4760 images differed. Taking the equipment Start press as zero, 24 differences fell at offsets 14–15, 42 at 28–29, 26 at 42–43 and 52 at 56–58. These are blink edges and the first card transfer. The flash ignores further selection input. The sweep checks both the total and the allowed offsets. Both default timings and both selected loadouts match all 85 images each without extra delay.
+At 28:7DD4Р Р†Р вЂљРІР‚Сљ7DF4 the cartridge increments 0227 by four per redraw until carry. The redraw phase varies with time spent in the selector. The GBA estimates that phase from refreshes. Across 14 waits, two heroes and two loadouts, 144 of 4760 images differed. Taking the equipment Start press as zero, 24 differences fell at offsets 14Р Р†Р вЂљРІР‚Сљ15, 42 at 28Р Р†Р вЂљРІР‚Сљ29, 26 at 42Р Р†Р вЂљРІР‚Сљ43 and 52 at 56Р Р†Р вЂљРІР‚Сљ58. These are blink edges and the first card transfer. The flash ignores further selection input. The sweep checks both the total and the allowed offsets. Both default timings and both selected loadouts match all 85 images each without extra delay.
 
 The ending-code comparison covers 1820 frames. The 1987-frame comparison includes the additional return through the title after a campaign victory and remains part of campaign acceptance. For the later cards the following are separate diagnostic timelines, aligned as in the linked tests. All six intervals were checked again after the Options fix. For each pair below the cartridge comes first. Song starts refer to the song ID in memory. The tap column gives the first accepted one-refresh input near the handoff, with the preceding refresh rejected. A tap can register while the final card is still visible.
 
 | Card | Cartridge and aligned GBA span | Following screen, first tap and song start |
 |---|---|---|
-| [Level 1 Stage 2](#level-1-stage-2-entrance) | 60154–60303 | Equipment 60304. Up 60303 / 60305. Song 1 at 60303 / 60304, GBA song 3 at 60543 |
-| [Level 2](#vault-and-level-2) | 11016–11164 | Hero 11165. Right 11166 on both. Song 1 at 11165 on both |
-| [Level 2 boss room](#level-2-stage-2) | 3355–3515 | Automatic reveal without a menu. Song 2 at 3555 / 3557 |
-| [Level 3](#level-3-opening) | 3878–4027 | Hero 4028. Right 4029 / 4028. Song 1 at 4027 on both, continues after A at 4084 |
-| [Level 4](#level-3-exits-and-level-4-stage-1) | 4946–5092 | Hero 5093. Right 5093 / 5094. Song 1 at 5093 on both |
-| [Level 4 Stage 2](#level-4-landing-and-stage-2) | 5644–5792 | Equipment 5793. Up 5793 / 5794. Song 1 at 5792 / 5793, song 3 at 5962 / 5966 |
+| [Level 1 Stage 2](#level-1-stage-2-entrance) | 60154Р Р†Р вЂљРІР‚Сљ60303 | Equipment 60304. Up 60303 / 60305. Song 1 at 60303 / 60304, GBA song 3 at 60543 |
+| [Level 2](#vault-and-level-2) | 11016Р Р†Р вЂљРІР‚Сљ11164 | Hero 11165. Right 11166 on both. Song 1 at 11165 on both |
+| [Level 2 boss room](#level-2-stage-2) | 3355Р Р†Р вЂљРІР‚Сљ3515 | Automatic reveal without a menu. Song 2 at 3555 / 3557 |
+| [Level 3](#level-3-opening) | 3878Р Р†Р вЂљРІР‚Сљ4027 | Hero 4028. Right 4029 / 4028. Song 1 at 4027 on both, continues after A at 4084 |
+| [Level 4](#level-3-exits-and-level-4-stage-1) | 4946Р Р†Р вЂљРІР‚Сљ5092 | Hero 5093. Right 5093 / 5094. Song 1 at 5093 on both |
+| [Level 4 Stage 2](#level-4-landing-and-stage-2) | 5644Р Р†Р вЂљРІР‚Сљ5792 | Equipment 5793. Up 5793 / 5794. Song 1 at 5792 / 5793, song 3 at 5962 / 5966 |
 
 ### Visual checks
 
@@ -952,8 +1084,8 @@ come from row 0. No valid fifth row has been found.
 
 | Slot | Descriptor and anchor | Inclusive hit bounds | Counter | Result |
 | --- | --- | --- | --- | --- |
-| 0 | 7ED3 at (0,33) | 741E, X 0–60, Y 33–153 | 6 | Reveals automatic fire at (6,89) |
-| 1 | 7FAA at (93,46) | 7423, X 97–120, Y 49–81 | 6 | Exposes the fence behind the crate |
+| 0 | 7ED3 at (0,33) | 741E, X 0Р Р†Р вЂљРІР‚Сљ60, Y 33Р Р†Р вЂљРІР‚Сљ153 | 6 | Reveals automatic fire at (6,89) |
+| 1 | 7FAA at (93,46) | 7423, X 97Р Р†Р вЂљРІР‚Сљ120, Y 49Р Р†Р вЂљРІР‚Сљ81 | 6 | Exposes the fence behind the crate |
 
 At 7654 the two graphics lists selected via 76E2 and 76EA for D5=0
 agree on these descriptors and positions in 76F2 and 776A. Room 11

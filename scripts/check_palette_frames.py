@@ -52,7 +52,7 @@ def routes(game):
                      "upper-contact", "upper-avoid", "fourth-lift", "balcony-fight", "balcony-throw",
                      "platform-drop", "balcony-drop", "street-pickup", "double-jump", "roof-get", "life",
                      "game-over", "again", "street-prop", "rear-twice", "rear-evade"):
-            yield ["220 title", "5 input A", "75 menu"] + batman_tape(path)
+            yield ["218 title", "1 input A", "1 signal", "5 input A", "75 menu"] + batman_tape(path)
     elif game == "duke3d":
         yield ["1000 opening"] + [step for key in ["START"] + ["A"] * 5
                                  for step in ("4 input " + key, "4 menu")] + [

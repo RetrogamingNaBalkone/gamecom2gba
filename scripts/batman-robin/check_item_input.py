@@ -1,4 +1,5 @@
 """Cold boots for item key edges. Stop at dispatch, before testing the projectile."""
+from batman_boot import skip_intro
 import argparse
 import ctypes
 from pathlib import Path
@@ -105,7 +106,7 @@ def patrol_contact(capture,path,robin,keep):
         keep.mkdir(parents=True,exist_ok=True)
         for n,data in cart_images.items():
             save_hit(keep,robin,n-end,"cart",np.frombuffer(data,"u1").reshape(160,200))
-    mgba.run(path.read_bytes(),["220 input","5 input A","75 input"]+steps+tail,probe=probe,video_probe=screen)
+    mgba.run(path.read_bytes(),skip_intro()+steps+tail,probe=probe,video_probe=screen)
     for rows,t,stand in zip((cart,actual),hit,(178,181) if robin else (143,143)):
         assert len(rows)==201
         print(int(robin),[(i,r) for i,r in enumerate(rows) if not i or rows[i-1]!=r])
@@ -175,7 +176,7 @@ def compare(capture,rom,robin,case):
             actual.append((s[4],s[180],s[190]))
     mapping = dict(zip("ABCD","LRAB"))
     port = [" ".join(mapping.get(k,k) for k in line.split()) for line in tape(g)]
-    mgba.run(rom,["220 input","5 input A","75 input"]+steps+port,probe=probe)
+    mgba.run(rom,skip_intro()+steps+port,probe=probe)
     assert len(reference)==len(actual)
     def dispatch(rows):
         return [(i,p) for i,(p,_,_) in enumerate(rows) if p in (28,50) and i and rows[i-1][0]!=p]
@@ -193,7 +194,7 @@ def compare(capture,rom,robin,case):
                 if i not in scans:
                     sampled[g+i-1] = sampled[g+i-2]
             actual.clear()
-            mgba.run(rom,["220 input","5 input A","75 input"]+steps+sampled,probe=probe)
+            mgba.run(rom,skip_intro()+steps+sampled,probe=probe)
             print("sampled",int(robin),label,events(actual),flush=True)
             assert [v[1:] for v in events(actual)]==[v[1:] for v in a]
     def charged(changes,actions):

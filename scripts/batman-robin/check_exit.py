@@ -1,4 +1,5 @@
 """Compare Level 1 routes, including a separate Stage 2 camera diagnostic."""
+from batman_boot import skip_intro
 import argparse
 import ctypes
 from pathlib import Path
@@ -188,6 +189,43 @@ def tank_fixture(image,steps):
         assert seen == [result], (x,y,seen)
 
 
+def gallery_roof(image, steps):
+    """Jump past row zero beside F8F0, then restore the camera at row zero."""
+    from check_guards import mgba
+    address = None
+    seen = set()
+
+    def observe(frame, memory):
+        nonlocal address
+        n = frame+1668
+        if n == 2850:
+            ram = memory[0x03000000]
+            address = ram+ctypes.string_at(ram,0x7e00).index(pack("<4i",70,109,0,0))
+        if n < 3400:
+            return
+        s = (ctypes.c_int*591).from_address(address)
+        if n == 3400:
+            assert s[237] == 3 and s[57]+20 == 2620 and s[58]+s[7] == 79
+            s[236],s[206] = 1,0
+            for i in range(18):
+                s[13+i*9] += s[7]-1
+            s[0],s[1],s[3],s[7],s[8] = 100,67,2520,1,109
+        if 3427 <= n <= 3526:
+            assert (s[7],s[60],s[61],s[182]) == (-5,10,2,20), n
+            seen.add(n)
+        if n == 3526:
+            for i in range(18):
+                s[13+i*9] += s[7]
+            s[1] += s[7]
+            s[7] = 0
+        if n == 3532:
+            assert (s[60],s[182]) == (11,19)
+            seen.add(n)
+
+    mgba.run(image,steps+["16 input","6 input A","140 input"],probe=observe)
+    assert len(seen) == 101
+
+
 def retap_direction(lines, state):
     # Release the D-pad during the standing delay after damage, then
     # press it again on recovery. Holding through it queues pose 16.
@@ -292,6 +330,7 @@ def doorway_fixture(out,image,lut,steps):
     plays = []
     entry = steps[:-1]+["109 input"]
     tank_fixture(image,entry)
+    gallery_roof(image,entry)
     path = entry[:-2]+[f"{GALLERY_WAIT} input"]+entry[-2:]+corridor()
     crops = {6540:67163,6777:67472,6826:67502}
     # One vertical pixel of camera correction reverses the world parity.
@@ -917,7 +956,8 @@ def open_vault(state,lift=False,campaign=False,edge=False):
                 break
             yield "1 input"
         assert not state()[232]
-        yield from ["590 input" if robin else "550 input","6 input A","179 input"]
+        # Resume on the same actor-clock phase after the changed Stage 1 fights.
+        yield from ["665 input" if robin else "1041 input","6 input A","179 input"]
         s = state()
         assert (s[237],s[232],s[182],s[178],s[205]) == (4,1,20,robin,0)
         yield "1 input RIGHT"
@@ -1394,7 +1434,7 @@ def jump_gallery(state):
     else:
         raise AssertionError("Failed to descend to the lower gallery")
     if nightmare:
-        assert (x,s[182]) == ((1556,10) if robin else (1554,7))
+        assert (x,s[182]) == ((1556,10) if robin else (1554,6))
     elif difficulty == 1:
         assert (x,s[182]) == ((1558,12) if robin else (1556,10))
     elif difficulty == 2:
@@ -1426,7 +1466,7 @@ def campaign_gallery(state,edge=False,normal=False):
     if nightmare or normal or hard:
         robin = state()[178]
         if nightmare:
-            assert (state()[182],state()[232]) == (8 if robin else 6,1)
+            assert (state()[182],state()[232]) == (8 if robin else 5,1)
         elif normal:
             assert (state()[182],state()[232]) == ((11,3) if robin else (8,2))
         else:
@@ -1477,7 +1517,7 @@ def campaign_gallery(state,edge=False,normal=False):
             yield from open_vault(state,campaign=True)
             assert state()[237] == 5
             return
-        assert (s[237],s[232],s[182],s[234]) == (4,1,5 if robin else 4,0)
+        assert (s[237],s[232],s[182],s[234]) == (4,1,5 if robin else 3,0)
         print("Nightmare vault",s[182],"HP")
         yield from open_vault(state,campaign=True)
         s = state()
@@ -1599,6 +1639,20 @@ def defeat_awards(before,after):
                 break
 
 
+# On Nightmare a kick above a sprint no longer stops the approaching
+# guard. Release the pad or jump past him before reaching the closed gate.
+# Each entry is (start refresh, length, buttons) from first street input.
+NIGHTMARE_STREET = (
+    ((8080,7,""), (19240,14,"RIGHT"), (20320,8,"RIGHT A"),
+     (21040,14,"RIGHT"), (21760,8,"RIGHT A"), (22120,8,"RIGHT A"),
+     (24640,8,"RIGHT A")),
+    ((3140,14,"RIGHT"), (3500,8,"RIGHT A"), (4580,8,"RIGHT A"),
+     (6740,12,"LEFT"), (12140,8,"RIGHT A"), (13580,8,"RIGHT A"),
+     (18620,24,""), (18980,7,""), (24380,14,"RIGHT"), (27620,12,"LEFT"),
+     (27980,8,"RIGHT A"), (29060,7,""), (29420,18,""), (33380,12,"LEFT")),
+)
+
+
 def street_clear(image, campaign=False, reference=None, colors=None, edge=False, robin=False, reward=None, normal=False, inventory=False, lift_reference=None, hard=False, nightmare=False):
     """Use only controller input on the unchanged GBA image from cold boot."""
     from check_guards import mgba
@@ -1714,7 +1768,7 @@ def street_clear(image, campaign=False, reference=None, colors=None, edge=False,
                 assert (state[174:177],state[102],state[105:107]) == ((472,12,7),460,(12,7))
 
     def inputs():
-        yield from ["220 input","5 input A","75 input"]
+        yield from skip_intro()
         if not normal:
             yield from ["5 input RIGHT","20 input","5 input A","35 input"]
             direction = "RIGHT" if hard or nightmare else "LEFT"
@@ -1737,6 +1791,9 @@ def street_clear(image, campaign=False, reference=None, colors=None, edge=False,
         assert (state[179],state[232]) == ((3,1) if nightmare else (2,3) if hard else (1,3) if normal else (0,5))
         reach = 26 if robin and nightmare else 27 if normal or hard or nightmare or inventory else 25 if campaign and not robin else 24
         back = False
+        if nightmare:
+            taps = {t+i:k for t,d,k in NIGHTMARE_STREET[robin] for i in range(d)}
+            regroup = 1700 if robin else 7000
         for tick in range(48000 if nightmare else 55000 if hard else 24500):
             if not state[232] or state[237] >= 3:
                 break
@@ -1745,6 +1802,8 @@ def street_clear(image, campaign=False, reference=None, colors=None, edge=False,
             distance = min((pos-x for pos,pose in actors if pose),key=abs,default=200)
             key = "RIGHT"
             if nightmare:
+                if tick >= regroup and (tick-regroup)%360 == 0:
+                    back = False
                 # Stay away from the closed gate. Type 2 can strike from
                 # 35 pixels while a standing punch cannot reach that far.
                 if state[237] == 0:
@@ -1825,11 +1884,20 @@ def street_clear(image, campaign=False, reference=None, colors=None, edge=False,
                     key = "R"
             if nightmare and not robin and state[237] == 1 and not state[206] and 15 <= state[4] <= 22 and tick%6 == 1:
                 key = "RIGHT A"
+            if nightmare:
+                if state[237]==1 and state[206] and x>=485 and key=="RIGHT":
+                    key = "LEFT"
+                key = taps.get(tick,key)
+                # Wait on the equipment screen before confirming the
+                # selection to resume the gallery on the same timer phase.
+                if tick == (34890 if robin else 28170):
+                    assert state[237] == 2 and state[206] == 0 and key == "A"
+                    yield "297 input RIGHT" if robin else "214 input RIGHT"
             yield "1 input "+key
         if nightmare:
-            assert awards == ([[78,28,0],[12,2,0],[15,4,0]] if robin else
-                              [[72,39,0],[10,4,0],[9,9,0]]), awards
-            expected = (3,14,1,78000) if robin else (3,8,1,84500)
+            assert awards == ([[90,42,0],[11,3,0],[11,6,0]] if robin else
+                              [[69,34,0],[11,3,0],[8,9,0]]), awards
+            expected = (3,14,1,94250) if robin else (3,7,1,78500)
             assert (state[237],state[182],state[232],state[205]) == expected
             print("Nightmare gallery",expected)
             yield "70 input" if robin else "76 input"
@@ -2064,7 +2132,7 @@ def tunnel(out, image, colors, stairs, stage2=False, throws=False, gallery=False
         assert (camera+x,y+239,action) == (90,unpack_from(">H",a,0x2b2)[0],a[0xcc]), n
         verified.add(n)
 
-    steps = ["220 input","5 input A","75 input"]+batman_tape("jump")[:17]
+    steps = skip_intro()+batman_tape("jump")[:17]
     steps += ["28 input RIGHT","6 input B","205 input RIGHT"]
     mgba.run(image,steps,video_probe=capture,probe=observe)
     assert len(verified) == 6 and len(samples) == 132

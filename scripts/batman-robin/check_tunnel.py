@@ -1,4 +1,5 @@
 """First tunnel contact on Normal with Right held and no attack."""
+from batman_boot import skip_intro
 import argparse
 import ctypes
 from pathlib import Path
@@ -58,7 +59,7 @@ def compare(folder, colors, reference_data):
     seq = []
     # Keep the existing shortened tape. It skips most of the first street,
     # so synchronise the timer explicitly before the first tunnel tick.
-    steps = ["220 input","5 input A","100 input"]+batman_tape("jump")[:17]
+    steps = skip_intro(100)+batman_tape("jump")[:17]
     steps += ["28 input RIGHT","6 input B"]
     # The approach starts 167 refreshes before the first active tunnel view.
     approach = FIRST-167

@@ -1,4 +1,5 @@
 """Exercise late first-street kicks from the same cold-boot mGBA state."""
+from batman_boot import skip_intro
 import argparse
 import ctypes
 import os
@@ -33,7 +34,7 @@ def sweep(rom, robin, approach=0):
 
     def inputs():
         nonlocal case
-        yield from ["220 input","5 input A","75 input"]
+        yield from skip_intro()
         yield from (batman_tape("robin-street")[:-1]+["28 wait"] if robin else batman_tape("jump")[:17])
         yield f"{approach} input"
         assert address >= 0x03000000

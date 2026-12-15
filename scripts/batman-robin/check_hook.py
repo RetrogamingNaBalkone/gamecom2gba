@@ -1,4 +1,5 @@
 """Grappling hook. Compare every distinct movement and lock transition."""
+from batman_boot import skip_intro
 import argparse
 import ctypes
 from pathlib import Path
@@ -113,7 +114,7 @@ def interrupt(capture,builds,robin):
     def changes(rows):
         return [(i,x) for i,x in enumerate(rows) if not i or x!=rows[i-1]]
     print("Interrupted",robin,changes(ref))
-    prefix=["220 input","5 input A","75 input"]+steps+["6 input L",f"{delay} input"]
+    prefix=skip_intro()+steps+["6 input L",f"{delay} input"]
     for name,rom,lut in builds:
         rows=[]
         def sample(n,m):
@@ -156,12 +157,12 @@ def compare(capture,builds,robin,difficulty,tunnel=False,delay=0):
                 break
         assert clock==FIRST-1
         steps[-1] = steps[-1].replace("input","start")
-        prefix = ["220 input","5 input A","100 input"]+batman_tape("jump")[:17]
+        prefix = skip_intro(100)+batman_tape("jump")[:17]
         prefix += ["28 input RIGHT","6 input B","171 input RIGHT","30 input"]
         steps.append("35 input")
     else:
         steps = route(difficulty,robin)
-        prefix = ["220 input","5 input A","75 input"]+steps
+        prefix = skip_intro()+steps
     if delay:
         steps=steps+[f"{delay} input"]
         prefix=prefix+[f"{delay} input"]

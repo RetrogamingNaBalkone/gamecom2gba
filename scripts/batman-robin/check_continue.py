@@ -1,4 +1,5 @@
 """Exercise 2A:60AA for every Continue destination after the Nightmare loss."""
+from batman_boot import skip_intro
 import argparse
 import ctypes
 import os
@@ -81,7 +82,7 @@ def inventory(builds,section):
                     assert mask.any() and np.array_equal(lcd[10:24,85:116][mask],
                                                          ref[10:24,85:116][mask]),(section,folder)
             mgba.run((folder/"batman-robin.gba").read_bytes(),
-                     ["220 input","5 input A","75 input"]+batman_tape("again")+["230 input"],
+                     skip_intro()+batman_tape("again")+["230 input"],
                      probe=probe,video_probe=screen)
             assert actual==expected,(folder.name,section,expected,actual)
         print("Continue inventory",section,expected)
@@ -149,7 +150,7 @@ def compare(section, root, image, colors, aligned=False):
             assert 255 not in lcd, (section,n)
             frames[n] = lcd
 
-    mgba.run(image,["220 input","5 input A","75 input"]+batman_tape("again")+["230 input"],
+    mgba.run(image,skip_intro()+batman_tape("again")+["230 input"],
              probe=observe,video_probe=capture)
     ram = (root/"005150-view.ram").read_bytes()
     target = 9 if section in (10,11) else 12 if section == 13 else section
@@ -216,7 +217,7 @@ def check_blink(dest,builds):
                 lcd = np.frombuffer(video[2],"<u2").reshape(160,240)[:,20:220]
                 frames[n] = lut[lcd].tobytes()
         mgba.run((path/"batman-robin.gba").read_bytes(),
-                 ["220 input","5 input A","75 input"]+steps+tail,video_probe=capture)
+                 skip_intro()+steps+tail,video_probe=capture)
         actual = changes(frames)
         assert len(actual) == len(expected), [n for n,_ in actual]
         for (n,a),(k,b) in zip(expected,actual):
@@ -237,7 +238,7 @@ def isolated_room(path,palette):
     events,screens = [],{}
     lut = np.full(65536,255,dtype=np.uint8)
     lut[list(map(pixel,palette.split(",")))] = [4,2,1,0]
-    intro = ["220 input","5 input A","75 input"]+batman_tape("jump")[:17]
+    intro = skip_intro()+batman_tape("jump")[:17]
     end = sum(int(s.split()[0]) for s in intro)
     def observe(n,memory):
         if n < end:

@@ -1,4 +1,5 @@
 """Ordinary life loss and a new game after refusing Continue."""
+from batman_boot import skip_intro
 import argparse
 import ctypes
 from pathlib import Path
@@ -68,7 +69,7 @@ def scenario(capture,builds,robin,new):
             ref=np.frombuffer(images[n if n in images else end+111],"u1").reshape(160,200)
             mask=masks[n]
             assert mask.any() and np.array_equal(lcd[10:24,85:116][mask],ref[10:24,85:116][mask]),(robin,new,n)
-        mgba.run(rom,["220 input","5 input A","75 input"]+lines,probe=probe,video_probe=video)
+        mgba.run(rom,skip_intro()+lines,probe=probe,video_probe=video)
         assert phases(states)==reference,(robin,new,phases(states))
         print(name,robin,"new" if new else "life",[(n,v) for n,v in states.items() if states.get(n-1)!=v])
 

@@ -115,7 +115,7 @@ static void aim_hud(StreetState *st) {
     hud_number(st->score,196,16,8,244);
     // 28:6DED reads the stored 0216 slot, even though room throws
     // do not consume its charges.
-    if (st->items != ALL_ITEMS && st->item < 2) hud_number(st->ammo[st->item],125,14,2,236);
+    if (!st->hide_ammo && st->item < 2) hud_number(st->ammo[st->item],125,14,2,236);
 }
 
 static void aim_scene(int yard) {

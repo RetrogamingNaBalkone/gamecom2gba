@@ -1,4 +1,5 @@
 """Compare an original-palette, US BIOS build with Tigerbyte LCD shade hashes."""
+from batman_boot import skip_intro
 import argparse
 import hashlib
 from pathlib import Path
@@ -25,7 +26,7 @@ def options_edges(rom,lut):
             (394,411,"2d04b082870648ef6dd60b474c5eb5df490245ad3e4c619521bc72becb655a7a",
                      "8f348ffd3c2be3f50cb87c9be078e55c9e645272c3c7092448fe09457937dfc9")):
         for tap in (first-1,first,first+1):
-            tape = ["220 input","5 input A","75 input"]
+            tape = skip_intro()
             for n in range(1,end+1):
                 buttons = keys[n-1] if n <= first-9 else []
                 tape.append("1 input "+("RIGHT" if n==tap else " ".join(buttons)))
@@ -102,7 +103,7 @@ def check(exe, image):
             previous = current
 
     tape = batman_tape("robin-street")[:-1] + ["45 move RIGHT"]
-    mgba.run(image.read_bytes(), ["220 input", "5 input A", "75 input"] + tape, video_probe=robin_run)
+    mgba.run(image.read_bytes(), skip_intro() + tape, video_probe=robin_run)
     timings = [1281,1287,1292,1295,1298,1300,1303,1307,1309,1312,1315,1319,1321,1325]
     assert digest.hexdigest() == "af224870fd70e0f5f8c0a0665f0689c2df97dbfbc8a2f3d183a433ce9ef2208c"
     assert len(changes) == len(timings)
@@ -126,13 +127,13 @@ def check(exe, image):
             if n in frames:
                 raw = np.frombuffer(video[2], "<u2").reshape(160, 240)
                 digest.update(lut[raw[:, 20:220]].tobytes())
-        mgba.run(image.read_bytes(), ["220 input", "5 input A", "75 input"] + steps, video_probe=screen)
+        mgba.run(image.read_bytes(), skip_intro() + steps, video_probe=screen)
         assert digest.hexdigest() == expected, (name, digest.hexdigest())
         print(name, len(frames), "reference frames passed")
         if name == "pause":
             digest = hashlib.sha256()
             # Select alone is inert. Adding it to Start still only pauses.
-            mgba.run(image.read_bytes(), ["220 input", "5 input A", "75 input"] +
+            mgba.run(image.read_bytes(), skip_intro() +
                      [s + " SELECT" if "START" in s or "idle" in s else s for s in steps],
                      video_probe=screen)
             assert digest.hexdigest() == expected, "Select changed the pause route"
@@ -145,14 +146,14 @@ def check(exe, image):
         def capture(n, video):
             if n >= start:
                 frames.append(hashlib.sha256(video[2]).digest())
-        mgba.run(image.read_bytes(), prefix + ["5 input A", "75 menu", "5 input A",
+        mgba.run(image.read_bytes(), prefix + skip_intro()[1:] + ["5 input A",
                  "100 batman", "5 input A", "35 equip"], video_probe=capture)
         return frames
 
     title = replay_title(["220 input"])
-    after_loss = replay_title(["220 input", "5 input A", "75 input"] + batman_tape("game-over"))
-    assert len(title) == 226 and title == after_loss, "Title or menu corrupted after Game Over"
-    print("226 title and menu frames matched cold boot after Game Over")
+    after_loss = replay_title(skip_intro() + batman_tape("game-over"))
+    assert len(title) == 228 and title == after_loss, "Title or menu corrupted after Game Over"
+    print("228 title and menu frames matched cold boot after Game Over")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,5 @@
 """Cold-boot direction changes on the first street, on both sides of the input boundary."""
+from batman_boot import skip_intro
 import argparse
 import ctypes
 from pathlib import Path
@@ -43,7 +44,19 @@ def check_intro(builds):
 
 
 def check_skip(builds):
-    """The port accepts A immediately instead of waiting for 24:7DB4."""
+    """One A edge per screen. Holding A must not skip the moving signal."""
+    for palette, rom, lut in builds:
+        signal = []
+        def reference(n,video):
+            if 377 <= n < 457:
+                signal.append(bytes(video[2]))
+        mgba.run(rom,["456 input"],video_probe=reference)
+        held = []
+        def capture_held(n,video):
+            if n > 220:
+                held.append(bytes(video[2]))
+        mgba.run(rom,["220 input","80 input A"],video_probe=capture_held)
+        assert len(signal) == 80 and len(set(signal)) >= 3 and held == signal, palette
     tail = ["1 menu A"]*5 + ["1 menu"]*44
     for wait,first in ((218,44),(408,37),(851,37),(1312,37),(1420,29)):
         out = replay_cart.ROOT / "build/batman-robin" / uuid4().hex
@@ -67,9 +80,10 @@ def check_skip(builds):
                 raw = np.frombuffer(video[2],"<u2").reshape(160,240)[:,20:220]
                 assert lut[raw].tobytes() == menu, (palette,wait,n)
                 seen += 1
-            mgba.run(rom,[f"{wait+2} input"]+tail,video_probe=capture)
+            prefix = [f"{wait+2} input"] if wait >= 375 else ["200 input","5 input A","15 input"]
+            mgba.run(rom,prefix+tail,video_probe=capture)
             assert seen == len(tail)
-        print("A after",wait,"refreshes, menu on cartridge",first,"and GBA 1")
+        print("Menu after",wait,"refreshes, cartridge delay",first,"GBA signal skip 1")
 
 
 def check(builds, robin, direction, late):
@@ -102,7 +116,7 @@ def check(builds, robin, direction, late):
                 lcd = np.frombuffer(video[2], "<u2").reshape(160, 240)[:, 20:220]
                 record(actual, n, lut[lcd].tobytes())
 
-        mgba.run(rom, ["220 input", "5 input A", "75 input"] + tape, video_probe=capture)
+        mgba.run(rom, skip_intro() + tape, video_probe=capture)
         context = ("Robin" if robin else "Batman", direction, late, palette)
         assert len(actual) == len(original), (context, len(actual), len(original))
         shifts = []
@@ -194,7 +208,7 @@ def check_kick(builds, robin, delay, wait=0):
                 lcd = np.frombuffer(video[2], "<u2").reshape(160, 240)[61:150, 56:131]
                 record(actual, frame+1668, lut[lcd].tobytes())
 
-        mgba.run(rom, ["220 input","5 input A","75 input"] + steps + kick("A", "B"),
+        mgba.run(rom, skip_intro() + steps + kick("A", "B"),
                  probe=observe, video_probe=capture)
         for reference, observed, tolerance in ((heights, trajectory, 2), (attacks, strikes, 2),
                                                (original, actual, 1)):
@@ -259,7 +273,7 @@ def check_running_strike(builds, delay):
                 lcd = np.frombuffer(video[2],"<u2").reshape(160,240)[:,20:220]
                 picture(actual,n,lut[lcd])
 
-        mgba.run(rom,["220 input","5 input A","75 input"]+steps+run("A","B"),
+        mgba.run(rom,skip_intro()+steps+run("A","B"),
                  probe=observe,video_probe=capture)
         for ref,got,limit in ((poses,motion,2),(images,actual,1)):
             for (f,a),(g,b) in zip(ref,got,strict=True):
@@ -361,7 +375,7 @@ def check_landing(builds, wait):
                     frames[n] = lut[lcd[60:150,54:184]].tobytes()
                     visible[n] = lut[lcd[36:150,54:116]].tobytes()
             tail = ["9 input","1 input "+tap,"55 input"]
-            mgba.run(rom,["220 input","5 input A","75 input"]+steps+kick("A","B")+tail,
+            mgba.run(rom,skip_intro()+steps+kick("A","B")+tail,
                      probe=observe,video_probe=capture)
             observed = anchors(states)
             actual = descent(states,geometry,observed)
@@ -504,7 +518,7 @@ def check_throw(builds, alternate, robin):
                 lcd = np.frombuffer(video[2],"<u2").reshape(160,240)[:,20:220]
                 record(actual,frame+1668,lut[lcd].tobytes())
 
-        mgba.run(rom,["220 input","5 input A","75 input"]+steps+throw("R"),
+        mgba.run(rom,skip_intro()+steps+throw("R"),
                  probe=observe,video_probe=capture)
         if split and not observe.slow:
             assert not aligned and effects[0]==flight[0][0] and abs(effects[0]-fast_sound)<=1

@@ -161,7 +161,7 @@ static void resume_scene(StreetState *st, unsigned section) {
     health_bar(st->health);
     hud_lives(st->lives);
     hud_number(0,196,16,8,244);
-    if (st->items != ALL_ITEMS && st->item < 2) hud_number(st->ammo[st->item],125,14,2,236);
+    if (!st->hide_ammo && st->item < 2) hud_number(st->ammo[st->item],125,14,2,236);
 }
 
 void play(void) {
@@ -209,9 +209,9 @@ void play(void) {
     static const uint8_t direct_travel[] = {9,10,10,11,9,9,10,10,9,9,9,9,10,9,9};
     static const uint8_t direct_idle[][5] = {{12,13,12,12,9},{9,11,9,9,10}};
     unsigned held_exit = 0, next_stage = 0, credits = 0, focus = 0, decision = 0;
-    unsigned inventory_code = 0, unlocked = 0;
-    unsigned life_code = 0, bonus_lives = 0;
-    unsigned ending_code = 0, ending_frame = 0, campaign_end = 0, resume_card = 0;
+    unsigned history = 0, unlocked = 0, bonus_lives = 0;
+    unsigned ending_frame = 0, campaign_end = 0, resume_card = 0;
+    unsigned return_menu = 0, return_ticks = 0, return_delay = 0;
     enum { ENDING, END_WIPE, LICENSE, TITLE, SWEEP, MENU, OPTIONS, HERO, EQUIP, FLASH, CARD, STREET,
            GAME_OVER, CONTINUE_PROMPT, RESTART, END_CARD, TITLE_REVEAL, SHAFT, CLIMB, VAULT, LIFT, BRIDGE, BOSS_CARD, STAGE_END, NEXT_CARD, YARD, YARD_EQUIP, YARD_OPEN, AIM_REVEAL, REVEAL } state = LICENSE;
     for (unsigned i = 0; i < sizeof snd; ++i) ((volatile uint8_t *)&snd)[i] = 0;
@@ -231,6 +231,44 @@ void play(void) {
         landing_key = 0;
         previous = keys;
         ticks++;
+        // 28:7E14 calls 20:45C4 before dispatching any of the four menus.
+        // Store the low nibbles of the BIOS key IDs, newest first in ROM.
+        if (state >= MENU && state <= EQUIP && (state != OPTIONS || ticks >= 13)) {
+            if (snd.effect == 17) continue;
+            if (pressed) {
+                unsigned key = pressed == UP ? 3 : pressed == DOWN ? 4 :
+                    pressed == LEFT ? 5 : pressed == RIGHT ? 6 :
+                    pressed == R ? 12 : pressed == B ? 14 :
+                    pressed == L || (state == MENU && selection == 2 && pressed == A) ? 13 : 11;
+                history = (history << 4) | key;
+                int lives = (history & 0xfffff) == 0xd54c6;
+                int items = (history & 0xffff) == 0xe355;
+                if (lives || items || (history & 0xffffff) == 0xcecece) {
+                    history = 0;
+                    effect(17);
+                    snd.gap = 10*BLOCK;
+                    if (lives) {
+                        if (state >= HERO && next_stage) street.lives = 30;
+                        else bonus_lives = 1;
+                    } else if (items) {
+                        unlocked = 1;
+                        street.items = ALL_ITEMS;
+                        street.item = 0;
+                        street.hide_ammo = 1;
+                    } else {
+                        return_menu = state;
+                        return_ticks = ticks;
+                        return_delay = delay;
+                        music_start(5,0);
+                        snd.delay = snd.gap-1 + ((snd.length<<16)+snd.rate-1)/snd.rate;
+                        state = ENDING;
+                        ticks = 0;
+                        continue;
+                    }
+                    // The last direction still reaches the current handler.
+                }
+            }
+        }
         // 2A:61CC requests sound 0E before the bat wipe. The DAC
         // starts ten refreshes later. The boss door closes first.
         if ((ticks == 1 && (state == RESTART || state == SHAFT || state == CLIMB ||
@@ -382,10 +420,9 @@ void play(void) {
                 street.items = items;
                 street.item = items & 2 ? 0 : items & 16 ? 1 : items & 4 ? 2 : items & 8 ? 3 : 4;
             start_stage:
-                if (unlocked) {
-                    street.items = ALL_ITEMS;
-                    street.item = 0;
-                }
+                // 28:7BDE rebuilds the two slots if the code was entered
+                // inside equipment selection. The skip flag survives.
+                street.hide_ammo = unlocked;
                 if (next_stage) {
                     // Resume after the equipment flash even when 2A:630B
                     // skipped the screen and the hero pose timer is live.
@@ -636,7 +673,7 @@ void play(void) {
             }
             if (ticks >= 158) {
                 street_start(&street,0,1);
-                if (street.items != ALL_ITEMS && street.item < 2) hud_number(street.ammo[street.item],125,14,2,236);
+                if (!street.hide_ammo && street.item < 2) hud_number(street.ammo[street.item],125,14,2,236);
                 music_start(2,0);
                 state = STREET;
                 pending = delayed_item = 0;
@@ -708,7 +745,7 @@ void play(void) {
                 health_bar(street.health);
                 hud_lives(street.lives);
                 hud_number(street.score,196,16,8,244);
-                if (street.items != ALL_ITEMS && street.item < 2) hud_number(street.ammo[street.item],125,14,2,236);
+                if (!street.hide_ammo && street.item < 2) hud_number(street.ammo[street.item],125,14,2,236);
             }
             if (ticks == 367) REG(0x48) = 0;
             if (ticks == 368) {
@@ -1534,7 +1571,7 @@ void play(void) {
             // Measured over 77 switches per route, in hundredths of a refresh.
             // Robin samples one refresh early as on the opening jump.
             // The inventory code skips the ammunition pass at 28:6E6E.
-            if (street.action == 53 && street.items != ALL_ITEMS) {
+            if (street.action == 53 && !street.hide_ammo) {
                 unsigned hud = ticks + (street.hero ? 100 : street.variant == 1 ? 50 : 20);
                 if (hud >= period && hud < period+100 && ((pending|delayed_item) & L)) {
                     refresh_item(&street);
@@ -1764,7 +1801,7 @@ void play(void) {
             layer(3,33);
             state = TITLE;
             ticks = 3;
-            selection = robin = position = pose = ending_code = 0;
+            selection = robin = position = pose = history = 0;
             settled = step = 1;
             pose_period = 12;
             continue;
@@ -1787,6 +1824,8 @@ void play(void) {
             };
             if (ticks < 140) continue;
             if (ticks == 140) {
+                REG(0x18) = 0;
+                REG(0) = 0x700;
                 layer(2,127);
                 layer(0,128);
                 layer(1,129);
@@ -1837,55 +1876,33 @@ void play(void) {
                 ticks = 0;
                 continue;
             }
-            layer(2,2);
             music_start(1,0);
-            state = MENU;
-            ticks = 0;
+            state = return_menu;
+            ticks = return_ticks;
+            delay = return_delay;
+            if (state == OPTIONS) {
+                layer(2,18);
+                draw_options(row,difficulty,music);
+                continue;
+            }
+            if (state == HERO) {
+                layer(2,34);
+                layer(1,pose && pose < 6 ? 36+pose+5*robin : 36);
+                layer(0,35);
+                REG(0x18) = 80-position*10;
+                REG(0) = 0xf00;
+                continue;
+            }
+            if (state == EQUIP) {
+                layer(2,47);
+                draw_equipment(row,slots);
+                continue;
+            }
+            layer(2,2);
         } else if (state == MENU) {
             if (intro == FIRST_LETTER) {
                 layer(0,16);
                 intro = INTRO_DONE;
-            }
-            if (snd.effect == 17) continue;
-            if (pressed) {
-                // 20:4629. A represents C on the inactive Exit entry,
-                // so Start and Options still confirm immediately.
-                static const uint16_t lives_keys[] = {A,LEFT,DOWN,R,RIGHT};
-                if (life_code && pressed == lives_keys[life_code]) ++life_code;
-                else life_code = selection == 2 && pressed == A;
-                if (life_code == sizeof lives_keys / sizeof lives_keys[0]) {
-                    bonus_lives = 1;
-                    life_code = inventory_code = ending_code = 0;
-                    effect(17);
-                    snd.gap = 10*BLOCK;
-                    // The last Right still moves the cursor back to Exit.
-                }
-                // 20:4637. D, Up, Left, Left grants both unlimited
-                // throw slots, the hook, the cape and the ice blades.
-                static const uint8_t sequence[] = {B,UP,LEFT,LEFT};
-                inventory_code = pressed == sequence[inventory_code] ? inventory_code+1 : pressed == B;
-                if (inventory_code == sizeof sequence) {
-                    unlocked = 1;
-                    inventory_code = ending_code = 0;
-                    effect(17);
-                    snd.gap = 10*BLOCK;
-                    continue;
-                }
-                // 20:464F, game.com B D B D B D.
-                unsigned expected = (ending_code&1) ? B : R;
-                ending_code = pressed == expected ? ending_code+1 : pressed == R;
-                if (ending_code == 6) {
-                    ending_code = 0;
-                    effect(17);
-                    snd.gap = 10*BLOCK;
-                    // This ending has a separate intro cue. Start track 5
-                    // on the sample after it, including the initial gap.
-                    music_start(5,0);
-                    snd.delay = snd.gap-1 + ((snd.length<<16)+snd.rate-1)/snd.rate;
-                    state = ENDING;
-                    ticks = 0;
-                    continue;
-                }
             }
             if (pressed & A) {
                 if (selection == 0) {
@@ -1913,23 +1930,26 @@ void play(void) {
             if (next == selection) continue;
             selection = next;
             step = selection == 0 ? 1 : selection == 1 ? 4 : 8;
-        } else if ((pressed & A) || (state == SWEEP && step == 39 && ticks >= intervals[step])) {
+        } else if (state == SWEEP && ((pressed & A) || (step == 39 && ticks >= intervals[step]))) {
             effect(0);
-            if ((pressed & A) && state==TITLE) bios_key_sound(2);
+            if (pressed & A) bios_key_sound(2);
             // 24:7DCB sets BF=31 on every title-to-menu transition.
             difficulty = 1;
-            bonus_lives = life_code = unlocked = inventory_code = ending_code = 0;
+            bonus_lives = unlocked = history = street.hide_ammo = 0;
             music_start(1, (pressed & A) ? 32 : 1);
             state = MENU;
             step = 1;
         } else if (state == TITLE) {
-            if (ticks < 182) continue;
-            effect(18);
+            if (ticks < 182 && !(pressed & A)) continue;
+            // Allow a quick press, release and second press to skip
+            // both screens without starting a two-frame PCM fragment.
+            if (!(pressed & A)) effect(18);
             state = SWEEP;
             ticks = step = 0;
         } else {
             // 24:7DB4 ends the repeated cue at step 40. The final
             // picture stays up while the menu loads for 36 refreshes.
+            if (!step && ticks == 2 && snd.effect != 18) effect(18);
             if (step == 39 && ticks == 27) effect(0);
             // 24:7D77 samples the timer at a different phase on cold boot.
             unsigned span = intervals[step];

@@ -1,4 +1,5 @@
 """Compare first street protection with the cartridge at different hero selection times."""
+from batman_boot import skip_intro
 import argparse
 from contextlib import contextmanager
 import ctypes
@@ -82,7 +83,7 @@ def gba_entry(rom,steps,reveal,switches):
             state = struct.unpack_from("<208i",data,data.index(marker))
             result.append((state[207],state[177]))
 
-    mgba.run(rom,["220 input","5 input A","75 input"]+steps,probe=probe)
+    mgba.run(rom,skip_intro()+steps,probe=probe)
     (sample,guard), = result
     check_entry(sample,guard)
     return sample,guard
@@ -208,7 +209,7 @@ def pause_walk(capture,rom):
             if pose in (5,11) and pose != probe.pose:
                 observed.append((n,state[174],walk_sample(state),pose))
             probe.pose = pose
-        mgba.run(rom,["220 input","5 input A","75 input"]+steps+["500 input"],probe=probe)
+        mgba.run(rom,skip_intro()+steps+["500 input"],probe=probe)
         print("Pause",paused,"26:6B54",walks,"GBA (frame,x,timer,pose)",observed,flush=True)
         assert walks[:3] == ([107,29,199] if paused else [107,21,191])
         if frozen:
@@ -257,7 +258,7 @@ def compare(capture,rom, delay):
                                     for i in (0,1) for x in (76,78))
             assert actual[remaining] == bool(blink & 0x18), (delay,n,remaining,blink,objects)
 
-    mgba.run(rom,["220 input","5 input A","75 input"]+lines+["3600 input"],probe=probe)
+    mgba.run(rom,skip_intro()+lines+["3600 input"],probe=probe)
     # 26:60F4 has an empty rear slot at the entrance. Only type 2
     # consults 26:6B54 when it finishes its initial walk.
     print(f"Wait +{delay}, cartridge timer {spawn}, walks {walks}, GBA {opening}",flush=True)

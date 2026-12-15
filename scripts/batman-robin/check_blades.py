@@ -1,4 +1,5 @@
 """Ice Blades on the starting street and the icy floor in section 4."""
+from batman_boot import skip_intro
 import argparse
 import ctypes
 from pathlib import Path
@@ -80,7 +81,7 @@ def run(capture,builds,robin,ice,mode,turn=15):
             if n>end:
                 assert s[237]==(4 if ice else 0)
                 rows.append((s[0]+s[3],s[4],s[583],s[180],s[1]+s[7]))
-        mgba.run(rom,["220 input","5 input A","75 input"]+start+steps,probe=sample)
+        mgba.run(rom,skip_intro()+start+steps,probe=sample)
         result=verify(rows)
         print(name,robin,ice,mode,expected,result,flush=True)
         if mode in ("air","fall"):
@@ -109,7 +110,7 @@ def run(capture,builds,robin,ice,mode,turn=15):
                             if s[15+9*j]:
                                 s[12+9*j]=50
                 rows.clear()
-                mgba.run(rom,["220 input","5 input A","75 input"]+start+steps,probe=aligned)
+                mgba.run(rom,skip_intro()+start+steps,probe=aligned)
                 assert verify(rows)[0]==expected[0]==72
         else:
             assert expected[0]==result[0]
@@ -132,7 +133,7 @@ def reset(capture,builds,robin):
                 assert s[4]==12
                 s[237],s[3],s[1]=3,3152-s[0],396-s[7]
             rows.append((s[237],s[583],s[180]))
-        mgba.run(rom,["220 input","5 input A","75 input"]+steps+
+        mgba.run(rom,skip_intro()+steps+
                  ["4 cycle L","4 wait","4 use R","24 wait","6 jump A","221 view"],probe=sample)
         assert [r for _,r in motion(rows)]==expected
         print(name,robin,"reset",motion(rows),flush=True)

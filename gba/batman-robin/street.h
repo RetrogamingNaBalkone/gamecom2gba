@@ -51,6 +51,7 @@ typedef struct {
     int lcd_jump_x;
     unsigned hook_recoil;
     int blast_x, blast_y, blast_dir, blast_age, blast_kind;
+    unsigned hide_ammo; // D0.1 can survive a new loadout at 28:7BDE.
 } StreetState;
 
 typedef struct {
@@ -601,7 +602,7 @@ static void spawn_guard(StreetState *st) {
 enum { ALL_ITEMS = 0x3e };
 
 static unsigned item_icon(const StreetState *st) {
-    if (st->items == ALL_ITEMS && st->item < 2) return st->item ? 137 : 120;
+    if (st->hide_ammo && st->item < 2) return st->item ? 137 : 120;
     return 71+st->item;
 }
 
@@ -1114,7 +1115,12 @@ static void guard_step(StreetState *st) {
         st->guard_frame = 0;
         return;
     }
-    int height = st->shot_age >= 2 ? guard_anchor(st->variant,st->guard_frame) : 31;
+    // Level 1 Stage 1. 26:67CA loads FE from byte 6 of the current
+    // pose. A kick can pass above a type 2 sprint (74D5). The 31 at
+    // 741C extends the lower edge only. Other stages are unchanged.
+    int sprint = st->variant == 2 && st->guard_frame >= 5 && st->guard_frame <= 10;
+    int height = (st->section < 3 && st->action == 10 && sprint) || st->shot_age >= 2 ?
+                 guard_anchor(st->variant,st->guard_frame) : 31;
     int hit = !guard_reacting(st) && !evade_offset(st->variant,st->guard_frame) ? guard_hit(st,st->guard-st->camera,y,height) : 0;
     if (st->variant != 2 && evade_low(st,hit)) {
         st->guard_frame = st->variant == 1 ? 34 : 8;
@@ -1259,7 +1265,7 @@ static void refresh_item(const StreetState *st) {
     for (unsigned y = 1; y < 3; y++)
         for (unsigned x = 13; x <= 16; x++) map[32*y+x] = 128;
     patch(0,item_icon(st),200);
-    if (st->items != ALL_ITEMS && st->item < 2) hud_number(st->ammo[st->item],125,14,2,236);
+    if (!st->hide_ammo && st->item < 2) hud_number(st->ammo[st->item],125,14,2,236);
 }
 
 // 26:7105 checks the active list at F91C before either half-step.
@@ -1983,7 +1989,7 @@ static int begin_throw(StreetState *st, unsigned wait) {
     st->opening_throw = st->action == 53;
     if (st->items != ALL_ITEMS) {
         --st->ammo[st->item];
-        if (!wait) hud_number(st->ammo[st->item],125,14,2,236);
+        if (!wait && !st->hide_ammo) hud_number(st->ammo[st->item],125,14,2,236);
     }
     ground_pose(st,st->item ? 59 : 50,3+wait);
     return 1;
@@ -1996,7 +2002,7 @@ static int hero_action(StreetState *st, unsigned keys) {
         if (--st->duration > 3 && st->opening_throw) {
             st->lcd_action = 53;
             st->lcd_y = floor_anchor(st,53);
-        } else if (st->duration == 3 && st->items != ALL_ITEMS)
+        } else if (st->duration == 3 && !st->hide_ammo)
             hud_number(st->ammo[st->item],125,14,2,236);
         return 1;
     }
@@ -2467,7 +2473,7 @@ static void award_item(StreetState *st, unsigned mask, int draw) {
                (st->section == 7 && mask == (1u<<12))) {
         // 24:79A6 updates the low five bits of 0208.
         st->ammo[0] = st->ammo[0] > 21 ? 31 : st->ammo[0]+10;
-        if (draw && st->items != ALL_ITEMS && !st->item) hud_number(st->ammo[0],125,14,2,236);
+        if (draw && !st->hide_ammo && !st->item) hud_number(st->ammo[0],125,14,2,236);
     } else {
         st->score += 50;
         hud_number(st->score,196,16,8,244);
@@ -3131,7 +3137,7 @@ static void factory_enter(StreetState *st) {
 // its pre-movement anchor in FE. Without one, 24:6233 can leave
 // the gallery emitter's anchor (25:886C) from the last draw.
 static int gallery_anchor(const StreetState *st) {
-    for (int i = 6; i >= -10; --i) {
+    for (int i = 6; st->view_y >= 0 && i >= -10; --i) {
         int heavy = i < 0;
         const Patrol *p = st->patrol+(heavy ? i+18 : i);
         if (p->frame && (unsigned)(p->x-st->camera+40) <= 280 &&
@@ -3519,9 +3525,12 @@ static void street_tick(StreetState *st, unsigned keys) {
         }
     }
     else if (st->section == 3) {
-        // 26:6316. The heavy group moves first.
-        for (unsigned i = 8; i < 18; ++i) patrol_step(st,st->patrol+i);
-        for (unsigned i = 0; i < 7; ++i) patrol_step(st,st->patrol+i);
+        // 26:6748 compares unsigned C6:C7 before 67A8. A jump past
+        // row zero excludes both fixed groups from the active list.
+        if (st->view_y >= 0) {
+            for (unsigned i = 8; i < 18; ++i) patrol_step(st,st->patrol+i);
+            for (unsigned i = 0; i < 7; ++i) patrol_step(st,st->patrol+i);
+        }
         tank_step(st,shot_height);
         gallery_ambush(st);
     }

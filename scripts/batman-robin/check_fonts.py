@@ -1,4 +1,5 @@
 """Compare BIOS and cartridge-only lettering without replacing the candidate."""
+from batman_boot import skip_intro
 import argparse
 import ctypes
 from struct import pack
@@ -24,7 +25,7 @@ def screens(folder, colors):
                 result[n] = lut[raw[:,20:220]]
                 assert 255 not in result[n]
         mgba.run((folder/"batman-robin.gba").read_bytes(),
-                 ["220 input","5 input A","75 input"]+batman_tape(tape),video_probe=capture)
+                 skip_intro()+batman_tape(tape),video_probe=capture)
         assert all(n in result for n in frames)
     # Isolate the timer-expiry drawing branch in both font builds. The
     # uninterrupted countdown is covered by check_vault.py --timeout.
@@ -51,7 +52,7 @@ def screens(folder, colors):
             assert np.array_equal(lut[raw[:,20:220]],expected),n
             checked.append(n)
     mgba.run((folder/"batman-robin.gba").read_bytes(),
-             ["220 input","5 input A","75 input"]+batman_tape("game-over"),
+             skip_intro()+batman_tape("game-over"),
              probe=prepare,video_probe=prompt)
     assert checked == [3259,3260,3261,3282]
     return result

@@ -1,4 +1,5 @@
 """Check both heroes and all difficulty settings against the cartridge."""
+from batman_boot import skip_intro
 import argparse
 import ctypes
 from pathlib import Path
@@ -89,7 +90,7 @@ def check(builds, difficulty, robin):
                 verified.add("lcd")
 
         mgba.run((folder/"batman-robin.gba").read_bytes(),
-                 ["220 input","5 input A","75 input"]+steps+["1 input"],
+                 skip_intro()+steps+["1 input"],
                  probe=observe,video_probe=capture)
         assert verified == {"spawn","state","lcd"}
     print("Robin" if robin else "Batman",expected,"matched on",len(builds),"palettes")
@@ -177,7 +178,7 @@ def contacts(builds, difficulty, robin, hold=315, repress=False, keep_hit=False)
                 observed.append((tick,(s[177],s[175],s[174],s[0]+s[3],s[4],hp)))
 
         mgba.run((folder/"batman-robin.gba").read_bytes(),
-                 ["220 input","5 input A","75 input"]+steps+
+                 skip_intro()+steps+
                  [f"{n} input{key}" for n,key in tape if n],probe=observe,video_probe=capture)
         missing = []
         if keep_hit:
@@ -272,7 +273,7 @@ def low_guard(builds, difficulty, robin):
         if out.exists():
             rmtree(out)
 
-    start = ["220 input","5 input A","75 input"]+steps
+    start = skip_intro()+steps
     end = sum(int(s.split()[0]) for s in start)
     for folder,colors in builds:
         lut = np.full(65536,255,dtype=np.uint8)
@@ -352,7 +353,7 @@ def lift_bars(builds, difficulty):
             rmtree(out)
     expected = ([36,0],[48,24,0],[54,36,18,0],[54,36,18,0])[difficulty]
     assert list(reference) == expected, (difficulty,list(reference))
-    tape = ["220 input","5 input A","75 input"]+steps
+    tape = skip_intro()+steps
     end = sum(int(s.split()[0]) for s in tape)
     for folder,colors in builds:
         lut = np.full(65536,255,dtype=np.uint8)
@@ -423,7 +424,7 @@ def level_two(builds, difficulty):
             rmtree(out)
     assert reference == dict.fromkeys(("lift","edge","patrol"),expected), reference
 
-    tape = ["220 input","5 input A","75 input"]+steps
+    tape = skip_intro()+steps
     end = sum(int(s.split()[0]) for s in tape)
     for folder,_ in builds:
         address = None
