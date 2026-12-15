@@ -39,7 +39,7 @@ The first-street kick and return hit tests cover 2574 input timings. The gallery
 
 - A short tap during recovery can queue the next action. This intentionally improves responsiveness. The GBA does not use Select for sound or Start + Select for the system menu.
 - Some attack, throw and animation changes differ by several refreshes. The timer that selects guard actions is estimated. A different input history can change an encounter.
-- The [equipment flash](#start-flash-and-first-level-card) can shift with additional waits. Single taps near a transition can register on different refreshes, especially when pausing. The Hard approach with Robin still differs at 76–80 and 166–170. A partial redraw at 4983 and a blink at 4994 remain visible in the guard tests.
+- The [equipment flash](#start-flash-and-first-level-card) can shift with additional waits. Single taps near a transition can register on different refreshes, especially when pausing. The Hard approach with Robin still differs at 76–80 and 166–170. The cartridge redraws only part of the screen at 4983. Protection blinks follow the local timer in each version.
 - The ending score repeats faster than in Tigerbyte. The GBA retains the 200 Hz music clock. Changing interrupt handling in a diagnostic Tigerbyte build reduced the drift over four repeats from 51 to 8 refreshes. Timing on a physical game.com remains unknown.
 - The six tracks follow the original note sequences. The synthesized waveforms still differ from the cartridge.
 - Physical GBA performance, input feel and sound have not been verified.
@@ -293,7 +293,7 @@ The mix test compares the voice state and every music sample with an idle contro
 
 The same 5840-byte confirmation sample takes different amounts of time on each screen. The Nightmare again tape checks all five copies against DAC writes at 20:5764. The GBA rates are 5895 Hz for Options, 5741 for Start, 5572 for the first hero selection, 5593 for the equipment Start row and 5869 for Continue. The five durations agree within 0.05 refresh. The largest onset offset is 1.29 refreshes on equipment Start. The estimate of timer 0112 for spawning is independent of these playback rates.
 
-Bank 2A:61CC requests effect 14 at 61F8 before the bat wipe. Continue requests it at Tigerbyte frame 4984 but playback begins at 4994.41. The GBA now waits ten refreshes for this cue and also plays it on scene exits. The cartridge gallery tape reaches 61F8 at 40697, 50411 and 60051. The shortened GBA tunnel test aligns the first command to 40697 and checks sample position through 40707. The campaign test checks the thirteen transitions from sections 0 through 12 plus another in section 4 on the Normal Continue route.
+Bank 2A:61CC requests effect 14 at 61F8 before the bat wipe. Continue requests it at Tigerbyte frame 4984 but playback begins at 4994.41. The GBA now waits ten refreshes for this cue and also plays it on scene exits. The cartridge gallery tape reaches 61F8 at 40697, 50411 and 60051. The shortened GBA tunnel test aligns the first command to 40697 and checks sample position through 40707. The campaign test checks the thirteen transitions from sections 0 through 12 plus another in section 6 on Normal or section 4 on Hard and Nightmare after Continue.
 
 On the street pickup route, 20:5764 writes the old accumulator before decoding each nibble. All 69900 DAC writes for effects 1, 7, 9 and 14 match the signed PCM data selected by the GBA before resampling. Effect 19 loads two waveforms at 20:5E52 through 5E9D. The four hits produce 128, 123, 128 and 102 refills. A new effect interrupts two of them. The test checks the converted mix against the wave RAM and DAC writes for every refill. The first 16 samples use neutral DAC 128 on GBA. The cartridge inherits R8, which held 46 or 136 during this replay. The GBA uses the observed first-street rates of 5804 Hz for melee, 6212 Hz for pickup and 7257 Hz for damage. Compare writes using the cartridge cycle within each 82287-cycle refresh and measure GBA sample position increments across 304-sample blocks. The two melee effects differ in duration by at most 0.007 refresh, the pickup by 0.002 and the two complete damage samples by 0.001. The pickup now lasts 32.19 refreshes instead of 35.39. The crouch and score redraw have their own 36-refresh timer. Basing them on the new sound length advanced the next patrol by two refreshes. The separate timer retains all 130 visible updates on the street-prop tape from 4255 onward at the previous times. The hook plays at 6197 Hz. Maximum hook and confirmation duration errors on this route fell from 0.466 and 0.979 refresh to 0.237 and 0.039 respectively. Each of the twelve alternate throws in the inventory replay lasts about 122 refreshes on the cartridge. The GBA now plays effect 11 at 5806 Hz, bringing its duration from about 125 refreshes to 122. The test matches all 142128 DAC values before resampling and measures at most 0.104 refresh of duration error. For the standard throw the test checks all 156 wave RAM refills per hero against effect 8 using the same neutral initial DAC rule as for damage. Batman starts the GBA effect at 2479 and the first cartridge refill is at 2480.212. Robin starts at 3013 and the first refill is at 3014.687. Duration errors across the 155 refill intervals are 0.155 and 0.107 refresh respectively. Channel balance and interruption timing remain approximate.
 
@@ -634,7 +634,7 @@ The cartridge writes FFFB to the vertical camera coordinate at 3606. On the foll
 
 ## Life loss and Continue
 
-On Normal, leave Batman standing on the first street after the equipment menu. In life.txt the health byte at 02C0 reaches zero on the hit at frame 4467. Bank 24:76F6 checks the subtraction borrow. The next hit at 4565 costs a life. Bank 24:77AF restores 20 HP and decrements 02C1 from three to two. Actions 46 and 47 each last 40 logic ticks. They appear at 4566 and 4683 on the cartridge. Action 47 appears one refresh earlier in mGBA. At 4803 Batman stands up with 90 protection ticks at 02CC. Bank 28:6120 uses bits 3 and 4 of 0112 for visibility. At frame 4994 the GBA still shows Batman while Tigerbyte hides him, a difference of 754 pixels.
+On Normal, leave Batman standing on the first street after the equipment menu. In life.txt the health byte at 02C0 reaches zero on the hit at frame 4467. Bank 24:76F6 checks the subtraction borrow. The next hit at 4565 costs a life. Bank 24:77AF restores 20 HP and decrements 02C1 from three to two. Actions 46 and 47 each last 40 logic ticks. They appear at 4566 and 4683 on the cartridge. Action 47 appears one refresh earlier in mGBA. At 4803 Batman stands up with 90 protection ticks at 02CC. Bank 28:6120 uses bits 3 and 4 of 0112 for visibility. The earlier comparison at 4994 showed a 754-pixel difference. The current test checks the visibility decision against each timer sample and compares the entire LCD with the matching visible or hidden pose throughout all 90 protection ticks.
 
 Bank 24:7E03 packs credits in the high nibble of BF and difficulty in the low nibble. The initial values are 50, 31, 12 and 13 hex. This gives five, three, one and one continues. Bank 2A:60AA restores five, three, three or one lives respectively, clears the score and consumes one credit at 60C4. The preview has been exercised through the prompt on Nightmare. Other difficulties, exhausting all credits, timeout and restarting after scrolling still need separate cartridge comparisons. A scrolled restart allows seven extra refreshes to refill both GBA tile caches while the panel is blank.
 
@@ -940,6 +940,49 @@ The tractor at 7E65 starts at (0,10) from 7630. After five hits the damaged grap
 
 Room 11 indexes past the counter table. At 6EAF the original reads 49 50 73 49 46 83 hex from instructions. The collision pointers also run past their tables. In the live US cartridge mapping the records at 2100, 2105, 210A and 3A00 start at X 20672, 57853, 63832 and 3841. ED3E through ED57 have zero width at X 0. The three records starting at 5553 have X 7199, 2588 and 7941. None intersects the reticle range 10..289. Both pickups can be collected directly. The third room reuses artwork from 776A. Treating the artwork alone as evidence of destructibility would add targets the cartridge cannot hit.
 
+### Restored scenery in room 11 (intentional port change, task 66)
+
+The original behavior above is preserved as the comparison case in
+`check_vault.py --yard-item 11-auto`. The conversion now restores two
+stationary objects. At 2A:6759 the normal sequence skips D5 values 0 and 1.
+At 6E37 the room selects the enemy list at 6E87, then 6E54 selects six
+counters at 6E97. The port retains the room 11 enemy list, movement, exit
+conditions and background. Only the two counters and their rectangles
+come from row 0. No valid fifth row has been found.
+
+| Slot | Descriptor and anchor | Inclusive hit bounds | Counter | Result |
+| --- | --- | --- | --- | --- |
+| 0 | 7ED3 at (0,33) | 741E, X 0–60, Y 33–153 | 6 | Reveals automatic fire at (6,89) |
+| 1 | 7FAA at (93,46) | 7423, X 97–120, Y 49–81 | 6 | Exposes the fence behind the crate |
+
+At 7654 the two graphics lists selected via 76E2 and 76EA for D5=0
+agree on these descriptors and positions in 76F2 and 776A. Room 11
+draws those same records at 7A89 and 7A8E. The reconstruction combines
+them with the industrial background at 79A1. This combination is a port
+decision. A diagnostic switch at 6E37 in Tigerbyte showed that the rest
+of row 0 belongs to a different street with cars, different pickup
+positions and moving rectangles. Row 1 has the industrial background
+but different target positions and graphics. Neither row supplies a
+matching target for the rear wreck at (0,17), the barrel at (285,119)
+or the two foreground details at (24,123) and (272,143).
+
+Enemies retain first priority. Three impacts take each counter from
+6 to 3, scoring 100 each. The color pass reverses on impact, leaving
+the mask intact. The port uses one shared BG atlas and changes only
+the affected columns. At 3 the object stops blocking shots. The debris
+sequence uses 77C4 entries 7DAC, 7DB1 and 7EA6 for two ticks each.
+At 0 the debris disappears. The automatic fire icon is behind the
+left panel. The health pickup at (279,97) remains exposed. Clearing
+either object is optional. Only the enemy slots control the exit.
+
+`check_vault.py --scenery` saves the mGBA state at room tick two,
+isolates each slot and injects a projectile at contact. It checks all
+four edges and one pixel outside, the damaged tractor bounds, scoring,
+debris, both pickups and the two restored regions of the LCD before,
+during and after a hit. It repeats with each hero ID, then restores
+the state to continue the route. The cold campaign tests exercise
+hero selection and room transitions separately.
+
 ### Yard pickups and performance
 
 The earlier `aim-hold` build is 3316180 bytes (SHA-256 `ad2bfc6260093acfeee479316ecbf802469bd6700fc2d43515915a61406f88cd`). The additional maps, collision records and timing changes cost 62076 bytes versus the 3254104-byte build. In silent mGBA, the same repeated-fire tape over refreshes 4456 to 4940 produced 109 visible updates in 485 refreshes, compared with 93 previously. The room counter changed 170 times versus 161 and the hand changed 57 times versus 54. The GBA still presents independently of the timer. These measurements do not establish hardware timing for the tile transfers.
@@ -953,7 +996,7 @@ The scenery tests restore the same 17 HP in mGBA as on the cartridge at room ent
 | `10-health` | 289,115 | 4702 | 4699 |
 | `10-auto` | 10,103 | 4918 | 4918 |
 | `11-health` | 289,115 | 4953 | 4947 |
-| `11-auto` | 10,103 | 4947 | 4947 |
+| `11-auto` | 10,103 | 4947 | 5100 (first impact 4947, panel clears 5073) |
 
 #### Camera and reticle movement
 
@@ -961,15 +1004,15 @@ At 2A:6F7B the horizontal coordinate DD can exceed 109. While the camera DA scro
 
 #### Center view and repeated throws
 
-On the second yard tape, the camera stays at X 50. At 2A:6FC3 the cartridge accepts a throw only if a slot is free. Eight presses register on the same refreshes in both builds. Hand release and the two projectile slots match within one refresh. The first projectile hits an opponent. The next seven damage the truck, including the last projectile still in flight when the player aims up. The truck takes hits at 4586, 4627, 4669, 4719, 4764, 4814 and 4858 on the cartridge and 4584, 4626, 4668, 4718, 4762, 4814 and 4856 in mGBA. The windshield area clears at 4876 and 4874 respectively. The automatic countdown ends at 4875 and 4874 respectively. This bound applies to the truck tape. Across refreshes 4456 through 4955 the previous GBA image produced 98 changed frames and 173 gameplay updates. The earlier yard-break image produced 102 changed frames and 174 updates in the same interval. Both runs use the same ten-refresh upward hold, throw sequence and 17 HP in muted mGBA. The shortened route clears the preceding quotas after two center pose advances in both builds. The last impact on the high center target in the first yard is six refreshes early.
+On the second yard tape, the camera stays at X 50. At 2A:6FC3 the cartridge accepts a throw only if a slot is free. Eight presses register on the same refreshes in both builds. Hand release and the two projectile slots match within two refreshes. The first projectile hits an opponent. The next seven damage the truck, including the last projectile still in flight when the player aims up. The truck takes hits at 4586, 4627, 4669, 4719, 4764, 4814 and 4858 on the cartridge and 4584, 4626, 4668, 4718, 4762, 4814 and 4856 in mGBA. Starting from age two in each slot, flight times differ by at most one refresh while stationary and two on the last throw during upward movement. The windshield area clears at 4876 and 4874 respectively. The automatic countdown ends at 4875 and 4874 respectively. This bound applies to the truck tape. Across refreshes 4456 through 4955 the previous GBA image produced 98 changed frames and 173 gameplay updates. The earlier yard-break image produced 102 changed frames and 174 updates in the same interval. Both runs use the same ten-refresh upward hold, throw sequence and 17 HP in muted mGBA. The shortened route clears the preceding quotas after two center pose advances in both builds. The last impact on the high center target in the first yard is six refreshes early.
 
-In full campaigns, check_exit.py verifies damage in each room from the preceding poses and slot timers. The calls to 2A:7CFB at 692D, 6A0D, 6AE6 and 6B68 subtract one health point each, including simultaneous attacks. A close punch at 6854 can interrupt the last slot. The controller route collects the exposed health refill in the third yard on Nightmare. The expected health totals after each yard are 18/12/11 on Easy, 18/14/13 on Normal, 18/9/8 on Hard and 18/11/17 on Nightmare. These totals describe the GBA test route.
+In full campaigns, check_exit.py verifies damage in each room from the preceding poses and slot timers. The calls to 2A:7CFB at 692D, 6A0D, 6AE6 and 6B68 subtract one health point each, including simultaneous attacks. A close punch at 6854 can interrupt the last slot. The controller route collects the exposed health refill in the third yard on Nightmare. The expected health totals after each yard are 18/14/13 on Easy, 18/13/12 on Normal, 18/9/7 on Hard and 18/12/19 on Nightmare. These totals describe the GBA test route.
 
 #### Destroying both vehicles in one visit
 
 The two room 10 tests in check_vault.py use the same shortened approach as the individual pickups. At entry the diagnostic aligns GBA health and lives to the cartridge values of 17 and three. The shortened GBA route otherwise has seven HP and one life. Each volley repeats five refreshes of throw and 25 released.
 
-* In 10-tractor-first, hold Down and Left for five refreshes and Left for 31. After 18 presses, hold Up and Right for 13 and Right for 17, then fire 17 times. At 2A:6F7B the horizontal coordinate advances four pixels per poll before camera movement starts. At 6F8A and 6F8E the camera advances four and the reticle one. The 30 polls starting at 5032 end at camera X 8 and world (132,51). The old GBA build ran 34 polls and reached (152,47), one pixel past the truck. The revised estimate uses one movement poll per refresh after either counter reaches zero. The camera and both reticle coordinates match on all 30 refreshes. The tractor and truck counters reach zero at 4891 and 5417 in Tigerbyte and 4893 and 5414 in mGBA.
+* In 10-tractor-first, hold Down and Left for five refreshes and Left for 31. After 18 presses, hold Up and Right for 13 and Right for 17, then fire 17 times. At 2A:6F7B the horizontal coordinate advances four pixels per poll before camera movement starts. At 6F8A and 6F8E the camera advances four and the reticle one. The 30 polls starting at 5032 end at camera X 8 and world (132,51). The old GBA build ran 34 polls and reached (152,47), one pixel past the truck. The revised estimate uses one movement poll per refresh after either counter reaches zero. The camera and both reticle coordinates match on all 30 refreshes. The tractor and truck counters reach zero at 4891 and 5417 in Tigerbyte and 4892 and 5413 in mGBA. At 5032 both hands are in pose 6 with projectile ages 2 and 11. The first release on the return sweep is one refresh earlier in mGBA (5037 versus 5038). After that alignment the last ten truck counter changes differ by at most four refreshes, five on the original timeline. At 5272 both consoles have a free slot but D6 is busy. Pose 7 clears D6 at 5273 in mGBA and 5277 on the cartridge. Auto-repeat therefore queues the next throw on the held press at 5274 in the port and on the next press at 5302 on the cartridge. Both show ten releases after moving back. At 5561 both lose one HP. The GBA displays the damage flash immediately and the cartridge LCD follows at 5562.
 * In 10-truck-first, hold Up for ten and fire 14 times. Hold Down and Left for 15 and Left for 21, then fire 15 times. The 36-refresh return starts at 4886 and ends at (10,91). The camera and vertical coordinate match throughout. The horizontal reticle differs by up to four pixels during the return. The truck clears at 4871 versus 4872. In build 4ddedca8 the last impact was two refreshes late, so the press at 4856 was lost. This left a free slot at 4922 and advanced the first tractor hit from 5036 to 5004.
 
 At 2A:6830 the hand advances once per three timer steps. With the tractor still present and the reticle stationary, the hand advances five times from 4814 to 4855. The port now estimates 41 refreshes for those 15 steps, allowing extra time for directional redraws. At 4856 both systems accept the next throw. At 4922 both slots are busy with ages 11 and 6. The check at 2A:6FC3 rejects the press on both systems. The test checks all twelve accepted presses through 5012. The first tractor hit occurs at 5036 on the cartridge and 5035 on GBA. After the truck clears, the remaining tractor hits and debris from counter five to zero take 109 refreshes on the cartridge and 111 on GBA. All ten counter changes match within one refresh for the tractor and two for the truck. The tractor reaches zero at 5348 versus 5349.
@@ -1075,20 +1118,20 @@ Run `check_continue.py` with the same paths and `--blink` to change the selectio
 
 Bank 28 dispatches five decoration lists at 620B. The group must intersect the viewport at 6B28. The individual record must also intersect that same viewport at 6CBF and 6CFD. When building the tile maps, the converter excludes records that cannot meet both tests at once. Art that extends outside its group remains intact.
 
-On the opening street, group 04657E spans X 2280 through 2399. Its record 0465B7 places object 47 at (1600,332). The 69 by 70 graphic cannot enter a 200-pixel viewport that intersects the group. Drawing it unconditionally produced a striped triangle over the parked cars. On the original cartridge, use the unmodified street route from `check_exit.route(False)` and inspect Tigerbyte refresh 35175. The LCD still shows camera X 1586 while the register has reached 1588. On Easy Batman the GBA campaign passes the same car at refresh 9124 on wave-dac. The test compares the 22 by 67 unobstructed strip starting at LCD (19,93) against (21,93) on the cartridge. The previous build differed at 288 pixels. All 1474 now match.
+On the opening street, group 04657E spans X 2280 through 2399. Its record 0465B7 places object 47 at (1600,332). The 69 by 70 graphic cannot enter a 200-pixel viewport that intersects the group. Drawing it unconditionally produced a striped triangle over the parked cars. On the original cartridge, use the unmodified street route from `check_exit.route(False)` and inspect Tigerbyte refresh 35175. The LCD still shows camera X 1586 while the register has reached 1588. On Easy Batman the GBA campaign passes the same car at refresh 8319 on slow6512. The test compares the 22 by 67 unobstructed strip starting at LCD (19,93) against (21,93) on the cartridge. The previous build differed at 288 pixels. All 1474 now match.
 
 The Easy Batman route checks eight strips on first reaching camera X at Y 239, from before the wreck to beyond its right edge. Each strip covers rows 93 through 159. The other seven strips are 20 pixels wide. All three palettes matched after conversion to shade indices.
 
 | Camera X | Tigerbyte refresh | mGBA refresh | GBA LCD X |
 |---|---|---|---|
-| 1398 | 33506 | 7927 | 150 |
-| 1430 | 33960 | 7997 | 174 |
-| 1506 | 34112 | 8964 | 124 |
-| 1574 | 34600 | 9103 | 40 |
-| 1588 | 35175 | 9124 | 19 |
-| 1616 | 35222 | 9205 | 12 |
-| 1634 | 35348 | 9233 | 10 |
-| 1694 | 35850 | 9359 | 0 |
+| 1398 | 33506 | 7907 | 87 |
+| 1430 | 33960 | 8003 | 174 |
+| 1506 | 34112 | 8159 | 25 |
+| 1574 | 34600 | 8298 | 40 |
+| 1588 | 35175 | 8319 | 19 |
+| 1616 | 35222 | 8400 | 12 |
+| 1634 | 35348 | 8446 | 10 |
+| 1694 | 35850 | 8593 | 2 |
 
 The other unreachable record is 0564CE. It puts a 21 by 16 handhold at (215,3000) in a wall group that begins at Y 3374. The climber must already reach the group at 21:65F2 before 21:658B can test the bottom of the hold. This record cannot contribute either graphics or collision. The `--cliff` route checks the underlying wall at camera (68,2917) against the original LCD at refresh 6451, in addition to the climb and health checkpoints.
 

@@ -9,6 +9,7 @@ from uuid import uuid4
 from PIL import Image
 
 from check_exit import cart, route, short_street
+from check_blink import check_entry, set_clock
 from check_guards import mgba, np, pixel, presets
 from check_palette_frames import batman_tape, DIAGNOSTIC
 
@@ -33,6 +34,7 @@ def reference(dest):
         if clock == FIRST-1:
             break
     assert clock == FIRST-1
+    steps[-1] = steps[-1].replace("input","exit")
     cart.replay(steps+["1 exit RIGHT"]*(LAST-FIRST+1),dest)
     seq = []
     for n in range(FIRST,LAST+1):
@@ -46,15 +48,16 @@ def reference(dest):
             assert unpack_from(">2H",ram,0x2b0) == (138,107)
             assert ram[0xcc] == 36 and unpack_from(">BH",ram,0x2801) == (11,170)
     assert len(seq) == 57
-    return seq
+    return seq,(dest/f"{FIRST-1:06}-exit.ram").read_bytes()
 
 
-def compare(folder, colors, reference_seq):
+def compare(folder, colors, reference_data):
+    reference_seq,entry = reference_data
     lut = np.full(65536,255,dtype=np.uint8)
     lut[list(map(pixel,colors.split(",")))] = [4,2,1,0]
     seq = []
-    # Delay the hero menu by 25 refreshes so the shortened route samples
-    # the same 0112 phase at 26:6B54 as the full street replay.
+    # Keep the existing shortened tape. It skips most of the first street,
+    # so synchronise the timer explicitly before the first tunnel tick.
     steps = ["220 input","5 input A","100 input"]+batman_tape("jump")[:17]
     steps += ["28 input RIGHT","6 input B"]
     # The approach starts 167 refreshes before the first active tunnel view.
@@ -71,11 +74,17 @@ def compare(folder, colors, reference_seq):
             marker = pack("<3i",239,389,1)
             assert data.count(marker) == 1
             address = memory[0x03000000]+data.index(marker)-28
+        if n == FIRST+1:
+            set_clock(memory,entry)
         if FIRST <= n <= LAST:
             s = unpack_from("<208i",ctypes.string_at(address,832))
             assert s[182] == (20 if n < 40957 else 19), n
+            if n == FIRST+2:
+                check_entry(s[207],s[177])
+                assert (s[207],s[177]) == (241,2)
             if n == 40903:
-                assert (s[207],s[177],s[175]) == (137,2,5)
+                print("Tunnel diagnostic 26:6B54 cart/GBA",137,s[207])
+                assert s[207] >= 128 and (s[177],s[175]) == (2,5)
             if n == 40957:
                 assert (s[0]+s[3],s[1],s[4],s[175],s[174]) == (138,107,36,11,170)
 

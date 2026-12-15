@@ -94,8 +94,13 @@ static void ice_render(StreetState *st, int guards) {
     const uint8_t *offset = data+200+146*(st->hero*2+anchor_side(st,st->action))+2*pose;
     unsigned n = 0;
     if (st->section == 12 && st->spark) n = actor(n,1792+st->spark,st->x,st->y,0,-1,0);
+    if (st->section == 13 && st->action >= 28 && st->action <= 30)
+        n = tether(n,st->x,st->y-offset[1]);
+    if (st->section == 13 && st->shot_age && (unsigned)st->shot_x < 200 &&
+        (st->shot_kind != 2 || (unsigned)st->shot_y < 160))
+        n = actor(n,184+st->shot_kind,st->shot_x,st->shot_y,0,0,0);
     // 28:6120 suppresses the hero on the low phase of 0112.
-    if (st->section != 13 || !st->protection || (st->counter&0x18))
+    if (st->section != 13 || !st->protection || blink_visible(st->draw_sample))
         n = actor(n,pose+st->hero*73,st->x,st->y,st->action < 62 ? st->facing_left : (data[2*(st->action-1)]&2)!=0,offset[0],offset[1]);
     if (st->lob_frame) n = actor(n,1803,st->lob_x-st->camera,st->lob_y-st->view_y,0,-1,0);
     for (int i = guards && st->section == 12 ? 26 : -1; i >= 0; --i) {
@@ -109,8 +114,8 @@ static void ice_render(StreetState *st, int guards) {
         if (st->exit_open == 1) n = freeze_display(st,n);
         if (st->shards) n = freeze_shards(st,n);
         if (st->ray_count) n = freeze_ray(st,n);
-        if (st->shot_age)
-            n = actor(n,1827+st->shot_age,st->shot_x-st->camera,st->shot_y-st->view_y,st->shot_age >= 16,-1,0);
+        if (st->blast_age)
+            n = actor(n,1827+st->blast_age,st->blast_x-st->camera,st->blast_y-st->view_y,st->blast_age >= 16,-1,0);
         if (p->frame) n = actor(n,1803+p->frame,p->x-st->camera,p->y-st->view_y,p->dir > 0,-1,0);
     }
     unsigned old = active_sprites;
@@ -413,15 +418,15 @@ ice_contact:
 // 26:6E80 updates FA00 before the next attack. 26:7032 registers
 // the horizontal shot only on a change of pose.
 static void freeze_projectile(StreetState *st) {
-    int id = st->shot_age;
+    int id = st->blast_age;
     if (!id) return;
     // 26:70C1 cancels a shot outside the viewport before its timer runs.
-    if ((unsigned)(st->shot_x-st->camera) > 200 ||
-        (unsigned)(st->shot_y-st->view_y) > 160) {
-        st->shot_age = 0;
+    if ((unsigned)(st->blast_x-st->camera) > 200 ||
+        (unsigned)(st->blast_y-st->view_y) > 160) {
+        st->blast_age = 0;
         return;
     }
-    if (!st->shot_kind || --st->shot_kind) return;
+    if (!st->blast_kind || --st->blast_kind) return;
     if (id == 15 || id == 22) {
         st->shards = 0x3ff;
         st->shard_left = st->camera+20;
@@ -429,15 +434,15 @@ static void freeze_projectile(StreetState *st) {
         copy(ice_objects()+287,0x06017a00,16);
     }
     if (id == 4 || id == 8 || id == 15 || id == 22) {
-        st->shot_age = 0;
+        st->blast_age = 0;
         return;
     }
-    st->shot_kind = 5;
-    ++st->shot_age;
-    if (id <= 8) st->shot_x += st->shot_dir*20;
+    st->blast_kind = 5;
+    ++st->blast_age;
+    if (id <= 8) st->blast_x += st->blast_dir*20;
     else if (id < 13 || (id >= 16 && id < 20)) {
-        st->shot_x += st->shot_dir*12;
-        st->shot_y -= 12;
+        st->blast_x += st->blast_dir*12;
+        st->blast_y -= 12;
     }
 }
 
@@ -456,13 +461,18 @@ static void freeze_actor(StreetState *st) {
     // 26:7A65 checks 0289 against a fourteen-pixel strip at the
     // opponent's anchor. Consume the active strike once, before 7F17.
     StrikeBounds box;
-    if (p->frame < 22 && freeze_bounds(st,&box)) {
+    if (p->frame < 22) {
         const uint32_t *objects = ice_objects();
         const uint8_t *sprite = (const uint8_t *)objects+objects[11+p->frame];
         int target = p->x-st->camera, y = p->y-st->view_y;
-        if (box.left <= target+7 && box.right >= target-7 &&
-            box.bottom >= y-sprite[3] && box.top <= y+31) {
-            st->impact = 1;
+        int melee = freeze_bounds(st,&box) && (st->action != 48 || freeze_low_hit(st->actor_sample)) &&
+                    box.left <= target+7 && box.right >= target-7 &&
+                    box.bottom >= y-sprite[3] && box.top <= y+31;
+        // 26:7AAA tests 0292 after 0289. 7B22 consumes only the
+        // hero's projectile. The boss can have a blast in flight too.
+        if (melee || shot_hits(st,target-7,target+7,y-sprite[3],y+31)) {
+            if (melee) st->impact = 1;
+            else st->shot_age = 0;
             p->dir = st->facing_left ? 1 : -1;
             if (p->dir > 0 ? p->x >= 60 : p->x <= 370) p->x -= 10*p->dir;
             p->frame = 22;
@@ -470,7 +480,7 @@ static void freeze_actor(StreetState *st) {
             if (st->bar_timer) enemy_bar(st->bar_left,0,0);
             st->bar_timer = 15;
             st->bar_left = st->facing_left;
-            st->bar_width = 73*p->lives/9;
+            st->bar_width = boss_bar_width(st,p->lives);
             enemy_bar(st->bar_left,1,st->bar_width);
             effect(1);
             return;
@@ -483,7 +493,7 @@ static void freeze_actor(StreetState *st) {
             p->timer = 12;
         } else {
             --p->lives;
-            p->frame = st->shot_age ? 3 : 10;
+            p->frame = st->blast_age ? 3 : 10;
             p->timer = 4;
         }
         return;
@@ -516,11 +526,16 @@ static void freeze_actor(StreetState *st) {
     }
     // 24:7106 selects the attack using the free-running low timer byte.
     int range = (x-p->x)*p->dir;
-    if (p->frame <= 9 && !st->shot_age && !st->shards && range <= 100 && (p->frame >= 3 || (st->counter&255) <= 160) && st->y >= 80) {
-        unsigned t = st->counter&255;
-        p->frame = p->x <= 120 || p->x >= 310 || t > 160 ? 10 : t > 80 ? 14 : 19;
-        p->timer = 4;
-        return;
+    if (p->frame <= 9 && !st->blast_age && !st->shards && range <= 100 && st->y >= 80) {
+        // 26:7E50 tests carry left by 24:7148..7180 for poses 1/2.
+        // Equal comparisons (including T=80 or 160) fall through to
+        // 7E3F. Walking poses instead test the return value at 7E32.
+        int t = st->actor_sample;
+        if (walking || range < 0 || freeze_carry(t,p->x)) {
+            p->frame = range < 0 ? 14 : freeze_pose(t,p->x);
+            p->timer = 4;
+            return;
+        }
     }
     if (walking && (p->half ^= 1)) return;
     // 26:7ED3 allocates a separate effect, independent of FA00.
@@ -536,11 +551,11 @@ static void freeze_actor(StreetState *st) {
     }
     if (p->frame == 10 || p->frame == 14) {
         int high = p->frame == 14;
-        st->shot_dir = p->dir;
-        st->shot_age = high ? (p->dir > 0 ? 16 : 9) : (p->dir > 0 ? 5 : 1);
-        st->shot_kind = 5;
-        st->shot_x = p->x+p->dir*(high ? (p->dir > 0 ? 26 : 28) : 30);
-        st->shot_y = p->y-(high ? 48 : 17);
+        st->blast_dir = p->dir;
+        st->blast_age = high ? (p->dir > 0 ? 16 : 9) : (p->dir > 0 ? 5 : 1);
+        st->blast_kind = 5;
+        st->blast_x = p->x+p->dir*(high ? (p->dir > 0 ? 26 : 28) : 30);
+        st->blast_y = p->y-(high ? 48 : 17);
     }
     const uint8_t *next = (const uint8_t *)(ice_objects()+99)+2*p->frame;
     p->frame = next[0];
@@ -580,9 +595,11 @@ static void freeze_step(StreetState *st, unsigned keys) {
         st->panel_phase = (st->panel_phase+1)%12;
         if (st->exit_open == 1 && st->countdown) --st->countdown;
     }
-    st->counter += 10;
+    sample_timer(st);
     if (st->bar_timer && !--st->bar_timer) enemy_bar(st->bar_left,0,0);
     if (st->protection) --st->protection;
+    int stopped = 0;
+    int flying = st->shot_age;
     int returning = st->action == 36 && st->freeze == 1;
     if (st->freeze) {
         if (st->action == 46 && st->freeze == 41) {
@@ -592,15 +609,14 @@ static void freeze_step(StreetState *st, unsigned keys) {
             // 24:75E1 starts 02CC only on return to pose 1. Bank
             // 20:4255 clears both protection flags after 90 updates.
             if (st->action == 47 && st->lives) st->protection = 90;
-            st->y = 109;
+            st->y = floor_anchor(st,1);
             st->phase = 0;
             st->action = 1;
             if (st->x < 114 && !st->leaving_intro) st->leaving_intro = 1;
         }
     }
     if (!st->freeze) {
-        unsigned controls = keys & (A|B|L|DOWN|LEFT|RIGHT|CROUCH_TURN);
-        if (st->item >= 2) controls |= keys & R;
+        unsigned controls = keys & (A|B|L|R|DOWN|LEFT|RIGHT|CROUCH_TURN);
         unsigned previous = st->action;
         if ((st->duration || st->falling || (st->action >= 24 && st->action <= 27) || st->action == 10 || st->action == 12 ||
              st->action == 52 || st->action == 54 || st->action == 55 || st->action == 94 ||
@@ -633,8 +649,8 @@ static void freeze_step(StreetState *st, unsigned keys) {
             st->action = returning ? 1 : idle[(st->phase++ / 3)&3];
             st->run = 0;
         }
-        ice_motion(st,(previous == 99 || (previous >= 15 && previous <= 22)) &&
-                      st->action == 1 && st->leaving_intro != 1);
+        stopped = (previous == 99 || (previous >= 15 && previous <= 22)) &&
+                  st->action == 1 && st->leaving_intro != 1;
     }
     // 24:7B5A consumes D2 bit 0 once, including a sustained kick.
     if (st->action != 6 && st->action != 9 && st->action != 10 && st->action != 14) st->impact = 0;
@@ -670,19 +686,20 @@ static void freeze_step(StreetState *st, unsigned keys) {
             }
         }
     }
+    if (flying) projectile_step(st);
     if (st->exit_open) freeze_panels(st);
     else freeze_actor(st);
     // 26:7032 leaves the last F95A region active until the next
     // registration at count two. 20:4B76 requires the pose to span
     // both vertical limits, and excludes the horizontal endpoints.
     int hit = 0;
-    if (st->shot_age && st->shot_age <= 8) {
-        int x = st->shot_x, y = st->shot_y-st->view_y;
-        if (st->shot_kind > 2) x -= 20*st->shot_dir;
-        if (st->shot_kind <= 2 || (st->shot_age != 1 && st->shot_age != 5))
+    if (st->blast_age && st->blast_age <= 8) {
+        int x = st->blast_x, y = st->blast_y-st->view_y;
+        if (st->blast_kind > 2) x -= 20*st->blast_dir;
+        if (st->blast_kind <= 2 || (st->blast_age != 1 && st->blast_age != 5))
             hit = hero_hit(st,x-30,x+30,y+20,y-10);
     }
-    if (hit && !st->freeze && !st->protection) st->shot_age = 0;
+    if (hit && !st->freeze && !st->protection) st->blast_age = 0;
     if (shard_hit) st->shards = 0;
     hit |= shard_hit;
     if (!hit && st->ray_hits && !st->freeze && !st->protection) {
@@ -702,9 +719,11 @@ static void freeze_step(StreetState *st, unsigned keys) {
         }
     }
     if (hit && !st->freeze && !st->protection) {
+        // 24:7604 cancels C9.5 when BE no longer describes an idle pose.
+        st->slide = 0;
         st->action = 36;
         st->freeze = 5;
-        st->y = 107;
+        st->y = floor_anchor(st,36);
         st->chain = st->duration = st->falling = st->rise = st->drop = 0;
         if (st->health < 7) {
             st->health = 20;
@@ -717,6 +736,9 @@ static void freeze_step(StreetState *st, unsigned keys) {
         health_bar(st->health);
         effect(19);
     }
+    // 24:766B resolves damage before 7438 calls 75FB. A hit stops
+    // the remaining slide before the next two-pixel step.
+    if (!st->freeze) ice_motion(st,stopped);
     if (st->view_y > 223) {
         st->y += st->view_y-223;
         st->view_y = 223;

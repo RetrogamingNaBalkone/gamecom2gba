@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import time
 from uuid import uuid4
 
 HERE = Path(__file__).resolve().parent
@@ -96,20 +97,33 @@ def guard_clock_diagnostic(code):
     assert code.count(anchor) == 1
     return "#include <stdio.h>\n"+code.replace(anchor,anchor+r"""
     static int equipment_irqs = -1;
+    static unsigned polls, dac, ticks;
+    if (at == 0x7e14 && rb(c,0x27) == 0x28) ++polls;
+    if (at == 0x57a1) ++dac;
+    if (at == 0x5819) ++ticks;
     if (at == 0x4a00) equipment_irqs = 0;
     if (at == 0x5819 && equipment_irqs >= 0) ++equipment_irqs;
     if (at == 0x60f4 && rb(c,0x27) == 0x26 && equipment_irqs >= 0) {
         fprintf(stderr, "entry %d %u\n", equipment_irqs, rb(c,0xb4));
         equipment_irqs = -1;
     }
-    if ((at == 0x7ecc && rb(c,0x27) == 0x28) || at == 0x4a00)
+    if ((at == 0x7ecc && rb(c,0x27) == 0x28) || at == 0x4a00) {
         fprintf(stderr, "cue %04x %u %u\n", at, rb(c,0x112), rb(c,0xb4));
+        fprintf(stderr, "phase %u %u %u\n", polls, dac, ticks);
+        polls = dac = ticks = 0;
+    }
     if ((at == 0x60f4 || at == 0x748f) && rb(c,0x27) == 0x26)
         fprintf(stderr, "guard %04x %u\n", at, rb(c,0x112));
     if (at == 0x6b54 && rb(c,0x27) == 0x26)
         fprintf(stderr, "walk %u\n", rb(c,0x112));
+    if (at == 0x6b63 && rb(c,0x27) == 0x26)
+        fprintf(stderr, "walk_pose %u\n", rb(c,0xf1));
+    if (at == 0x6d86 && rb(c,0x27) == 0x21)
+        fprintf(stderr, "cycle %u %u %u\n", rb(c,0xcc), rb(c,0x216), rb(c,0xcf));
     if (at == 0x6123 && rb(c,0x27) == 0x28)
         fprintf(stderr, "blink %u %u\n", rb(c,0x2cc), rb(c,0x112));
+    if ((at == 0x612f || at == 0x6130) && rb(c,0x27) == 0x28 && (rb(c,0xc0)&2))
+        fprintf(stderr, "visible %u\n", at == 0x6130);
     if (at == 0x727a && rb(c,0x27) == 0x21 && rb(c,0xcc) == 10)
         fprintf(stderr, "arm %u %u %u\n", rb(c,0x112), (rb(c,0xc0)>>4)&1, rb(c,0xf801));
     if ((at == 0x645d || at == 0x64cd) && rb(c,0x27) == 0x21 &&
@@ -254,18 +268,19 @@ def vines_diagnostic(code, last_hits=False, recoil=False, mouth=False):
         ww(c,0xea,0);
     }""")
     if mouth:
-        # Bank 24 sees the same pose-6 Batman punch on each update.
-        # Move the first head to either side of the punch and reset its HP.
+        # Replay the same horizontal limits with 0289 and then 0292 alone.
         hook = hook.replace(anchor,anchor+"""
     if (at == 0x6aee && rb(c,0x27)==0x24 && rb(c,0xc8)==7 && rw(c,0xee)==0xfa39) {
         static unsigned trial;
         static const int offsets[] = {-3,-2,46,47,-29,-28,48,49};
-        unsigned i = trial++ % 8;
+        unsigned shot = trial & 8, i = trial++ % 8;
         wb(c,0xf1,4); ww(c,0xf2,3910+offsets[i]); ww(c,0xf4,350);
         wb(c,0xf6,2); wb(c,0xf7,i>=4 ? 0x40 : 0); wb(c,0xfa40,9);
-        wb(c,0x289,1); ww(c,0x28a,3910); ww(c,0x28c,3930);
-        ww(c,0x28e,345+rw(c,0xf90c)); ww(c,0x290,355+rw(c,0xf90c));
-        wb(c,0x292,0);
+        unsigned base = shot ? 0x292 : 0x289;
+        wb(c,0x289,0); wb(c,0x292,0);
+        wb(c,base,shot ? 5 : 1); ww(c,base+1,3910); ww(c,base+3,3930);
+        ww(c,base+5,(shot ? 340 : 345)+rw(c,0xf90c));
+        ww(c,base+7,(shot ? 350 : 355)+rw(c,0xf90c));
     }""")
     if recoil:
         hook = hook.replace("ww(c,0xea,0);","ww(c,0xea,0); ww(c,0xfa3a,3998); ww(c,0xfa42,3815);")
@@ -320,7 +335,7 @@ def slot_diagnostic(code):
     """+anchor)
 
 
-def yard_diagnostic(code, stop=12, *, positions=True):
+def yard_diagnostic(code, stop=12, *, positions=True, spent=False):
     """Clear enemy counters only in the rooms before the one under test."""
     anchor = "uint16_t at = c->pc;"
     setup = slot_diagnostic if positions else aim_diagnostic
@@ -338,6 +353,11 @@ def yard_diagnostic(code, stop=12, *, positions=True):
     code = setup(code)
     if positions:
         code = yard_positions(cleared_poses(code))
+        if spent:
+            code = code.replace(anchor,anchor+"""
+            if (at==0x6000 && rb(c,0x27)==0x21 && rb(c,0xc8)==8) {
+                wb(c,0x208,131); wb(c,0x209,0); wb(c,0x20a,135); wb(c,0x216,1);
+            }""")
     if stop == 11:
         # D5=4 reads one row beyond the position tables. Verify all
         # phases of those pointers against the live cartridge mapping.
@@ -358,6 +378,21 @@ def yard_diagnostic(code, stop=12, *, positions=True):
             }
         }""")
     return code.replace(anchor,anchor+hook.replace("STOP",str(stop)))
+
+
+def skipped_yard(code, row, skip_null):
+    """Select an unused graphics row in a private Tigerbyte build."""
+    assert row in (0,1,4)
+    code = yard_diagnostic(code,11)
+    anchor = "uint16_t at = c->pc;"
+    assert code.count(anchor)==1
+    return code.replace(anchor,anchor+f"""
+    if (at==0x6e37 && rb(c,0x27)==0x2a && rb(c,0xc8)==11) {{
+        wb(c,0xd5,{row}); wb(c,0xea,0); wb(c,0xeb,0);
+    }}
+    if ({int(skip_null)} && at==0x76ba && rb(c,0x27)==0x2a &&
+        rb(c,0xc8)==11 && !rw(c,4)) c->pc=0x76d4;
+    """)
 
 
 def finale_diagnostic(code):
@@ -409,7 +444,18 @@ def prepare_capture(stage, dma, hook):
     return exe, bios, cart
 
 
-def replay(lines, output, dma=None, audio=False, *, watch_frames=None, stair_jump=False, stair_offset=0, tunnel_art=False, pickup_xy=None, effects=False, scores=False, dac=False, wave_effect=None, opening=False, license_card=False, target_xy=None,
+def pickup_stock_diagnostic(code,stock):
+    """Keep the original HUD cadence. Inject at the handler's first read."""
+    assert 0<=stock<=31
+    anchor = "uint16_t at = c->pc;"
+    assert code.count(anchor)==1
+    return code.replace(anchor,anchor+f"""
+    if (at==0x79a6 && rb(c,0x27)==0x24 && rb(c,0x208)==0x8a)
+        wb(c,0x208,{128+stock});
+    """)
+
+
+def replay(lines, output, dma=None, audio=False, *, watch_frames=None, stair_jump=False, stair_offset=0, tunnel_art=False, pickup_xy=None, effects=False, scores=False, dac=False, wave_effect=None, opening=False, license_card=False, target_xy=None, pickup_stock=None,
            fixture_id=None, fixture_xy=None, first_quota=None, first_limit=None, left_camera=False, vault=False, lift=False, falling_guard=False, upper=False, reward=None, token=None, grille=None, vines=False, boss=False, aim=False, yard=False, ledge=False, cover=False, cliff=False, finale=False, ray=False, shards=False, loss_section=None, loss_ammo=3, aim_loss=False, vine_return=False, vine_mouth=False, guard_clock=False, double_hit=False):
     prefix = BOOT[:3] if opening else BOOT
     if license_card:
@@ -422,9 +468,11 @@ def replay(lines, output, dma=None, audio=False, *, watch_frames=None, stair_jum
     stage.mkdir(parents=True)
     try:
         hooks = [fn for enabled,fn in ((loss_section is not None,lambda code: continue_diagnostic(code,loss_section,loss_ammo)),
+                 (pickup_stock is not None,lambda code: pickup_stock_diagnostic(code,pickup_stock)),
                  (shards,lambda code: ray_diagnostic(code,120)),(ray,lambda code: ray_diagnostic(code,right=ray=="right")),(finale,finale_diagnostic),(cliff,cliff_diagnostic),(cover,lambda code: cleared_poses(slot_diagnostic(code))),(ledge,ledge_diagnostic),
-                 (yard,lambda code: yard_positions(yard_diagnostic(code,positions=False)) if yard=="wall" else
-                                   yard_diagnostic(code, yard if yard in (10,11) else 12)),
+                 (yard,lambda code: skipped_yard(code,*yard) if isinstance(yard,tuple) else
+                                   yard_positions(yard_diagnostic(code,positions=False)) if yard=="wall" else
+                                   yard_diagnostic(code, yard if yard in (10,11) else 12, spent=yard=="spent")),
                  (aim_loss,aim_loss_diagnostic),(aim,lambda code: cleared_poses(aim_diagnostic(code)) if aim == "cleared" else aim_diagnostic(code)),
                  (boss,lambda code: vines_diagnostic(code,True)),
                  (guard_clock,guard_clock_diagnostic),(double_hit,lambda code: double_hit_diagnostic(code,double_hit)),
@@ -496,7 +544,15 @@ def replay(lines, output, dma=None, audio=False, *, watch_frames=None, stair_jum
             if (stage / name).exists():
                 shutil.move(stage / name, output / name)
     finally:
-        shutil.rmtree(stage)
+        # Windows can briefly retain the compiler input after process exit.
+        for attempt in range(6):
+            try:
+                shutil.rmtree(stage)
+                break
+            except PermissionError as exc:
+                if getattr(exc,"winerror",None) != 32 or attempt == 5:
+                    raise
+                time.sleep(0.1 * (attempt+1))
 
 
 if __name__ == "__main__":

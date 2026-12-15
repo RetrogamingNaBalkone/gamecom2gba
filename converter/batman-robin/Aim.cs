@@ -78,11 +78,18 @@ internal sealed partial class BatmanConversion
         Paint(front,bank+0x7ec4,76,73,0);
         // 2A:7A62 and 7A78 suppress collected items. Keep their OBJ
         // sprites behind this plane, along with the two breakable props.
-        for (int phase = 0; phase < (last ? 1 : 3); phase++) {
+        // The last two props occupy separate columns. Keep one atlas in
+        // VRAM and switch only the affected map cells on impact.
+        var atlas = new TileAtlas();
+        long start = output.BaseStream.Position;
+        if (last) output.Write(0);
+        for (int phase = 0; phase < 3; phase++) {
             var layer = (byte[,])front.Clone();
             if (last) {
-                Paint(layer,bank+0x7ed3,0,33,0);
-                Paint(layer,bank+0x7faa,93,46,0);
+                if (phase < 2) {
+                    Paint(layer,bank+0x7ed3,0,33,0,false,phase == 1);
+                    Paint(layer,bank+0x7faa,93,46,0,false,phase == 1);
+                }
             } else if (phase < 2) {
                 int pos = tractor+4*phase;
                 Paint(layer,bank+(phase == 0 ? 0x7e65 : 0x7ee2),Word(pos+1),cart[pos],0);
@@ -90,7 +97,17 @@ internal sealed partial class BatmanConversion
             Paint(layer,bank+0x7fbe,285,119,0);
             Paint(layer,bank+0x7de3,24,123,4);
             Paint(layer,bank+0x7de3,272,143,4);
-            CompactMap(output,layer,384);
+            if (last) Plane(output,atlas,layer,true);
+            else CompactMap(output,layer,384);
+        }
+        if (last) {
+            long tiles = output.BaseStream.Position;
+            atlas.Write(output);
+            long end = output.BaseStream.Position;
+            if (end-tiles > 384*32) throw new InvalidDataException("Last yard tile overflow");
+            output.BaseStream.Position = start;
+            output.Write((int)((end-tiles)/4));
+            output.BaseStream.Position = end;
         }
     }
 
@@ -155,6 +172,9 @@ internal sealed partial class BatmanConversion
         output.Write(cart,bank+0x7446,10);
         output.Write(cart,bank+0x74dd,15);
         output.Write(cart,bank+0x749c,65);
+        // D5=0, only the two static objects also drawn at D5=4.
+        output.Write(cart,bank+0x741e,10);
+        output.Write(cart,bank+0x6e97,2);
         output.Write((ushort)0);
         for (int i = 0; i < 65; i++) {
             long end = output.BaseStream.Position;

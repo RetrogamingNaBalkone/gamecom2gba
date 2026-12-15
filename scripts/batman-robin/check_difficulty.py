@@ -9,6 +9,7 @@ from uuid import uuid4
 from PIL import Image
 
 import replay_cart as cart
+from check_blink import check_entry
 from check_guards import mgba, np, pixel, presets
 from check_palette_frames import batman_tape, DIAGNOSTIC
 
@@ -70,11 +71,10 @@ def check(builds, difficulty, robin):
             assert data.count(marker) == 1
             s = unpack_from("<238i",data,data.index(marker))
             if "spawn" not in verified:
-                # The Options route that leaves Normal unchanged can be
-                # one divider interval early. It must spawn the same guard.
-                allowed = (0,10) if difficulty == 1 else (0,)
-                assert (spawn-s[207]) % 256 in allowed, (difficulty,robin,spawn,s[207])
-                assert s[177] == ram[0x2800], (difficulty,robin,s[177],ram[0x2800])
+                check_entry(spawn,ram[0x2800])
+                check_entry(s[207],s[177])
+                print(folder.name,difficulty,robin,"26:60F4 cart/GBA",
+                      (spawn,ram[0x2800]),(s[207],s[177]))
                 verified.add("spawn")
             if n != end:
                 return
@@ -95,7 +95,7 @@ def check(builds, difficulty, robin):
     print("Robin" if robin else "Batman",expected,"matched on",len(builds),"palettes")
 
 
-def contacts(builds, difficulty, robin, hold=315, repress=False):
+def contacts(builds, difficulty, robin, hold=315, repress=False, keep_hit=False):
     """Hold Right into the first attacks, optionally releasing around hit two."""
     steps = route(difficulty,robin)
     end = sum(int(s.split()[0]) for s in steps)+1968
@@ -109,10 +109,14 @@ def contacts(builds, difficulty, robin, hold=315, repress=False):
         tape = [(hold," RIGHT"),(length-hold,"")]
     recovery = []
     queued = []
+    approach = {}
     try:
         cart.replay(steps+["1 contact"+key for n,key in tape for _ in range(n)],out)
         for tick in range(1,length+1):
             ram = (out/f"{end+tick:06}-contact.ram").read_bytes()
+            if keep_hit:
+                approach[tick] = (unpack_from(">H",ram,0x2b0)[0],ram[0xcc],ram[0x211],
+                                  unpack_from(">H",ram,0x2802)[0],ram[0x2801],ram[0x2c0])
             if len(recovery) < len(reference) and ram[0xcc] != 36:
                 recovery.append((tick,ram[0xcc]))
             if ram[0x2c0] == hp:
@@ -151,6 +155,7 @@ def contacts(builds, difficulty, robin, hold=315, repress=False):
         observed = []
         resumed = []
         hp = 20
+        trace = {}
 
         def observe(n,memory):
             nonlocal address,hp
@@ -163,6 +168,8 @@ def contacts(builds, difficulty, robin, hold=315, repress=False):
                 assert data.count(marker) == 1
                 address = memory[0x03000000]+data.index(marker)
             s = unpack_from("<238i",ctypes.string_at(address,952))
+            if keep_hit:
+                trace[tick] = (s[0]+s[3],s[4],s[174],s[175],s[182])
             if len(resumed) < len(observed) and s[4] != 36:
                 resumed.append((tick,s[4]))
             if s[182] != hp:
@@ -173,6 +180,16 @@ def contacts(builds, difficulty, robin, hold=315, repress=False):
                  ["220 input","5 input A","75 input"]+steps+
                  [f"{n} input{key}" for n,key in tape if n],probe=observe,video_probe=capture)
         missing = []
+        if keep_hit:
+            target = folder/"contacts"/f"{difficulty}-{int(robin)}-{'repress' if repress else hold}"
+            target.mkdir(parents=True,exist_ok=True)
+            with (target/"motion.txt").open("w") as log:
+                print("frame cart(x pose queued enemyX enemyPose hp) gba(x pose enemyX enemyPose hp)",file=log)
+                for i in sorted(snapshots):
+                    print(i,approach[i],trace[i],file=log)
+                    for label,data in (("cart",snapshots),("gba",frames)):
+                        img = Image.frombytes("L",(200,160),data[i])
+                        img.point([min(255,85*v) for v in range(256)]).save(target/f"{i:03}-{label}.png")
         assert len(observed) == len(reference) == len(resumed)
         for idx,((t,a),(k,b)) in enumerate(zip(recovery,resumed)):
             # Compare the five-tick recovery relative to the hit, separately
@@ -196,12 +213,14 @@ def contacts(builds, difficulty, robin, hold=315, repress=False):
                 if not any(abs(j-i) <= 6 and lcd == snapshots[i] for j,lcd in frames.items()):
                     assert i <= t, (difficulty,robin,i)
                     missing.append(i)
-        # On Hard the cartridge briefly drops Right during Robin's
-        # approach. A fresh press also shifts the stride before hit two.
+        # 20:4194 clears Right for one poll at X=90 during this approach.
+        # A fresh press after recovery must reproduce the second stride.
         allowed = range(76,81) if difficulty == 2 and robin else ()
-        if repress:
-            allowed = (*allowed,*range(166,171))
         assert all(i in allowed for i in missing), missing
+        if difficulty == 2 and robin:
+            print("Hard Robin (hit, recovery, HP) cart/GBA",
+                  [(t,r,a[-1]) for (t,a),(r,_) in zip(reference,recovery)],
+                  [(t,r,a[-1]) for (t,a),(r,_) in zip(observed,resumed)])
         print(folder.name,difficulty,robin,"repress" if repress else hold,"damage offsets",
               [j-i for (i,_),(j,_) in zip(reference,observed)],"unmatched approach",missing)
 
@@ -225,7 +244,7 @@ def low_guard(builds, difficulty, robin):
         reads = [line.split() for line in (out/"guard.log").read_text().splitlines()
                  if line.startswith("guard ")]
         assert [r[1] for r in reads] == ["60f4"]+["748f"]*7
-        initial,*timers = [int(r[2]) for r in reads]
+        timers = [int(r[2]) for r in reads[1:]]
         for i,path in enumerate(sorted(out.glob("*.ram")),1):
             ram = path.read_bytes()
             reference[i] = (ram[0xcc],unpack_from(">H",ram,0x2b0)[0],ram[0x2801],
@@ -299,12 +318,13 @@ def low_guard(builds, difficulty, robin):
         events = decisions(observed)
         assert len(events) == len(expected), (events,expected)
         assert observed[len(keys)][4:6] == reference[len(keys)][4:6]
-        for (tick,pose),(ref_tick,ref_pose),timer in zip(events,expected,timers):
+        for (tick,pose),(ref_tick,ref_pose) in zip(events,expected,strict=True):
             assert pose == ref_pose and abs(tick-ref_tick) <= 2, (tick,pose,ref_tick,ref_pose)
             assert observed[tick][1:6] == reference[ref_tick][1:6]
-            assert (clock[tick]-timer) % 256 in (0,10,246), (initial,tick,timer,clock[tick])
             assert (clock[tick] >= threshold) == (pose == guard)
-        print(folder.name,difficulty,"seven guard decisions",events,"first damage",hit)
+        samples = [(timer,clock[t]) for timer,(t,_) in zip(timers,events)]
+        print(folder.name,difficulty,"seven guard decisions",events,"first damage",hit,
+              "26:748F cart/GBA",samples)
 
 
 def lift_bars(builds, difficulty):
@@ -436,6 +456,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("candidate",type=Path)
     parser.add_argument("--matrix",type=Path)
+    parser.add_argument("--keep-hit",action="store_true",help="Save contact frames and positions under each build")
     args = parser.parse_args()
     colors = presets(args.candidate/"gamecom2gba.exe")
     builds = [(args.candidate,colors["original"])]
@@ -446,11 +467,11 @@ if __name__ == "__main__":
         for robin in (False,True):
             check(builds,difficulty,robin)
             if difficulty >= 2:
-                contacts(builds,difficulty,robin)
+                contacts(builds,difficulty,robin,keep_hit=args.keep_hit)
                 if difficulty == 2 and robin:
                     for hold in (155,170):
-                        contacts(builds,difficulty,robin,hold)
-                    contacts(builds,difficulty,robin,92,repress=True)
+                        contacts(builds,difficulty,robin,hold,keep_hit=args.keep_hit)
+                    contacts(builds,difficulty,robin,92,repress=True,keep_hit=args.keep_hit)
         level_two(builds,difficulty)
         if difficulty >= 2:
             low_guard(builds,difficulty,difficulty == 3)

@@ -12,7 +12,9 @@ typedef struct {
     const uint8_t *sample;
     unsigned effect, length, pos, rate, gap, repeat;
     int8_t music[2][BLOCK+32];
-    unsigned cue, cue_frames;
+    CartTimer timer;
+    unsigned stamp, fraction, pcm_frames;
+    unsigned bios_writes, bios_clocks, redraw_irqs;
     int last_music;
 } Sound;
 static Sound snd __attribute__((section(".ewram")));
@@ -46,10 +48,12 @@ static void effect_at(unsigned id, unsigned frequency) {
     if (id && snd.effect == 20) return;
     snd.repeat = id == 18;
     snd.effect = id;
-    // Keep the 0112 estimate independent of the playback pitch. Count
-    // the same 61 complete refreshes of DAC work as the actor model.
-    snd.cue = id == 14 || id == 9 ? id : 0;
-    snd.cue_frames = snd.cue ? 62 : 0;
+    snd.bios_writes = snd.bios_clocks = 0;
+    // 20:58C3 switches the vector immediately. A delayed first audible
+    // sample during a wipe does not run the ordinary 200 Hz timer.
+    unsigned period = !id ? CART_NORMAL :
+                      (id==2 || id==8 || id==19) ? CART_WAVE : CART_PCM;
+    if (id || snd.timer.period!=period) cart_timer_mode(&snd.timer,period);
     snd.gap = snd.pos = 0;
     if (!id) return;
     const uint32_t *data = sound_entry(id);
@@ -106,6 +110,70 @@ static void music_tick(const uint8_t *env) {
     if (++snd.tick == 5) snd.tick = 0;
 }
 
+// TM2 at CPU/64 is independent of sprite and LCD work. One tick is
+// 75/4 cartridge crystal clocks. Retain the fraction across VBlanks.
+static void timer_start(void) {
+    // The first complete display transfer finishes at mGBA refresh 3.
+    // The opening (before any skip input) uses the 1513-refresh offset
+    // from check_signal. At 1516 the cartridge vector has just taken over.
+    snd.timer = cart_timer_init(184,9);
+    snd.timer.elapsed = 14*1024;
+    REG(0x10a) = 0;
+    REG(0x108) = 0;
+    REG(0x10a) = 0x81;
+}
+
+static void bios_key_sound(unsigned count) {
+    cart_timer_bios_pcm(&snd.timer);
+    snd.bios_writes = count*638;
+    snd.bios_clocks = 0;
+}
+
+static void timer_update(int paused, int redraw) {
+    unsigned now = REG(0x108);
+    unsigned delta = (uint16_t)(now-snd.stamp);
+    snd.stamp = now;
+    unsigned q = delta*75 + snd.fraction;
+    snd.fraction = q & 3;
+    unsigned clocks = q >> 2;
+    // PCM progress is measured in accepted DAC writes below. Count only
+    // the part outside that sample here (including any leading gap).
+    unsigned covered = (snd.pcm_frames*924*75)>>8;
+    snd.pcm_frames = 0;
+    snd.timer.flags = paused ? 0x10 : 0;
+    if (snd.bios_writes) {
+        // Each 638-write BIOS cue spans about 534k crystal clocks
+        // including masked IRQs (05:56A3).
+        clocks += snd.bios_clocks;
+        while (snd.bios_writes && clocks >= 838) {
+            clocks -= 838;
+            --snd.bios_writes;
+            if (!snd.bios_writes || snd.bios_writes==638)
+                cart_timer_bios_restore(&snd.timer);
+            cart_timer_sample(&snd.timer);
+            if (snd.bios_writes==638) cart_timer_bios_pcm(&snd.timer);
+        }
+        snd.bios_clocks = snd.bios_writes ? clocks : 0;
+    }
+    if (snd.timer.period != CART_PCM && clocks > covered) {
+        clocks -= covered;
+        if (redraw && !paused) {
+            // BIOS 34B0..34CA masks timer 1 during LCD transfers.
+            // Approximate the measured missed IRQ fraction across polls.
+            while (clocks >= (unsigned)snd.timer.period-snd.timer.elapsed) {
+                unsigned interval = snd.timer.period-snd.timer.elapsed;
+                snd.redraw_irqs += redraw;
+                cart_timer_advance(&snd.timer,interval,snd.redraw_irqs < 256);
+                snd.redraw_irqs &= 255;
+                clocks -= interval;
+            }
+        }
+        cart_timer_advance(&snd.timer,clocks,!paused);
+    }
+    if (!snd.effect && snd.timer.period == CART_WAVE)
+        cart_timer_mode(&snd.timer,CART_NORMAL);
+}
+
 static void render_effects(int8_t *dst) {
     unsigned j = 0;
     while (j < BLOCK && !snd.hold) {
@@ -120,6 +188,8 @@ static void render_effects(int8_t *dst) {
             }
         }
         if (!snd.effect) break;
+        int wave = snd.timer.period==CART_WAVE;
+        unsigned first = j;
         unsigned pos = snd.pos, rate = snd.rate, end = snd.length << 16;
         const int8_t *sample = (const int8_t *)snd.sample;
         do {
@@ -127,6 +197,12 @@ static void render_effects(int8_t *dst) {
             dst[j++] = p[0] + (((p[1]-p[0])*(int)(pos & 65535)) >> 16);
             pos += rate;
         } while (j < BLOCK && pos < end);
+        if (!wave) {
+            unsigned writes = ((pos < end ? pos : end) >> 16) - (snd.pos >> 16);
+            snd.pcm_frames += j-first;
+            while (writes--) cart_timer_sample(&snd.timer);
+            if (pos >= end) cart_timer_mode(&snd.timer,CART_NORMAL);
+        }
         snd.pos = pos;
         if (pos >= end) {
             if (snd.repeat) snd.gap = 10*BLOCK;
@@ -137,7 +213,6 @@ static void render_effects(int8_t *dst) {
 }
 
 static void audio_render(void) {
-    if (!snd.hold && snd.cue_frames && !--snd.cue_frames) snd.cue = 0;
     render_effects(snd.buffer[snd.bank]);
     int8_t *bgm = snd.music[snd.bank];
     unsigned j = 0;

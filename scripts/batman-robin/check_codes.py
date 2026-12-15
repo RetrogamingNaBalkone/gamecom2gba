@@ -122,11 +122,41 @@ def compare(builds, out, robin):
     expected_events = guard_events(reference)
     assert len(expected_events) == (46 if robin else 42)
     assert sum(pose == 1 for _,_,pose,_ in expected_events) == 10+robin
+    from check_blink import check_entry
+    replacements = []
+    for f,kind,pose,x in expected_events:
+        if pose==1:
+            ram = targets[f].with_suffix(".ram").read_bytes()
+            timer = (ram[0x112]+ram[0xb4]-10)&255
+            check_entry(timer,kind)
+            replacements.append((f,timer,kind))
+    print("Cartridge replacements",replacements)
+    # First replacement after both heroes have entered the street. The
+    # diagnostic resamples 0112 once here, never a type, pose or hit.
+    anchor = next(i for i,(f,_,_) in enumerate(replacements) if f>=2829)
     with (out/"effects.csv").open(newline="") as stream:
         commands = [(int(r["frame"]),int(r["value"],16)) for r in csv.DictReader(stream)
                     if r["value"] != "00" and int(r["frame"]) > 1968]
     bursts = [] if robin else alternate_samples()
     for name,rom,lut in builds:
+        natural = []
+        def verify_roll(frame,memory):
+            n = frame+1668
+            base = memory[0x03000000]
+            if n==(2692 if robin else 2496):
+                verify_roll.addr = base+ctypes.string_at(base,0x7e00).index(pack("<4i",70,116 if robin else 109,0,0))
+            if n<first:
+                return
+            s = (ctypes.c_int*224).from_address(verify_roll.addr)
+            assert s[181]==0x3e and s[190:192]==[10,10]
+            if n not in reference:
+                return
+            if s[175]==1 and getattr(verify_roll,"prev",None)==0:
+                assert s[174]==220 and not s[223]
+                check_entry(s[207],s[177])
+                natural.append((n,s[207],s[177]))
+            verify_roll.prev = s[175]
+        at = None
         offset = None
         sounds, slots, checked = [], [], set()
         guards = {}
@@ -150,6 +180,11 @@ def compare(builds, out, robin):
                 pos = current
             last = effect
             ram = memory[0x03000000]
+            if at is None:
+                verify_roll(frame,memory)
+            if n==at:
+                value = ctypes.c_uint8.from_address(memory[0x02000000]+1460)
+                value.value = (value.value+replacements[anchor][1]-sample)&255
             if n == (2692 if robin else 2496):
                 offset = ctypes.string_at(ram,0x7e00).index(pack("<4i",70,116 if robin else 109,0,0))
             if offset is not None and n in targets:
@@ -174,7 +209,7 @@ def compare(builds, out, robin):
                     # Robin encounters the heavy guard on the right.
                     assert np.array_equal(lcd[:,:140],expected[:,:140]), (name,n)
                 elif targets[n].stem.endswith(("-cycle","-released","-before","-changed")):
-                    if robin and n in (5397,5399):
+                    if robin and (n in (5397,5399) or (n==5396 and at is None)):
                         # GBA shows the new icon on the logic tick. The
                         # cartridge LCD catches up on the release refresh.
                         with Image.open(targets[5400]) as released:
@@ -185,6 +220,20 @@ def compare(builds, out, robin):
             checked.add(n)
 
         mgba.run(rom,list(gba_route(robin)),probe=observe,video_probe=capture)
+        print(name,"ordinary replacements",natural)
+        assert len(natural)==len(replacements)
+        assert slots==[1,2,3,4,0,1] and checked==set(targets)
+        assert [v for _,v in sounds]==[v for _,v in commands]
+        print(name,"ordinary sound offsets",[f-g for (f,_),(g,_) in zip(sounds,commands)])
+        at,sample,kind = natural[anchor]
+        assert kind==replacements[anchor][2]
+        sounds.clear()
+        slots.clear()
+        checked.clear()
+        guards.clear()
+        offset = None
+        last = pos = 0
+        mgba.run(rom,list(gba_route(robin)),probe=observe,video_probe=capture)
         actual_events = guard_events(guards)
         assert len(actual_events) == len(expected_events), (name,actual_events)
         for actual,expected in zip(actual_events,expected_events):
@@ -192,7 +241,7 @@ def compare(builds, out, robin):
             g,k,p,y = actual
             assert (k,p) == (kind,pose) and abs(g-f) <= 5, (name,actual,expected)
             assert abs(y-x) <= 4 and (y > 240) == (x > 240), (name,actual,expected)
-        print(name,len(actual_events),"recoil and replacement events matched")
+        print(name,"aligned at",at,len(actual_events),"recoil and replacement events matched")
         advance, = advances
         if bursts:
             error = max(abs(((len(data)-1)<<16)/advance-(end-start)) for start,end,data in bursts)

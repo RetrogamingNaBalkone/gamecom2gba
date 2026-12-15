@@ -1,6 +1,8 @@
 """Exercise 2A:60AA for every Continue destination after the Nightmare loss."""
 import argparse
 import ctypes
+import os
+import subprocess
 import struct
 from pathlib import Path
 from shutil import rmtree
@@ -9,8 +11,82 @@ from uuid import uuid4
 from PIL import Image
 
 import replay_cart as cart
+from check_blink import check_entry, set_clock
 from check_guards import mgba, np, pixel, presets
 from check_palette_frames import DIAGNOSTIC, batman_tape
+
+
+def inventory(builds,section):
+    """At the Nightmare prompt give both ammo slots different remaining counts."""
+    def diagnostic(code):
+        anchor = "uint16_t at = c->pc;"
+        assert code.count(anchor)==1
+        return code.replace(anchor,anchor+f"""
+        if (at == 0x60aa && rb(c,0x27) == 0x2a) {{
+            wb(c,0xc8,{section});
+            wb(c,0x208,0x83);
+            wb(c,0x209,0);
+            wb(c,0x20a,0x87);
+            wb(c,0x216,1);
+        }}""")
+    stage = cart.ROOT/"build/batman-robin"/uuid4().hex
+    stage.mkdir(parents=True)
+    try:
+        exe,bios,game = cart.prepare_capture(stage,False,diagnostic)
+        lines = (cart.HERE/"again.txt").read_text().splitlines()[:-80]
+        steps = [" ".join([n,"input",*keys]) for n,_,*keys in (line.split() for line in lines)]
+        tape,frames = cart.decode_tape(cart.BOOT+steps+["200 view","110 view"])
+        data = subprocess.run([exe,*bios,game,"-","-","-"],input=tape,check=True,
+                              env={k:v for k,v in os.environ.items() if not k.startswith("INDY_")},
+                              capture_output=True).stdout
+        assert len(data)==2*cart.SNAPSHOT
+        expected = {}
+        for i,(frame,_) in enumerate(frames):
+            r = data[i*cart.SNAPSHOT+32000:(i+1)*cart.SNAPSHOT]
+            expected[frame] = (r[0xc8],r[0x216],r[0x208],r[0x209],r[0x20a])
+        from check_equipment import hud_mask
+        ref = np.frombuffer(data,"u1",32000,cart.SNAPSHOT).reshape(160,200)
+        for folder,palette in builds:
+            actual = {}
+            lut = np.full(65536,255,dtype=np.uint8)
+            lut[list(map(pixel,palette.split(",")))] = [4,2,1,0]
+            def probe(n,mem):
+                frame = n+1668
+                if frame<3000:
+                    return
+                base = mem[0x03000000]
+                if frame==3000:
+                    marker = struct.pack("<4i",70,109,0,0)
+                    raw = ctypes.string_at(base,0x7e00)
+                    assert raw.count(marker)==1
+                    probe.offset = raw.index(marker)
+                s = (ctypes.c_int*238).from_address(base+probe.offset)
+                if frame==4970:
+                    assert s[232]==0
+                    s[237],s[180],s[181],s[190],s[191] = section,1,18,3,7
+                if frame in expected:
+                    assert s[181]==18
+                    actual[frame] = (s[237],s[180],128+s[190],0,128+s[191])
+                    if frame==5390:
+                        probe.mask = hud_mask(mem)
+            def screen(n,video):
+                if n+1668==5390:
+                    lcd = lut[np.frombuffer(video[2],"<u2").reshape(160,240)[:,20:220]]
+                    if section in (3,5,9,10,11,12,13):
+                        # NEXT_CARD goes to equipment (3) or hero selection.
+                        # There is no gameplay BG0 until the next selection.
+                        assert np.array_equal(lcd,ref),(section,np.count_nonzero(lcd!=ref))
+                        return
+                    mask = probe.mask
+                    assert mask.any() and np.array_equal(lcd[10:24,85:116][mask],
+                                                         ref[10:24,85:116][mask]),(section,folder)
+            mgba.run((folder/"batman-robin.gba").read_bytes(),
+                     ["220 input","5 input A","75 input"]+batman_tape("again")+["230 input"],
+                     probe=probe,video_probe=screen)
+            assert actual==expected,(folder.name,section,expected,actual)
+        print("Continue inventory",section,expected)
+    finally:
+        rmtree(stage)
 
 
 def reference(section, dest):
@@ -19,12 +95,20 @@ def reference(section, dest):
     cart.replay(steps[:-80]+["1 view"]*310,dest,loss_section=section)
 
 
-def compare(section, root, image, colors):
+def compare(section, root, image, colors, aligned=False):
     lut = np.full(65536,255,dtype=np.uint8)
     lut[list(map(pixel,colors.split(",")))] = [4,2,1,0]
     offset = None
     checkpoint = None
     frames = {}
+    spawn = []
+    # First actor update after the wipe on each direct restart. Align
+    # only in a separate replay, after validating both independent rolls.
+    first,cart_frame = {0:(5143,5142),4:(5140,5140),6:(5141,5140),
+                        7:(5146,5145)}.get(section,(None,None))
+    if first:
+        before = (root/f"{cart_frame-1:06}-view.ram").read_bytes()
+        entry = (root/f"{cart_frame:06}-view.ram").read_bytes()
 
     def observe(frame, memory):
         nonlocal offset, checkpoint
@@ -38,6 +122,19 @@ def compare(section, root, image, colors):
             assert data.count(marker) == 1
             offset = data.index(marker)
         st = (ctypes.c_int*238).from_address(ram+offset)
+        if first and n == first-1 and aligned:
+            set_clock(memory,before)
+        if n == first:
+            if section in (4,6):
+                assert (st[15],st[24],st[87],st[96]) == (
+                    (0,0,15,15) if st[207]<128 else (15,15,0,0))
+                spawn.append((st[207],int(st[87]==15)))
+            else:
+                if section == 7:
+                    assert st[177] == (3 if st[207]<128 else 1)
+                else:
+                    check_entry(st[207],st[177])
+                spawn.append((st[207],st[177]))
         if n == 4970:
             # At the prompt only. Do not select the new area or restore lives.
             assert st[232] == 0
@@ -62,6 +159,21 @@ def compare(section, root, image, colors):
     with Image.open(root/"005150-view.png") as original:
         anchor = np.array(original)
     hits = [n for n,lcd in frames.items() if np.array_equal(anchor,lcd)]
+    if first:
+        roll = (entry[0x112]+entry[0xb4]-10)&255
+        kind = entry[0x2800]
+        if section in (4,6):
+            kind = int(entry[0x2810]==15)
+            assert kind == int(roll<128) and (entry[0x28cd]==15) != bool(kind)
+        elif section == 7:
+            assert kind == (3 if roll<128 else 1)
+        else:
+            check_entry(roll,kind)
+        print("Continue",section,"cart/GBA (T, choice)",(roll,kind),spawn[0],"aligned",aligned)
+        if aligned:
+            assert spawn[0] == (roll,kind)
+        elif spawn[0][1] != kind:
+            return compare(section,root,image,colors,aligned=True)
     assert hits and min(abs(n-5150) for n in hits)<=6, (section,hits[:5])
     if target in (3,5,8,9,12):
         # Check both edges of the card, including the final complete frame.
@@ -120,10 +232,54 @@ def room_reference(dest):
     cart.replay(steps,dest,aim_loss=True)
 
 
-def check_room(root,path,palette):
-    import check_vault
-    events,screens = check_vault.compare(root,path,palette,lift=True,vines=True,
-                                         boss=True,aim=True,room_loss=True)
+def isolated_room(path,palette):
+    """Diagnostic. Skip to the end of the second boss fight, then use Normal menus."""
+    events,screens = [],{}
+    lut = np.full(65536,255,dtype=np.uint8)
+    lut[list(map(pixel,palette.split(",")))] = [4,2,1,0]
+    intro = ["220 input","5 input A","75 input"]+batman_tape("jump")[:17]
+    end = sum(int(s.split()[0]) for s in intro)
+    def observe(n,memory):
+        if n < end:
+            return
+        if n == end:
+            base = memory[0x03000000]
+            marker = struct.pack("<4i",70,109,0,0)
+            data = ctypes.string_at(base,0x7e00)
+            assert data.count(marker)==1
+            observe.addr = base+data.index(marker)
+        s = (ctypes.c_int*562).from_address(observe.addr)
+        if n == end:
+            s[237],s[231],s[168] = 8,1,0
+        if s[237] not in (9,10,11):
+            return
+        if not events:
+            s[182] = s[232] = 1
+        song = ctypes.c_uint32.from_address(memory[0x02000000]+684).value
+        events.append((n,s[182],s[232],s[275],s[284],s[247],song,s[266],(s[561]//18)&255))
+    def capture(n,video):
+        if events:
+            screens[n] = lut[np.frombuffer(video[2],"<u2").reshape(160,240)[:,20:220]]
+    def route():
+        yield from intro+["310 input","6 input A"]
+        for _ in range(150):
+            if events:
+                break
+            yield "1 input"
+        assert events
+        # Match the confirmation on cartridge frame 4990 relative to 4166.
+        yield from ["824 input","5 input A","310 input","5 input A","438 input"]
+    mgba.run(path.read_bytes(),route(),probe=observe,video_probe=capture)
+    return events,screens
+
+
+def check_room(root,path,palette,isolated=False):
+    if isolated:
+        events,screens = isolated_room(path,palette)
+    else:
+        import check_vault
+        events,screens = check_vault.compare(root,path,palette,lift=True,vines=True,
+                                             boss=True,aim=True,room_loss=True)
     start = events[0][0]
     def ram(n):
         return (root/f"{n:06}-view.ram").read_bytes()
@@ -173,14 +329,16 @@ if __name__ == "__main__":
     parser.add_argument("--matrix",type=Path)
     parser.add_argument("--blink",action="store_true",help="Switch between Continue choices and wait")
     parser.add_argument("--room",action="store_true",help="Lose the last life in the first reticle room")
+    parser.add_argument("--isolated-room",action="store_true",help="Start the room test from boss defeat")
     parser.add_argument("--section",type=int,choices=range(14))
+    parser.add_argument("--inventory",action="store_true",help="Compare two partly spent slots after Continue")
     args = parser.parse_args()
     colors = presets(args.candidate/"gamecom2gba.exe")
     builds = [(args.candidate,colors["original"])]
     if args.matrix:
         builds.extend([(args.matrix/"grayscale",colors["grayscale"]),
                        (args.matrix/"diagnostic",DIAGNOSTIC)])
-    if args.room or args.blink:
+    if args.room or args.blink or args.isolated_room:
         dest = cart.ROOT/"build/batman-robin"/uuid4().hex
         try:
             if args.blink:
@@ -188,12 +346,15 @@ if __name__ == "__main__":
             else:
                 room_reference(dest)
                 for path,palette in builds:
-                    check_room(dest,path/"batman-robin.gba",palette)
+                    check_room(dest,path/"batman-robin.gba",palette,args.isolated_room)
         finally:
             if dest.exists():
                 rmtree(dest)
         raise SystemExit
     for section in range(14) if args.section is None else [args.section]:
+        if args.inventory:
+            inventory(builds,section)
+            continue
         dest = cart.ROOT/"build/batman-robin"/uuid4().hex
         try:
             reference(section,dest)

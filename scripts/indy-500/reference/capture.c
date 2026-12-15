@@ -16,6 +16,8 @@
 
 static gcsystem_t machine;
 static int current_frame;
+/* Read-only timestamp for optional CPU diagnostics in the disposable build. */
+int capture_frame_number(void) { return current_frame; }
 static int trace_through = INT_MAX;
 static int watch_from;
 #ifdef INDY_TRAFFIC

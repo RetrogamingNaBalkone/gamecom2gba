@@ -98,6 +98,8 @@ static unsigned toggle_item(unsigned slots, unsigned item) {
     return lo ? slots : slots | item;
 }
 
+#include "cart_timer.h"
+#include "decisions.h"
 #include "audio.h"
 #include "street.h"
 #include "aim.h"
@@ -129,7 +131,7 @@ static void yard_wipe(unsigned id) {
 
 // 2A:60AA restores lives and clears score. 20:494A selects the
 // existing scene, with the three exceptions at 2A:60CC.
-static void resume_player(StreetState *st, unsigned roll) {
+static void resume_player(StreetState *st) {
     unsigned section = st->section;
     if (section == 10 || section == 11) section = 9;
     if (section == 13) section = 12;
@@ -140,14 +142,12 @@ static void resume_player(StreetState *st, unsigned roll) {
     st->score = st->target = st->broken = st->collected = 0;
     st->phase = st->run = st->ticks = st->protection = st->leaving_intro = 0;
     st->queued_stride = st->hit_clock = 0;
-    st->evade_timer = roll;
     st->attack_live = st->recovering = st->bar_timer = st->queued_effect = 0;
     st->duration = st->chain = st->rise = st->travel = st->drop = 0;
     st->shot_age = st->impact = st->freeze = st->flash = st->layer = 0;
-    st->spawn_roll = roll;
     st->exit_open = st->go = st->half_step = 0;
-    st->item = st->items & 2 ? 0 : st->items & 16 ? 1 :
-               st->items & 4 ? 2 : st->items & 8 ? 3 : 4;
+    // Continue (2A:60AA) preserves 0216. Only a new loadout goes
+    // through 2A:6317 and the priority scan at 20:4A00.
 }
 
 static void resume_scene(StreetState *st, unsigned section) {
@@ -165,6 +165,9 @@ static void resume_scene(StreetState *st, unsigned section) {
 }
 
 void play(void) {
+    // Keep the first ROM access conservative. One sequential WS0 wait
+    // lets the simultaneous hero and patrol uploads finish before line 0.
+    REG(0x204) |= 0x10;
     // DMA3 copies the sprite renderer before any OAM update. The
     // converter appends its asset directory just after the load image.
     extern const uint32_t draw_source[];
@@ -193,13 +196,11 @@ void play(void) {
         26,26,25,26,25,26,25,26,26,26,25,26,25,26,25,26,26,25,26,27,
         35,26,25,26,25,26,26,25,26,26,25,26,25,26,26,25,26,26,25,63
     };
-    unsigned pending = 0, delayed_item = 0, paused = 0, pause_delay = 0;
+    unsigned pending = 0, delayed_item = 0, landing_key = 0, paused = 0, pause_delay = 0;
+    unsigned hook_first_period = 0;
     unsigned running_landing = 0;
     unsigned previous = 0, selection = 0, step = 0, ticks = 0;
     unsigned difficulty = 1, music = 0, row = 0, slots = 0;
-    // BIOS byte 0112 increments in 20:5819. Approximate missed timer
-    // events during sampled effects and banked spotlight blits in Q8.
-    unsigned actor_clock = 0, menu_adjust = 0, start_idle = 0, hero_switches = 0;
     unsigned pose_period = 12, robin = 0, position = 0, pose = 0, delay = 0, settled = 1;
     // Timer 3 drives the light in ten-pixel steps. The first update falls
     // between ticks on the cold-boot route, then takes about ten frames.
@@ -214,13 +215,20 @@ void play(void) {
     enum { ENDING, END_WIPE, LICENSE, TITLE, SWEEP, MENU, OPTIONS, HERO, EQUIP, FLASH, CARD, STREET,
            GAME_OVER, CONTINUE_PROMPT, RESTART, END_CARD, TITLE_REVEAL, SHAFT, CLIMB, VAULT, LIFT, BRIDGE, BOSS_CARD, STAGE_END, NEXT_CARD, YARD, YARD_EQUIP, YARD_OPEN, AIM_REVEAL, REVEAL } state = LICENSE;
     for (unsigned i = 0; i < sizeof snd; ++i) ((volatile uint8_t *)&snd)[i] = 0;
+    timer_start();
     for (;;) {
         audio_render();
         vblank();
         audio_swap();
+        // Missed timer IRQs per 256 overflows during BIOS DMA. On the
+        // street 34B1..34CC occupies ~31552 of every 1.98M clocks.
+        timer_update(paused || pause_delay,state==HERO ? 19 : state==EQUIP ? 21 :
+                     state==STREET && !paused && !pause_delay ? 4 : 0);
         unsigned keys = ~REG(0x130) & (A|B|START|LEFT|RIGHT|UP|DOWN|L|R);
         unsigned sampled = previous;
         unsigned pressed = keys & ~previous;
+        if (state == STREET) pressed |= landing_key;
+        landing_key = 0;
         previous = keys;
         ticks++;
         // 2A:61CC requests sound 0E before the bat wipe. The DAC
@@ -231,34 +239,8 @@ void play(void) {
             effect(14);
             if (snd.effect == 14) {
                 snd.gap = 10*BLOCK;
-                // Wipe timing is included in the scene clock below.
-                snd.cue = 0;
             }
         }
-        // Continue spends about 158 timer interrupts in its first 73
-        // refreshes (0112: 90 -> 2E), including the sampled effect.
-        // The guard's 0112 sample at 26:6B54 advances by only eight
-        // extra counts across the pause tape, not a full second of play.
-        actor_clock += paused || pause_delay ? 0 :
-                       state == RESTART && ticks <= 73 ? 554 :
-                       // 20:57A1 advances 0112 once per 40 DAC writes.
-                       // The code cue and immediate card skip the normal
-                       // equipment redraws on the way to 26:60F4.
-                       snd.effect == 17 && !snd.gap ? 592 :
-                       snd.cue == 14 && unlocked && state == CARD ? 648 :
-                       snd.cue == 14 ? 581 : snd.cue == 9 ? 670 :
-                       state == CONTINUE_PROMPT ? 745 :
-                       state == HERO && !settled ? 780 :
-                       // 0112 advances 38 counts over the four low-hit ticks.
-                       state == STREET && street.impact && (street.action == 23 || street.action == 48) ? 608 :
-                       state == STREET && !street.camera && street.view_y == 239 && !street.run ? 850 :
-                       state == STREET && street.camera && snd.effect == 19 ? 954 :
-                       state == STREET && street.camera && snd.effect == 1 ? 668 :
-                       state == STREET && street.camera && street.view_y != 239 ? 837 :
-                       // 0112 advances 1134 counts over 343 refreshes on
-                       // the first approach in the boss room.
-                       state == STREET && street.section == 8 ? 846 :
-                       state == STREET && street.view_y != 239 ? 830 : 857;
         if (state == LICENSE) {
             if (ticks < sizeof license_edge) {
                 REG(0x40) = ((20+license_edge[ticks])<<8) | 220;
@@ -295,9 +277,6 @@ void play(void) {
             }
             if ((pressed & A) && row == 2) music_start(music+1,0);
             if ((pressed & A) && (row == 0 || row == 3)) {
-                // At 28:7ECC the Start cue advances by 416 counts after
-                // the 150-refresh Options route. The audio estimate adds 426.
-                menu_adjust += 10*256;
                 state = MENU;
                 if (snd.song != 1) music_start(1,0);
                 selection = 1;
@@ -308,15 +287,7 @@ void play(void) {
                 continue;
             }
         } else if (state == HERO) {
-            if (!next_stage) {
-                if (settled) menu_adjust += 71;
-                // Only the first scroll starts from the opening pose.
-                // Later sweeps average about 599 counts per 195 refreshes
-                // between 28:7ECC samples, like the settled selection.
-                else menu_adjust -= hero_switches > 1 ? 6 : 11;
-            }
             if ((pressed & RIGHT && !robin) || (pressed & LEFT && robin)) {
-                ++hero_switches;
                 robin ^= 1;
                 pose_period = 9;
                 ticks = 0;
@@ -339,7 +310,7 @@ void play(void) {
                 }
                 state = EQUIP;
                 held_exit = 0;
-                slots = row = start_idle = 0;
+                slots = row = 0;
                 REG(0x18) = 0;
                 layer(2, 47);
                 draw_equipment(row, slots);
@@ -376,16 +347,6 @@ void play(void) {
                 delay = next_stage >= 2 && pose == 2 && pose_period == 10 ? 9 : pose_period;
             continue;
         } else if (state == EQUIP) {
-            // 28:7DB5 selects the row redraw before the next BIOS poll.
-            // While resting on Start, account for one fewer 0112 tick
-            // per 64 silent updates. Do not delay the GBA button sample.
-            if (!next_stage && snd.cue != 14) {
-                menu_adjust += 70;
-                if (row == 5 && ++start_idle == 64) {
-                    menu_adjust += 256;
-                    start_idle = 0;
-                }
-            }
             if (!pressed) continue;
             if (pressed & UP) row = row ? row-1 : 5;
             if (pressed & DOWN) row = row == 5 ? 0 : row+1;
@@ -399,9 +360,6 @@ void play(void) {
                     unsigned next = toggle_item(slots, row+1);
                     if (next != slots) {
                         effect_at(14,5567);
-                        // 28:7CB6 runs before the next equipment redraw.
-                        // The two-item route adds 460 counts before the card.
-                        if (!next_stage) menu_adjust -= 2*256;
                     }
                     slots = next;
                 }
@@ -516,8 +474,6 @@ void play(void) {
             if (ticks == reveal) {
                 state = STREET;
                 // 26:60F4 reads 0112 three counts before 28:6123.
-                street.blink_clock = street_phase(actor_clock - menu_adjust);
-                street.spawn_roll = (street.blink_clock - 3) & 255;
                 street_start(&street,pending,0);
                 if (bonus_lives) {
                     street.lives = 30;
@@ -525,6 +481,8 @@ void play(void) {
                     bonus_lives = 0;
                 }
                 pending = 0;
+                // The reveal already consumed part of the first LCD interval.
+                // Keep its measured duration separate from the IRQ phase.
                 ticks = street.variant == 1 ? 23 : 90;
             }
             continue;
@@ -550,6 +508,8 @@ void play(void) {
             }
             continue;
         } else if (state == CONTINUE_PROMPT) {
+            // BIOS service 81 plays one key sound per accepted edge.
+            if (!decision && (pressed & (A|LEFT|RIGHT))) bios_key_sound(1);
             if (ticks == 1 && street.section == 13 && street.exit_open == 1 && !street.countdown)
                 recovery_layer(80+3*(credits-1));
             if (!decision && (pressed & (LEFT|RIGHT))) {
@@ -606,7 +566,7 @@ void play(void) {
                     *(volatile uint16_t *)0x05000000 = ((const uint16_t *)assets)[1];
                     REG(0x48) = 8;
                     unsigned lost_area = area;
-                    resume_player(&street,(actor_clock>>8)&255);
+                    resume_player(&street);
                     if (card) {
                         area = street.section;
                         pending = delayed_item = held_exit = 0;
@@ -675,10 +635,6 @@ void play(void) {
                 }
             }
             if (ticks >= 158) {
-                street.spawn_roll = (actor_clock>>8)&255;
-                street.item = street.items & 2 ? 0 : street.items & 16 ? 1 :
-                              street.items & 4 ? 2 : street.items & 8 ? 3 : 4;
-                street.blink_clock = street_phase(actor_clock - menu_adjust);
                 street_start(&street,0,1);
                 if (street.items != ALL_ITEMS && street.item < 2) hud_number(street.ammo[street.item],125,14,2,236);
                 music_start(2,0);
@@ -905,10 +861,7 @@ void play(void) {
                 // The card resets C8 but keeps D5. Hero confirmation
                 // advances D5 from 2 to 3, selecting the first yard.
                 if (resume_card) aim_start(&street,robin,resume_card);
-                else {
-                    street.section = 9;
-                    street.ammo[0] = 10;
-                }
+                else street.section = 9;
             }
             if (!resume_card && ticks == 84) {
                 REG(0x48) = 0x17;
@@ -938,20 +891,21 @@ void play(void) {
                     street.view_y = 223;
                     street.camera = street.lob_frame = street.spark = street.facing_left = 0;
                     street.x = 70;
-                    street.y = 109;
+                    street.floor_y = 373;
+                    street.y = floor_anchor(&street,53);
                     street.action = 53;
                     street.phase = street.run = street.ice_clock = 0;
                     // 0288 and D1 at the start of the final fight.
                     street.ray_count = street.ray_hits = street.shards = 0;
                     street.panel_tick = 237;
                     street.panel_phase = 0;
-                    street.ice_guard[0] = (Patrol){170,343,-1,0,1,0,0,0,9};
-                    street.shot_age = street.freeze = street.leaving_intro = 0;
+                    // 24:6745 indexes 912C with the difficulty, as at 66F4.
+                    const uint8_t *boss = (const uint8_t *)(boss_objects()+63);
+                    street.ice_guard[0] = (Patrol){170,343,-1,0,1,0,0,0,boss[122+street.difficulty]};
+                    street.blast_age = street.shot_age = street.freeze = street.leaving_intro = 0;
                     street.exit_open = 0;
-                    street.floor_y = 373;
                     street.chain = street.falling = street.duration = street.impact = 0;
                     street.protection = street.bar_timer = 0;
-                    street.counter = 204;
                     street_hud(&street);
                     ice_scroll(1,0,223,-1,-1);
                     ice_draw(&street);
@@ -1022,7 +976,7 @@ void play(void) {
                 REG(0) = 0x7740;
             }
             if (ticks == 113) {
-                street.spawn_roll = (actor_clock>>8)&255;
+                sample_timer(&street);
                 spawn_guard(&street);
                 street.ticks = 1;
                 REG(0x40) = (20<<8) | 220;
@@ -1116,6 +1070,11 @@ void play(void) {
             }
             if (pause_delay || paused) {
                 if (pause_delay && !--pause_delay) {
+                    // The masked BIOS key cue leaves 0112 frozen but
+                    // 05:2398 -> 2115 reloads B4 at both pause edges.
+                    // Preserve the suspended game's PCM/wave cursor.
+                    snd.timer.b4 = 10;
+                    snd.timer.elapsed = 0;
                     pause_street(paused);
                     if (street.section == 2 || street.section == 3)
                         interior_fill(street.camera,street.view_y < 0 ? 0 : street.view_y);
@@ -1306,10 +1265,6 @@ void play(void) {
             unsigned delayed_jump = (pressed & A) && street.action <= 3 && ticks >= 200;
             if (delayed_jump) latch |= A;
             pending |= pressed & (A|B|DOWN) & ~latch;
-            // 21:61DB enters pose 59 before the 20:4BCC countdown.
-            // On a tick boundary the new pose already has 3 ticks left.
-            unsigned opening_item = street.action == 53 && street.item == 1 ? R : 0;
-            pending |= pressed & opening_item;
             // Hundredths of a refresh per logic tick. The opening patrol
             // and the stationary contact have different measured cadences.
             unsigned period = 304;
@@ -1349,10 +1304,13 @@ void play(void) {
             if (evade_offset(street.variant,street.guard_frame)) period = street.variant == 3 ? 302 : 300;
             int extra_patrol = street.patrol[1].x-street.camera <= 240;
             if (guard_reacting(&street)) period = extra_patrol ? 300 : 263;
+            // F809 type 2 runs the same 26:6ABD recoil as F801.
+            if (street.rear_type == 2 && street.rear.frame >= 15 && snd.effect == 8)
+                period = 263;
             // The final knockback pose outlasts the throw sound.
             if (street.variant != 2 && guard_reacting(&street) &&
                 !extra_patrol) {
-                if (street.variant == 1) period = snd.effect ? 257 : 287;
+                if (street.variant == 1) period = snd.effect ? 258 : 287;
                 else if (!snd.effect) period = 297;
             }
             if (extra_patrol && street.action >= 4 && street.action <= 9) period = 326;
@@ -1379,8 +1337,16 @@ void play(void) {
                 // A lob takes ten preparation ticks and two seven-tick
                 // poses. The damage sample temporarily changes cadence.
                 if (snd.effect == 19) period = 265;
-                else if (snd.effect != 8) period = street.guard_frame == 19 ? 318 : 300;
+                else if (snd.effect != 8) {
+                    // 2801=19 lasts ten normal ticks (36..66) when the
+                    // hero is still in the opening pose. No hero redraw.
+                    period = street.guard_frame != 19 ? 300 : street.action == 53 ? 299 : 318;
+                }
             }
+            // Running away during a lob redraws both the stride and the
+            // projectile. Eight steps take 26 refreshes (94..120).
+            if (street.variant == 1 && street.facing_left && street.action >= 15 &&
+                street.action <= 22 && street.lob_frame && street.lob_frame <= 5) period = 325;
             // The rear throw's damage sample continues after recovery.
             if (street.rear_type == 1 && street.rear.frame >= 19 && street.rear.frame <= 21 &&
                 snd.effect == 19 && !street.freeze) period = 262;
@@ -1418,8 +1384,9 @@ void play(void) {
                                                  (street.pickup_delay > 30 ? 560 : 377);
             }
             // Command 9 delays the first tether draw by about two refreshes.
-            if ((pending & R) && street.item == 2 &&
-                (street.action < 28 || street.action == 53)) period += 145;
+            if (street.action == 28 && street.duration == 5) period = hook_first_period;
+            else if ((pending & R) && street.item == 2 &&
+                     (street.action < 28 || street.action == 53)) period += 145;
             if (street.action >= 31 && street.action <= 35)
                 period = street.travel || street.action >= 34 ? 305 : 299;
             if (street.health < 20 && street.rear.frame && street.guard_frame &&
@@ -1456,6 +1423,7 @@ void play(void) {
             }
             if (street.section == 8)
                 period = street.impact ? 411 : street.action >= 40 && street.action <= 42 ? 267 : 301;
+            if (street.section == 4 && street.action == 11 && !street.hero) period = 320;
             // The alternate throw uses the slower sample 11 interrupt path.
             // 21:780D advances the projectile every other actor tick.
             if (!street.impact && !street.freeze) {
@@ -1529,6 +1497,38 @@ void play(void) {
                     pending |= RUN_KICK_ON_TICK;
             }
             ticks += 99; // the loop has already advanced by one
+            // 20:40F5 cannot sample 4197 during the LCD pass. Model the
+            // measured gaps in the first patrol's ground and recoil draws
+            // in hundredths of a refresh. Preserve the last sampled level,
+            // so a held press survives a gap but a missed release does not
+            // manufacture a second edge. See check_item_input --double.
+            if (!street.section && ((keys ^ sampled) & (L|R))) {
+                unsigned phase = ticks >= period ? ticks-period : ticks;
+                // run_step holds every stride for two steps. The repeated
+                // cel leaves time to poll even on the slow patrol pass.
+                int stride = street.action >= 15 && street.action <= 22 && !(street.run&1);
+                int busy = (stride || street.action == 23) && street.variant == 1 &&
+                           phase+25 >= period;
+                // During impact audio the two attacks have different
+                // draw phases, as do recoil and the standing recovery.
+                if (street.freeze && street.variant == 1 && street.guard_frame == 19)
+                    busy = phase >= 95 && phase < 120;
+                if (street.freeze && street.variant == 2 && street.guard_frame == 11) {
+                    // street_tick switches 36 to 1 as freeze reaches 4.
+                    unsigned start = street.freeze-(ticks >= period) > 4 ? 75 : 110;
+                    busy = phase >= start && phase < start+25;
+                }
+                if (busy) {
+                    previous = (previous & ~(L|R)) | (sampled & (L|R));
+                    pressed &= ~(L|R);
+                }
+            }
+            // A rejected 21:625A edge must not survive the pose change
+            // or reserve the slot against L. On descent the LCD copy can
+            // delay 20:4143 until after landing (second half of refresh).
+            unsigned landing_use = street.action == 54 && ticks >= period && ticks-period < 50
+                                 ? pressed & (L|R) : 0;
+            if ((pressed & R) && street.item != 4 && !item_pose_allowed(&street)) pressed &= ~R;
             // 28:6E44 samples 0216 before the actors finish drawing.
             // In stance 53 use the same patrol split as the reveal clock.
             // Measured over 77 switches per route, in hundredths of a refresh.
@@ -1561,12 +1561,38 @@ void play(void) {
                 pending |= CROUCH_STRIDE;
             if (ticks >= period) {
                 ticks -= period;
-                street.spawn_roll = (actor_clock>>8)&255;
+                // 21:61B2 before the movement pass. With the slow type-2
+                // stride Robin's opening edge reaches 59 before DEC 0210.
+                // A fast walk still has the full four ticks on that edge.
+                if ((pressed & R) && !((pressed|pending) & (A|B|L)) &&
+                    street.hero && !street.section && street.action == 53 &&
+                    street.item == 1 && street.variant == 2 &&
+                    street.guard_frame >= 1 && street.guard_frame <= 4 &&
+                    !street.freeze && !street.shot_age && begin_throw(&street,1))
+                    pressed &= ~R;
+                if ((pressed & R) && street.item == 4 && !street.shot_age &&
+                    !street.freeze && street.action == 12 && !(pressed & L)) {
+                    hero_action(&street,R);
+                    pressed &= ~R;
+                }
                 if (running_landing && (pressed & B)) pending |= LANDING_STRIKE;
                 if (street.section == 8 && (pressed & B)) pending |= STRIKE_ON_TICK;
                 int descending = street.action == 94;
                 if (pending & L) refresh_item(&street);
+                // 20:418F sets both the direction and its edge before
+                // 21:6354 selects the next pose on the final standing tick.
+                if (street.action == 1 && street.freeze == 1 && !(sampled & (LEFT|RIGHT)) &&
+                    (pressed & (LEFT|RIGHT)) == (street.facing_left ? LEFT : RIGHT)) {
+                    sampled |= pressed & (LEFT|RIGHT);
+                    street.run = 1;
+                }
                 street_tick(&street,(sampled & (LEFT | RIGHT | DOWN)) | (pending & ~L));
+                // C3 already contains the edge at the end of the landing
+                // frame. 21:6057 consumes it on the following pass.
+                if (landing_use && street.action == 1) {
+                    landing_key = landing_use;
+                    pressed &= ~landing_use;
+                }
                 running_landing = descending && street.action == 1;
                 pending = 0;
                 const uint16_t *exit = (const uint16_t *)tunnel_data()+4;
@@ -1657,12 +1683,68 @@ void play(void) {
             // 21:6116 updates 0216 on each edge. Only the icon waits for the LCD.
             // A use latched on a previous refresh owns its original slot.
             unsigned late_item = street.hero && street.action == 53 && !street.item ? R : 0;
-            pending |= (pressed & (R|latch) & ~(late_item|opening_item)) | delayed_item;
+            // 21:6209 bypasses 625A. Activating blades ends the cape
+            // immediately even though a second cape would be refused.
+            if ((pressed & R) && street.item == 4 &&
+                !((pending|pressed) & (A|B|L)) && !street.shot_age && !street.freeze &&
+                (street.action == 99 || street.action == 53 || street.action <= 3 ||
+                 street.action == 12 || street.action == 52 || street.action == 54 ||
+                 street.action == 49 || street.action == 55)) {
+                hero_action(&street,R);
+                pressed &= ~R;
+            }
+            // 21:6235 locks CF.3 on the input poll. The first draw
+            // consumes one of the five ticks in pose 28.
+            if ((pressed & R) && (street.item == 2 || street.item == 3) && !street.shot_age &&
+                !((pending|pressed) & (A|B|L)) && !street.recovering &&
+                (!street.freeze || street.action == 1) && item_pose_allowed(&street)) {
+                street.freeze = 0;
+                if (street.item == 2) {
+                    // Finish the previous pose's LCD interval before drawing the tether.
+                    hook_first_period = period+145;
+                    ground_pose(&street,28,5);
+                    effect(9);
+                } else {
+                    // 21:61F6 precedes even the first 24:766B hit test.
+                    if (street.run & 1) horizontal(&street,street.facing_left ? -2 : 2);
+                    ground_pose(&street,99,40);
+                }
+                pending &= ~R;
+                pressed &= ~R;
+            }
+            if ((pressed & R) && street.item < 2 && !street.shot_age &&
+                !(pending & (A|B)) && !(pressed & (A|B)) && !street.recovering &&
+                (!street.freeze || street.action == 1) && item_pose_allowed(&street) &&
+                begin_throw(&street,1+(late_item && ticks+100 >= period))) {
+                street.freeze = 0;
+                pending &= ~R;
+                pressed &= ~R;
+            }
+            pending |= (pressed & (R|latch) & ~late_item) | delayed_item;
             if (delayed_jump) pending |= EARLY_JUMP;
+            // 24:782C tests the crouch written by this input scan, even
+            // between motion ticks. The next actor pass draws the pickup
+            // and consumes the first countdown tick.
+            if ((!street.section || street.section == 3) && (pressed & DOWN) && (pending & DOWN) &&
+                !((pending|pressed) & (A|B|L|R)) && !street.freeze &&
+                !street.falling && !street.duration && !street.recovering &&
+                (street.action <= 3 || street.action == 53 || street.action == 56)) {
+                unsigned reward = street.section ? 1u<<3 : 1u<<7;
+                if (pickup_at(&street,23,floor_anchor(&street,23)) == reward &&
+                    hero_action(&street,DOWN) && street.action == 23) {
+                    ++street.duration;
+                    award_item(&street,reward,0);
+                    // The icon pass consumes L without switching slots.
+                    if (!street.item && street.items != ALL_ITEMS) pending |= L;
+                    pending &= ~DOWN;
+                }
+            }
             if (pressed & (R|DOWN)) queue_effect(&street,pending | (pressed & L));
             delayed_item = pressed & late_item;
+            // 21:6116 can reach 6D86 during hit pose 36. Cycling does
+            // not interrupt recoil or unlock the other action buttons.
             if ((pressed & L) && !(pending & R) &&
-                (!street.freeze || street.action == 1) && cycle_item(&street))
+                (!street.freeze || street.action == 1 || street.action == 36) && cycle_item(&street))
                 delayed_item |= L;
             continue;
         } else if (state == END_WIPE) {
@@ -1810,7 +1892,6 @@ void play(void) {
                     effect_at(14,5741);
                     state = HERO;
                     next_stage = 0;
-                    hero_switches = 0;
                     ticks = pose = 0;
                     delay = unlocked ? 14 : 13;
                     layer(2, 34);
@@ -1821,7 +1902,6 @@ void play(void) {
                 } else if (selection == 1) {
                     effect_at(14,5895);
                     snd.gap = 10*BLOCK;
-                    snd.cue_frames += 10;
                     state = OPTIONS;
                     ticks = row = 0;
                 }
@@ -1835,10 +1915,11 @@ void play(void) {
             step = selection == 0 ? 1 : selection == 1 ? 4 : 8;
         } else if ((pressed & A) || (state == SWEEP && step == 39 && ticks >= intervals[step])) {
             effect(0);
+            if ((pressed & A) && state==TITLE) bios_key_sound(2);
+            // 24:7DCB sets BF=31 on every title-to-menu transition.
+            difficulty = 1;
             bonus_lives = life_code = unlocked = inventory_code = ending_code = 0;
             music_start(1, (pressed & A) ? 32 : 1);
-            actor_clock = (pressed & A) ? 126*256 : 0;
-            menu_adjust = 0;
             state = MENU;
             step = 1;
         } else if (state == TITLE) {

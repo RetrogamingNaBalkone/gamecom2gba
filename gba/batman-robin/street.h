@@ -10,13 +10,13 @@ typedef struct {
     unsigned falling, attack_live, recovering;
     Patrol patrol[18];
     int guard, guard_frame, guard_timer, variant;
-    unsigned hero, difficulty, item, items, health, freeze, counter, phase;
+    unsigned hero, difficulty, item, items, health, freeze, timer_divider, phase;
     int half_step, leaving_intro;
     unsigned duration, rise, ammo[2];
     unsigned chain, travel, drop;
     unsigned guard_lives, bar_timer, bar_left, bar_width, impact;
     int shot_x, shot_y, shot_dir, shot_age, shot_kind;
-    unsigned score, remaining, spawn_roll, collected;
+    unsigned score, remaining, actor_sample, collected;
     int last_spawn, lob_x, lob_y, lob_frame, lob_timer;
     Patrol rear;
     int rear_type, rear_spawn;
@@ -44,11 +44,13 @@ typedef struct {
     unsigned blades, slide;
     unsigned gunner, gun_timer, gun_lives, gun_attack, gun_right, gun_stun;
     unsigned pickup_delay;
-    uint8_t queued_stride, hit_clock, held_direction, evade_timer;
-    unsigned ray_right, blink_clock, guard_right;
+    uint8_t queued_stride, hit_clock, held_direction, evade_sample;
+    unsigned ray_right, draw_sample, guard_right;
     int moving_hp[3], moving_timer[3], moving_phase[2];
     unsigned crouch_anchor;
     int lcd_jump_x;
+    unsigned hook_recoil;
+    int blast_x, blast_y, blast_dir, blast_age, blast_kind;
 } StreetState;
 
 typedef struct {
@@ -361,7 +363,8 @@ static unsigned anchor_side(const StreetState *st, unsigned action) {
 static void street_frame(const StreetState *st) {
     // Keep the signed logic origin for 26:6748. For display, pin
     // scenery and sprites to map row zero instead of wrapping to FFFB.
-    int origin = st->view_y < 0 ? 0 : st->view_y;
+    int first_row = st->section == 1 ? 239 : 0;
+    int origin = st->view_y < first_row ? first_row : st->view_y;
     int shift = st->view_y-origin;
     const uint8_t *data = (const uint8_t *)(scene()+POSE_DATA);
     unsigned action = st->lcd_action ? st->lcd_action : st->action;
@@ -373,12 +376,13 @@ static void street_frame(const StreetState *st) {
     if (st->go && st->object_phase && !(st->object_phase&1))
         n = actor(n,GO_SIGN,160,80,0,0,0);
     if (st->spark) {
-        const StreetObject *target = objects+st->target;
+        const StreetObject *target = st->section == 3 ? gallery_objects()+4 : objects+st->target;
         n = actor(n,SPARK+st->spark-1,target->x-st->camera,target->y-origin,0,0,0);
     }
     if (st->action >= 28 && st->action <= 30) n = tether(n,st->x,st->y+shift-offset[1]);
     // Bank 28 draws the flying item last. Lower OAM indices win on GBA.
-    if (st->shot_age && (unsigned)st->shot_x < 200)
+    if (st->shot_age && (unsigned)st->shot_x < 200 &&
+        (st->shot_kind != 2 || (unsigned)st->shot_y < 160))
         n = actor(n,184+st->shot_kind,st->shot_x,st->shot_y+shift,0,0,0);
     if (st->lob_frame) {
         int pose = st->lob_frame > 5 ? st->lob_frame-5 : st->lob_frame;
@@ -395,7 +399,7 @@ static void street_frame(const StreetState *st) {
         }
     }
     // Bank 28:6120 flashes the recovering hero using bits 3 and 4 of 0112.
-    if (!st->protection || ((st->section ? st->counter-4 : st->blink_clock) & 0x18))
+    if (!st->protection || blink_visible(st->draw_sample))
     {
         int x = st->lcd_action == 52 ? st->lcd_jump_x-st->camera : st->x;
         if (st->action == 24 && st->lcd_action >= 15 && st->lcd_action <= 22)
@@ -413,7 +417,7 @@ static void street_frame(const StreetState *st) {
         for (int i = 2; i >= 0; --i) {
             const Patrol *p = &st->patrol[i];
             if (p->frame && p->x-st->camera >= -40 && p->x-st->camera <= 240)
-                n = actor(n,TUNNEL_PATROL+p->frame-1,p->x-st->camera,p->y,p->dir<0,-1,0);
+                n = actor(n,TUNNEL_PATROL+p->frame-1,p->x-st->camera,p->y+shift,p->dir<0,-1,0);
         }
     }
     if (st->guard_frame) {
@@ -426,7 +430,8 @@ static void street_frame(const StreetState *st) {
     }
     if (st->rear.frame) {
         int base = st->rear_type == 1 ? 187 : st->rear_type == 3 ? 166 : 146;
-        n = actor(n,base+st->rear.frame-1,st->rear.x-st->camera,guard_height(st)-st->view_y-
+        int drop = st->rear_type == 2 && (st->rear.frame == 17 || st->rear.frame == 20) ? 21 : 0;
+        n = actor(n,base+st->rear.frame-1,st->rear.x-st->camera,guard_height(st)-st->view_y+drop-
                   evade_offset(st->rear_type,st->rear.frame),st->rear.dir>0,-1,0);
     }
     for (unsigned i = 0; st->section != 1 && (st->ticks || st->guard_frame) && st->view_y >= 0 && i < (unsigned)patrol_count(st); i++) {
@@ -500,7 +505,11 @@ static void street_frame(const StreetState *st) {
             const StreetObject *obj = items+i;
             int x = obj->x-st->camera, y = obj->y-origin;
             if (x >= 200 || x < -48 || y >= 160 || y < -92) continue;
-            if (!(obj->flags&1) && !(st->exit_open && (obj->flags&6) == 6)) continue;
+            // 23:9685 replaces target 0 in slot 4 and enables ID 3
+            // in slot 7. The two ambush slots have different indices.
+            if (i == 7) {
+                if (!(st->broken & (1u<<4)) || (st->collected & (1u<<3))) continue;
+            } else if (!(obj->flags&1) && !(st->exit_open && (obj->flags&6) == 6)) continue;
             if (st->exit_open && (i == 18 || i == 22)) continue;
             if (st->broken & (1u<<i)) continue;
             unsigned sprite = obj->frames[st->object_phase];
@@ -579,14 +588,8 @@ static void spawn_guard(StreetState *st) {
         (x >= st->rear_spawn && x > st->last_spawn-150 && x <= st->last_spawn-50)) return;
     // 26:6128 records the insertion point before the vertical culling test.
     st->last_spawn = st->camera+220;
-    if (st->view_y+220 < guard_height(st)) return;
-    // At the street entrance 26:60F4 reads 0112 on replacement too.
-    // Count the ten interrupts per actor tick (20:5819) through hit
-    // recoil and throw audio, which change the length of an actor tick.
-    unsigned roll = !st->section && !st->camera && st->view_y == 239 ?
-                    (st->blink_clock - 3) & 255 : st->spawn_roll;
-    st->variant = st->section == 7 ? (roll < 128 ? 3 : 1) :
-                  roll < 0x50 ? 3 : roll < 0xa0 || st->rear_type == 2 ? 1 : 2;
+    if (st->view_y+220 < guard_height(st) || (st->section == 1 && st->view_y < 239)) return;
+    st->variant = guard_kind(st->actor_sample,st->section,st->rear_type,0);
     st->guard_lives = guard_resistance(st);
     st->guard_right = 0;
     st->guard = st->last_spawn;
@@ -609,23 +612,28 @@ static void street_hud(StreetState *st) {
     clear_map(0);
     unsigned base = patch(0,65+st->hero,128);
     base = patch(0,67+st->difficulty,base);
-    patch(0,st->section >= 9 && st->section <= 11 ? 120 : item_icon(st),base);
+    patch(0,item_icon(st),base);
     // BG0 index 0 shares the scenery block. Reserve a transparent tile
     // above the scroll caches for the blank portions of the HUD.
     volatile uint16_t *map = (volatile uint16_t *)0x0600d000;
     for (unsigned i = 0; i < 640; i++) if (!map[i]) map[i] = 128;
 }
 
-// 28:7ECC samples the confirmation cue on roughly four-count boundaries.
-// The settled hero adds about 3.07 counts per refresh near the first
-// idle pose. 20:5819 then gates street entry at ten-count intervals.
-static unsigned street_phase(unsigned clock) {
-    unsigned confirm = (clock + 5*256 + 118) >> 8;
-    unsigned timer = (confirm & ~3u) + 6;
-    return timer/10*10 + 36;
+// Only snapshots live in StreetState. They also let the emulator probe
+// distinguish the actor decision from the subsequent display sample.
+static void sample_timer(StreetState *st) {
+    const CartTimer *t = &snd.timer;
+    st->timer_divider = t->b4;
+    // The LCD scheduler quantises actor steps to a GBA refresh. Sample
+    // the nearest B4 release so a slightly early step does not read the
+    // previous decision. This never advances the physical IRQ counter.
+    st->actor_sample = (uint8_t)(t->value + t->b4 - (t->b4 <= 5 ? 0 : 10));
+    st->draw_sample = t->value;
+    st->evade_sample = st->actor_sample;
 }
 
 static void street_start(StreetState *st, unsigned keys, int restarting) {
+    sample_timer(st);
     st->lcd_action = 0;
     st->buffer_ticks = st->opening_throw = 0;
     st->blades = st->slide = 0;
@@ -685,8 +693,6 @@ static void street_start(StreetState *st, unsigned keys, int restarting) {
     st->lives = lives[st->difficulty];
     st->protection = 0;
     st->half_step = st->freeze = st->phase = 0;
-    st->counter = 220;
-    st->evade_timer = st->spawn_roll;
     // At spawn the first two half-steps are unobstructed. Turning left
     // consumes the first one (21:60AE, 22:815C). Avoid a full terrain
     // scan while the HUD and first set of objects share one VBlank.
@@ -802,7 +808,8 @@ static void projectile_step(StreetState *st) {
     if (!st->shot_age || ++st->shot_age % 2 == 0) return;
     unsigned step = st->shot_age/2;
     const int8_t *v = (const int8_t *)trajectories()+12*(st->shot_kind==2);
-    if (step >= (st->shot_kind==2 ? 10 : 6) || (unsigned)st->shot_x >= 200 ||
+    if (step >= (st->shot_kind==2 ? 8 : 6) || (unsigned)st->shot_x >= 200 ||
+        (st->shot_kind == 2 && (unsigned)st->shot_y >= 160) ||
         (!v[2*step] && !v[2*step+1])) {
         st->shot_age = 0;
         return;
@@ -811,27 +818,41 @@ static void projectile_step(StreetState *st) {
     st->shot_y += v[2*step+1];
 }
 
+static unsigned boss_bar_width(const StreetState *st, unsigned lives) {
+    return ((const uint8_t *)(boss_objects()+63))[160+16*st->difficulty+lives];
+}
+
 static void enemy_bar(int left, int visible, unsigned width) {
     volatile uint16_t *map = (volatile uint16_t *)0x0600d000;
     volatile uint32_t *tiles = (volatile uint32_t *)0x06008000;
     unsigned x = left ? 30 : 130;
     for (unsigned col = x/8; col <= (x+73)/8; ++col) {
+        // A defeat can redraw the score and start another reaction on
+        // the same VBlank. Unmapping the bar needs no tile uploads.
+        if (!visible) {
+            map[18*32+col] = map[19*32+col] = 128;
+            continue;
+        }
         unsigned id = 256+col;
         uint32_t mask = 0, fill = 0;
         for (unsigned i = 0; i < 8; i++) {
             unsigned px = col*8+i;
             if (px >= x && px < x+74) {
                 mask |= 1u<<(4*i);
-                fill |= (px >= x+73-width && px < x+73 ? 4u : 1u)<<(4*i);
+                fill |= 1u<<(4*i);
             }
+            // 28:701B subtracts the table width directly. The first
+            // Hard and Nightmare hits extend 1/2 px past the border.
+            if (px >= x+73-width && px < x+73)
+                fill = (fill & ~(15u<<(4*i))) | (4u<<(4*i));
         }
         // The six rows span two tiles at LCD y=150.
         for (unsigned j = 0; j < 8; j++) {
             tiles[id*8+j] = j == 6 ? mask : j == 7 ? fill : 0;
             tiles[(id+32)*8+j] = j < 3 ? fill : j == 3 ? mask : 0;
         }
-        map[18*32+col] = visible ? id : 128;
-        map[19*32+col] = visible ? id+32 : 128;
+        map[18*32+col] = id;
+        map[19*32+col] = id+32;
     }
 }
 
@@ -863,16 +884,24 @@ static int strike_bounds(const StreetState *st, StrikeBounds *box) {
     return 1;
 }
 
-// 26:74AF tests the target anchor, sprite offset and 31-pixel lower extent.
-static inline __attribute__((always_inline)) int actor_hit(StreetState *st, int target, int y, int height, int below) {
+// 21:786F..7909 writes the sweep once. Both 26:74AF and
+// 24:6D5B compare it to the target, including both endpoints.
+static int shot_hits(const StreetState *st, int left, int right, int top, int bottom) {
     if (st->shot_age >= 2) {
         unsigned step = st->shot_age/2;
         if (!(st->shot_age & 1)) step--;
         const int8_t *v = (const int8_t *)trajectories()+12*(st->shot_kind==2);
         int x = st->shot_x, old = x-st->shot_dir*v[2*step];
-        if ((old-target)*st->shot_dir <= 7 && (x-target)*st->shot_dir >= -7 &&
-            (st->shot_kind==2 || (st->shot_y >= y-height && st->shot_y <= y+below+10))) return 2;
+        if ((st->shot_dir > 0 ? old <= right && x >= left : x <= right && old >= left) &&
+            // 21:78FE replaces both Y bounds with the visible world interval.
+            (st->shot_kind==2 ? top <= 159 && bottom >= 0 :
+             st->shot_y >= top && st->shot_y-10 <= bottom)) return 1;
     }
+    return 0;
+}
+
+static inline __attribute__((always_inline)) int actor_hit(StreetState *st, int target, int y, int height, int below) {
+    if (shot_hits(st,target-7,target+7,y-height,y+below)) return 2;
     StrikeBounds box;
     if (strike_bounds(st,&box) && box.right >= target-7 && box.left <= target+7 &&
         box.top <= y+below && box.bottom >= y-height) return 1;
@@ -903,6 +932,8 @@ static void apply_damage(StreetState *st, unsigned amount, int sound) {
     st->queued_stride = 0;
     st->freeze = lost ? 40 : 9;
     st->phase = 3; // four idle ticks unless interrupted at 21:6E3E
+    // 21:756B clears CF.3 on the standing continuation, not pose 36.
+    st->hook_recoil = st->action >= 28 && st->action <= 35;
     st->action = lost ? 46 : 36;
     st->duration = st->rise = st->travel = st->drop = st->chain = 0;
     st->y = floor_anchor(st,st->action);
@@ -1021,7 +1052,7 @@ static void defeat(StreetState *st, unsigned points) {
 static int evade_low(const StreetState *st, int hit) {
     if (hit != 1 || st->action != 48) return 0;
     unsigned flags = trajectories()[352+55*st->hero+5*(12-4)];
-    return (flags & 0x10) && st->evade_timer >= trajectories()[970+st->difficulty];
+    return (flags & 0x10) && guard_evades(st->evade_sample,trajectories()[970+st->difficulty]);
 }
 
 // 26:71B9 uses 24:7063 for the two moving edge slots. Unlike fixed
@@ -1065,6 +1096,11 @@ static void walk_front(StreetState *st) {
     st->guard_right = edge_walk(st,&st->guard,st->guard_right ? 1 : -1) > 0;
 }
 
+static int guard_anchor(int kind, int frame) {
+    unsigned id = (kind == 1 ? 187 : kind == 2 ? 146 : 166)+frame-1;
+    return ((const uint8_t *)scene())[scene()[id]+3];
+}
+
 static void guard_step(StreetState *st) {
     if (!st->guard_frame) {
         spawn_guard(st);
@@ -1074,11 +1110,12 @@ static void guard_step(StreetState *st) {
     // recoil. Both endpoints are inside. Respawn on the next tick.
     int y = guard_height(st)-st->view_y;
     if (st->guard < st->camera-40 || st->guard > st->camera+240 ||
-        y < -60 || y > 220) {
+        y < -60 || y > 220 || (st->section == 1 && st->view_y < 239)) {
         st->guard_frame = 0;
         return;
     }
-    int hit = !guard_reacting(st) && !evade_offset(st->variant,st->guard_frame) ? guard_hit(st,st->guard-st->camera,guard_height(st)-st->view_y,31) : 0;
+    int height = st->shot_age >= 2 ? guard_anchor(st->variant,st->guard_frame) : 31;
+    int hit = !guard_reacting(st) && !evade_offset(st->variant,st->guard_frame) ? guard_hit(st,st->guard-st->camera,y,height) : 0;
     if (st->variant != 2 && evade_low(st,hit)) {
         st->guard_frame = st->variant == 1 ? 34 : 8;
         // The cartridge sets seven and immediately decrements F6.
@@ -1168,15 +1205,7 @@ static void guard_step(StreetState *st) {
             st->guard_frame = next[0];
             st->guard_timer = next[1];
             if (st->guard_frame == 1 && frame < 11) {
-                // 26:6B54 samples 0112 again after the slow walk. In
-                // the tunnel the same clock selects the guard at 60F4.
-                unsigned timer = st->section == 1 ? st->spawn_roll : st->counter;
-                // Starting a throw from the initial stance does not reset
-                // 0112. Keep its phase through both throw animations.
-                int throwing = st->action == 50 || (st->action >= 57 && st->action <= 61);
-                if (!st->section && (st->action == 53 || (st->opening_throw && throwing)))
-                    timer = (st->blink_clock - 3) & 255;
-                st->guard_frame = timer >= 128 ? 5 : 11;
+                st->guard_frame = walk_pose(st->actor_sample);
             }
             strike = st->guard_frame == 14;
         }
@@ -1215,6 +1244,7 @@ static int cycle_item(StreetState *st) {
     // 21:6116, 6E76 and 719C allow cycling without cancelling the
     // current attack or flight. CF.3 locks the hook until 21:756B.
     int pose = st->action;
+    if (pose == 36 && st->hook_recoil) return 0;
     if ((pose >= 28 && pose <= 35) || pose == 50 || (pose >= 57 && pose <= 61)) return 0;
     // 21:6D86 visits the two ammo slots first, then the three flag slots.
     static const unsigned masks[] = {2,16,4,8,32};
@@ -1433,9 +1463,7 @@ static void rear_step(StreetState *st) {
                    hero > (st->section ? 750 : street_limits()[1])) return;
         p->x = st->rear_spawn = st->camera-20;
         if (p->y > 220) return;
-        st->rear_type = st->section == 7 ? (st->spawn_roll < 128 ? 3 : 1) :
-                        st->spawn_roll < 0x50 ? 3 : st->spawn_roll < 0xa0 ? 1 :
-                        st->guard_frame && st->variant == 2 ? 3 : 2;
+        st->rear_type = guard_kind(st->actor_sample,st->section,st->guard_frame ? st->variant : 0,1);
         p->frame = p->dir = p->timer = 1;
         p->lives = guard_resistance(st);
         p->half = 0;
@@ -1443,6 +1471,16 @@ static void rear_step(StreetState *st) {
     }
     if (st->rear_type != 2) {
         patrol_step(st,p);
+        return;
+    }
+    // Both F801 and F809 dispatch type 2 to 26:6ABD. Poses 15..20
+    // bypass collision until the last frame of the fall.
+    if (p->frame < 15 && st->shot_age >= 2 &&
+        actor_hit(st,p->x-st->camera,p->y,guard_anchor(2,p->frame),31) == 2) {
+        p->frame = st->facing_left ? 18 : 15;
+        p->timer = 3;
+        p->lives = 0;
+        show_hit(st,2,0);
         return;
     }
     if (--p->timer) return;
@@ -1457,10 +1495,20 @@ static void rear_step(StreetState *st) {
         p->half ^= 1;
         if (p->half) return;
     }
+    if (p->frame == 15 || p->frame == 18) {
+        if (p->lives) {
+            --p->lives;
+            p->frame = 1;
+            p->timer = 7;
+            return;
+        }
+        defeat(st,750);
+        p->x += p->frame == 15 ? 20 : -20;
+    }
     const uint8_t *next = (const uint8_t *)(scene()+POSE_DATA)+200+584+4+42*st->difficulty+2*p->frame;
     p->frame = next[0];
     p->timer = next[1];
-    if (p->frame == 1) p->frame = st->spawn_roll >= 128 ? 5 : 11;
+    if (p->frame == 1) p->frame = walk_pose(st->actor_sample);
 }
 
 // 21:75AE keeps the bottom of a grounded pose fixed when its anchor changes.
@@ -1599,7 +1647,15 @@ static void ascend(StreetState *st, int dy) {
         st->y -= dy;
         return;
     }
+    // 21:67C1 stops the step after crossing local zero. 6CC0 allows
+    // one pan past the top, then 6481 moves CE within that viewport.
+    int tunnel_hook = st->section == 1 && st->action == 30;
+    if (tunnel_hook && y < 239) {
+        st->rise = 0;
+        return;
+    }
     for (const uint16_t *p = terrain(st,1); p[0] != 0xffff; p += 3) {
+        if (tunnel_hook && y-dy < 239) break;
         if (x > p[0] && x < p[1] && !(p[2]&0x8000) &&
             y >= p[2] && y-dy <= p[2]) {
             dy = y-p[2];
@@ -1612,7 +1668,7 @@ static void ascend(StreetState *st, int dy) {
     int top = st->y-poses[201+146*(st->hero*2+st->facing_left)+2*pose];
     // At the roof the cartridge can wrap C6:C7 to FFFB, exposing
     // unrelated graphics. Keep the world anchor but clamp the viewport.
-    int pan = st->section != 1 && top-dy < 10 && st->view_y > 0 ? dy : 0;
+    int pan = top-dy < 10 && (st->section == 1 ? tunnel_hook && st->view_y == 239 : st->view_y > 0) ? dy : 0;
     if (st->section == 13 && pan > st->view_y) pan = st->view_y;
     if (pan) camera_y(st,-pan);
     st->y -= dy-pan;
@@ -1755,7 +1811,9 @@ static void hook_step(StreetState *st) {
         if (--st->duration) return;
         // 21:7045 selects the standing continuation at 88EA above the
         // stage's minimum hook anchor (9CE4).
-        if (st->action == 29 && (st->section == 1 || st->view_y+st->y < 191)) {
+        const uint16_t *limits = (const uint16_t *)(trajectories()+974+108);
+        int anchor = st->view_y+st->y-(st->section == 1 ? 239 : 0);
+        if (st->action == 29 && anchor < limits[st->section]) {
             ground_pose(st,1,0);
             return;
         }
@@ -1790,9 +1848,9 @@ static void hook_step(StreetState *st) {
         }
     }
     if (!st->travel) {
+        if (st->action == 33) st->duration = 6;
         if (st->action < 34) ++st->action;
         st->travel = 20;
-        if (st->action == 34) st->duration = 6;
     }
     if (st->action >= 34 && !st->duration) {
         st->action = st->action == 34 ? 35 : 34;
@@ -1806,7 +1864,7 @@ static void hook_step(StreetState *st) {
     int feet = st->floor_y + st->y-floor_anchor(st,st->action);
     int floor = landing(st,feet,feet+dy);
     if (floor) {
-        if (floor-st->view_y > 150 && st->view_y < 239) camera_y(st,1);
+        if (st->section != 1 && floor-st->view_y > 150 && st->view_y < 239) camera_y(st,1);
         st->floor_y = floor;
         ground_pose(st,1,0);
         st->phase = 3;
@@ -1912,25 +1970,63 @@ static void crouch_step(StreetState *st, unsigned keys) {
     follow_floor(st,delta);
 }
 
+// 21:625A checks CC on the input poll, before the next animation step.
+static int item_pose_allowed(const StreetState *st) {
+    return !st->falling && st->action >= 1 && st->action <= 64 &&
+           item_poses()[st->action-1] && st->action != 28 && st->action != 29;
+}
+
+// 21:6170/61B7 debit the item at input time. 28:6E44 displays
+// the new number on the first LCD pass, before the next motion.
+static int begin_throw(StreetState *st, unsigned wait) {
+    if (st->item >= 2 || (st->items != ALL_ITEMS && !st->ammo[st->item])) return 0;
+    st->opening_throw = st->action == 53;
+    if (st->items != ALL_ITEMS) {
+        --st->ammo[st->item];
+        if (!wait) hud_number(st->ammo[st->item],125,14,2,236);
+    }
+    ground_pose(st,st->item ? 59 : 50,3+wait);
+    return 1;
+}
+
 static int hero_action(StreetState *st, unsigned keys) {
+    if ((st->action == 50 || st->action == 59) && st->duration > 3) {
+        // A late edge in pose 53 writes CC before the LCD transfer.
+        // Keep the previous pose until the same pass as the ammo.
+        if (--st->duration > 3 && st->opening_throw) {
+            st->lcd_action = 53;
+            st->lcd_y = floor_anchor(st,53);
+        } else if (st->duration == 3 && st->items != ALL_ITEMS)
+            hud_number(st->ammo[st->item],125,14,2,236);
+        return 1;
+    }
     if (keys & L) {
         if (cycle_item(st)) refresh_item(st);
         keys &= ~L;
     }
     // 21:6209 sets CF.0 until the room changes. Selecting the icon
     // alone does not equip the blades.
-    if ((keys & R) && st->item == 4 && (!st->shot_age || st->section == 13) && !st->falling &&
+    if ((keys & R) && st->item == 4 && !st->shot_age &&
         st->action != 50 && (st->action < 57 || st->action > 61) &&
-        (st->action <= 29 || st->action > 35)) {
-        int y = st->y;
+        (st->action < 28 || st->action > 35)) {
+        // 21:6218 enters 1 via 75AE (preserve the feet), then 54
+        // retains that anchor if no floor is supporting the hero.
+        int height = floor_anchor(st,st->action)-st->y;
         st->blades = 1;
-        st->slide = 0;
+        // 21:6210 resets 021B/021D, but the current C9.5 coast
+        // still runs to the end of 02E1. CF.0 prevents the next one.
+        st->falling = 0;
         ground_pose(st,1,0);
-        if (y < st->y) {
-            st->y = y;
+        if (height > 0) {
+            st->y -= height;
             st->falling = 1;
             st->action = 54;
             st->duration = 6;
+            // 21:7EF2 clips the new feet even before the first fall step.
+            int before = st->floor_y-height;
+            int after = st->floor_y+st->y-floor_anchor(st,54);
+            int floor = landing(st,before,after);
+            if (floor) st->y -= after-floor;
         } else st->run = 1;
         return 1;
     }
@@ -1941,9 +2037,7 @@ static int hero_action(StreetState *st, unsigned keys) {
         }
         return 1;
     }
-    int use = (keys & R) && (!st->shot_age || st->section == 13) && !st->falling &&
-              st->action >= 1 && st->action <= 64 && item_poses()[st->action-1] &&
-              st->action != 28 && st->action != 29;
+    int use = (keys & R) && !st->shot_age && item_pose_allowed(st);
     if (use && st->item == 3) {
         if (st->run & 1) horizontal(st,st->facing_left ? -2 : 2);
         ground_pose(st,99,40);
@@ -2077,17 +2171,7 @@ static int hero_action(StreetState *st, unsigned keys) {
             ground_pose(st,28,4);
             return 1;
         }
-        if (st->item < 2 &&
-            (st->items == ALL_ITEMS || st->ammo[st->item])) {
-            st->opening_throw = st->action == 53;
-            // 21:6177 and 61BE bypass both decrement and HUD redraw.
-            if (st->items != ALL_ITEMS) {
-                --st->ammo[st->item];
-                hud_number(st->ammo[st->item],125,14,2,236);
-            }
-            ground_pose(st,st->item ? 59 : 50,3);
-            return 1;
-        }
+        if (begin_throw(st,0)) return 1;
     }
     if (st->action >= 24 && st->action <= 27) {
         const uint8_t *move = crouch_moves();
@@ -2206,6 +2290,9 @@ static int hero_action(StreetState *st, unsigned keys) {
             int full = landing_strike ||
                         (entry[0] == 4 && (keys & STRIKE_ON_TICK)) ||
                         (entry[0] == 11 && st->action != 53 && !(keys & EARLY_JUMP)) ||
+                        // On the icy floor Robin's entry poll precedes
+                        // the timer edge. Pose 11 spans five full ticks.
+                        (entry[0] == 11 && st->section == 4 && st->hero && (keys & JUMP_ON_TICK)) ||
                         (entry[0] == 4 && st->section == 7 && st->action == 53);
             ground_pose(st,entry[0],entry[1]-!full);
             if (landing_strike) {
@@ -2255,13 +2342,22 @@ static void run_step(StreetState *st, unsigned keys) {
 // 24:7829 and 7888. The 21h objects test inclusive pose bounds while
 // crouching. Handler 5 at 79CE adds five tens and clears one slot.
 static unsigned pickup_at(const StreetState *st, unsigned action, int anchor_y) {
-    if (st->section && st->section != 5 && st->section != 7) return 0;
+    if (st->section && st->section != 3 && st->section != 5 && st->section != 7) return 0;
     const uint8_t *data = (const uint8_t *)(scene()+POSE_DATA);
     unsigned pose = data[2*action-1];
     const uint8_t *offset = data+200+146*(st->hero*2+anchor_side(st,action))+2*pose;
     const uint8_t *size = (const uint8_t *)(scene()+(scene()[pose+73*st->hero]>>2));
     const StreetObject *obj = (const StreetObject *)(scene()+OBJECTS);
     int left = st->camera+st->x-offset[0], top = st->view_y+anchor_y-offset[1];
+    if (st->section == 3) {
+        if (!(st->broken & (1u<<4)) || (st->collected & (1u<<3))) return 0;
+        const StreetObject *bonus = gallery_objects()+7;
+        const uint32_t *art = (const uint32_t *)(gallery_switch()+4);
+        const uint8_t *dim = (const uint8_t *)(art+(art[bonus->frames[0]-1]>>2));
+        if (left+size[0] >= bonus->x && left <= bonus->x+dim[0] &&
+            top+size[1] >= bonus->y && top <= bonus->y+dim[1]) return 1u<<3;
+        return 0;
+    }
     if (st->section) {
         // 24:7838 checks active flag 21h, then 24:792C dispatches
         // response 5. Both streets use the same nine by seven image.
@@ -2329,7 +2425,21 @@ static void strike_target(StreetState *st) {
 // successful strikes it enables four flame slots and clears the door.
 static void strike_switch(StreetState *st) {
     StrikeBounds box;
-    if (st->exit_open || st->impact || !strike_bounds(st,&box)) return;
+    if (st->impact || !strike_bounds(st,&box)) return;
+    // 24:7908 runs before the door test at 79F3. This target
+    // changes two slots without contributing a hit to the switch.
+    const StreetObject *target = gallery_objects()+4;
+    const uint32_t *art = (const uint32_t *)(gallery_switch()+4);
+    const uint8_t *size = (const uint8_t *)(art+(art[target->frames[0]-1]>>2));
+    if (!(st->broken & (1u<<4)) && box.right+st->camera >= target->x &&
+        box.left+st->camera <= target->x+size[0] && box.bottom+st->view_y >= target->y &&
+        box.top+st->view_y <= target->y+size[1]) {
+        st->broken |= 1u<<4;
+        st->spark = 4;
+        effect(1);
+        return;
+    }
+    if (st->exit_open) return;
     const uint16_t *area = gallery_switch();
     if (box.left+st->camera > area[1] || box.right+st->camera < area[0] ||
         box.top+st->view_y > area[3] || box.bottom+st->view_y < area[2]) return;
@@ -2342,7 +2452,7 @@ static void strike_switch(StreetState *st) {
     }
 }
 
-static void award_item(StreetState *st, unsigned mask) {
+static void award_item(StreetState *st, unsigned mask, int draw) {
     st->collected |= mask;
     if (st->section == 7 && mask == (1u<<13)) {
         // 24:79A2 calls 20:48EC.
@@ -2352,10 +2462,12 @@ static void award_item(StreetState *st, unsigned mask) {
         // 24:7997 increments the life count without a score award.
         ++st->lives;
         hud_lives(st->lives);
-    } else if (!st->section && mask == (1u<<7)) {
+    } else if ((!st->section && mask == (1u<<7)) ||
+               (st->section == 3 && mask == (1u<<3)) ||
+               (st->section == 7 && mask == (1u<<12))) {
         // 24:79A6 updates the low five bits of 0208.
         st->ammo[0] = st->ammo[0] > 21 ? 31 : st->ammo[0]+10;
-        if (st->items != ALL_ITEMS && !st->item) hud_number(st->ammo[0],125,14,2,236);
+        if (draw && st->items != ALL_ITEMS && !st->item) hud_number(st->ammo[0],125,14,2,236);
     } else {
         st->score += 50;
         hud_number(st->score,196,16,8,244);
@@ -2370,12 +2482,12 @@ static void collect_item(StreetState *st) {
     if (st->action < 23 || st->action > 27) return;
     unsigned mask = pickup_at(st,st->action,st->y);
     if (!mask) return;
-    award_item(st,mask);
+    award_item(st,mask,1);
     // Upper street slots 8 and 14 overlap. Both 7943 requests occur
     // before the next LCD refresh, in slot order.
     if (st->section == 7 && mask == (1u<<8) && (st->rewards & 4)) {
         mask = pickup_at(st,st->action,st->y);
-        if (mask) award_item(st,mask);
+        if (mask) award_item(st,mask,1);
     }
 }
 
@@ -2429,7 +2541,7 @@ static void vault_step(StreetState *st) {
             continue;
         }
         ++st->target;
-        Patrol *p = st->patrol+i+(st->spawn_roll < 128 ? 8 : 0);
+        Patrol *p = st->patrol+i+patrol_index(st->actor_sample);
         p->x = i ? 40 : 230;
         p->y = 51;
         p->frame = 15;
@@ -2502,8 +2614,9 @@ static void vine_step(StreetState *st, unsigned side) {
     // applying both pairs of offsets to the same anchor.
     int left = dx-(p->dir > 0 ? 28 : 26);
     int right = dx+(p->dir > 0 ? 28 : 2);
-    if (p->frame < 8 && strike_bounds(st,&box) && box.right >= left &&
-        box.left <= right && box.bottom >= dy-10 && box.top <= dy+10) {
+    if (p->frame < 8 && ((strike_bounds(st,&box) && box.right >= left &&
+        box.left <= right && box.bottom >= dy-10 && box.top <= dy+10) ||
+        shot_hits(st,left,right,dy-10,dy+10))) {
         effect(1);
         if (side) p->x -= 15;
         else if (p->x <= 3975) p->x += 25;
@@ -2511,7 +2624,7 @@ static void vine_step(StreetState *st, unsigned side) {
         if (--p->lives) {
             st->bar_timer = 15;
             st->bar_left = side;
-            st->bar_width = 73*p->lives/((const uint8_t *)(upper_objects()+35))[st->difficulty];
+            st->bar_width = boss_bar_width(st,p->lives);
             enemy_bar(side,1,st->bar_width);
         } else st->bar_timer = 0;
         p->frame = 8;
@@ -2614,11 +2727,19 @@ static void snake_step(StreetState *st) {
         p->frame = 0;
         return;
     }
-    if (p->frame < 5 && guard_hit(st,dx,dy,5)) {
-        p->frame = p->lives-- ? 5 : 6;
-        p->timer = 5;
-        effect(1);
-        return;
+    if (p->frame < 5) {
+        // 26:67CA loads FE from the head pose. 7435 uses five
+        // pixels below the anchor, independently of that height.
+        const uint32_t *objects = upper_objects();
+        const uint8_t *head = (const uint8_t *)objects+objects[24+p->frame];
+        int hit = actor_hit(st,dx,dy,head[3],5);
+        if (hit) {
+            if (hit == 2) p->lives = 0;
+            p->frame = 5;
+            p->timer = 5;
+            show_hit(st,hit,p->lives);
+            return;
+        }
     }
     if (--p->timer) return;
     p->timer = 1;
@@ -2635,7 +2756,17 @@ static void snake_step(StreetState *st) {
         }
         return;
     }
-    if (p->frame != 5 && st->floor_y-5 == p->y && (unsigned)(x-p->x+4) <= 8) {
+    // 26:6E47 consumes resistance after pose 5. Only 6D77
+    // advances the quota and awards the five hundreds.
+    if (p->frame == 5) {
+        if (!p->lives) {
+            p->frame = 6;
+            p->timer = 5;
+            defeat(st,500);
+            return;
+        }
+        --p->lives;
+    } else if (st->floor_y-5 == p->y && (unsigned)(x-p->x+4) <= 8) {
         p->frame = p->frame == 3 ? 4 : 3;
         p->timer = 7;
         return;
@@ -2681,7 +2812,7 @@ static void lift_step(StreetState *st) {
     } else for (unsigned i = 0; i < 2 && st->target < 50; ++i) {
         if (st->patrol[i].frame || st->patrol[8+i].frame) continue;
         ++st->target;
-        Patrol *p = st->patrol+i+(st->spawn_roll < 128 ? 8 : 0);
+        Patrol *p = st->patrol+i+patrol_index(st->actor_sample);
         *p = (Patrol){i ? 55 : 140,41,i ? 1 : -1,15,2,0,37,161,guard_resistance(st)};
     }
 }
@@ -2689,6 +2820,8 @@ static void lift_step(StreetState *st) {
 // 26:7848 and 7BAF. Each fighter has a separate pose table, a half
 // step on the walking cycle, and a delayed health update on recovery.
 static void boss_throw(StreetState *st, const Patrol *p) {
+    // C0.1 protects during recovery. The cape alone cannot stop a grab.
+    if (st->protection) return;
     // Both 24:7BAE and 20:4BE2 attach the hero to three poses.
     unsigned i = p->frame-(st->target ? 25 : 12);
     const int8_t *t = (const int8_t *)(boss_objects()+63)+130+15*st->target;
@@ -2817,7 +2950,7 @@ static void boss_step(StreetState *st) {
             if (st->bar_timer) enemy_bar(st->bar_left,0,0);
             st->bar_timer = 15;
             st->bar_left = st->facing_left;
-            st->bar_width = 73*p->lives/table[122+st->difficulty];
+            st->bar_width = boss_bar_width(st,p->lives);
             enemy_bar(st->bar_left,1,st->bar_width);
             return;
         }
@@ -2875,14 +3008,14 @@ static void boss_step(StreetState *st) {
         if (gap < 0 || gap < (second ? 10 : p->dir > 0 ? 20 : 21)) {
             if (gap < 0) p->dir = -p->dir;
             p->frame = second ? (gap < 0 ? 21 : 25) :
-                       gap >= 0 && st->spawn_roll >= 150 ? 11 : 15;
+                       gap >= 0 ? first_boss_pose(st->actor_sample,p->x,x) : 15;
             p->timer = second ? 7 : 5;
             if (second && p->frame == 25) boss_throw(st,p);
             return;
         }
-        if (second && ((gap >= 45 && gap <= 50 && st->spawn_roll <= 200) ||
-                       (gap >= 79 && gap <= 80 && st->spawn_roll <= 180))) {
-            p->frame = gap <= 50 ? 10 : 21;
+        int attack = second ? second_boss_pose(st->actor_sample,gap) : 0;
+        if (attack) {
+            p->frame = attack;
             p->timer = 7;
             return;
         }
@@ -2994,13 +3127,31 @@ static void factory_enter(StreetState *st) {
     st->second_remaining = ((const uint8_t *)(city ? second_street(st->section) : factory_data()))[2*st->difficulty+1];
 }
 
+// 26:774E skips 67CA. The last active guard before 6330 leaves
+// its pre-movement anchor in FE. Without one, 24:6233 can leave
+// the gallery emitter's anchor (25:886C) from the last draw.
+static int gallery_anchor(const StreetState *st) {
+    for (int i = 6; i >= -10; --i) {
+        int heavy = i < 0;
+        const Patrol *p = st->patrol+(heavy ? i+18 : i);
+        if (p->frame && (unsigned)(p->x-st->camera+40) <= 280 &&
+            (unsigned)(p->y+80) <= 280)
+            return guard_anchor(heavy ? 1 : 3,p->frame);
+    }
+    if (st->rear.frame && (unsigned)(st->rear.x-st->camera+40) <= 280)
+        return guard_anchor(st->rear_type,st->rear.frame);
+    if (st->guard_frame && (unsigned)(st->guard-st->camera+40) <= 280)
+        return guard_anchor(st->variant,st->guard_frame);
+    return 7;
+}
+
 // 26:774E and 77AB pause FA31 outside the camera margins. The
 // attack in F965 stays live until contact or the next pose change.
-static __attribute__((noinline)) void tank_step(StreetState *st) {
+static __attribute__((noinline)) void tank_step(StreetState *st, int shot_height) {
     if (!st->gunner || st->camera < 856 || st->camera > 1136 || st->view_y > 180) return;
     if (!st->gun_stun && !st->impact) {
         const uint8_t *info = (const uint8_t *)(scene()+(scene()[186+st->gunner]>>2));
-        int hit = actor_hit(st,1096-st->camera,140-st->view_y,info[3],0);
+        int hit = actor_hit(st,1096-st->camera,140-st->view_y,shot_height ? shot_height : info[3],0);
         if (hit) {
             st->gun_attack = 0;
             st->gun_stun = 1;
@@ -3207,10 +3358,7 @@ static void street_tick(StreetState *st, unsigned keys) {
     int last_action = st->action, last_y = st->y, last_x = st->x;
     int buffered = st->lcd_action;
     st->lcd_action = 0;
-    // 20:580F increments 0112 and 5819 counts down ten interrupts.
-    // 26:748F samples this phase on an actor tick, even during hit stop.
-    if (st->section && st->ticks == 1) st->evade_timer = st->spawn_roll;
-    else st->evade_timer += 10;
+    sample_timer(st);
     ++st->ticks;
     // 20:4229 and 21:7752. Entry zero holds the initial descriptor.
     if (st->section != 6 && !--st->object_timer) {
@@ -3226,7 +3374,7 @@ static void street_tick(StreetState *st, unsigned keys) {
     }
     unsigned old = st->camera, old_y = st->view_y < 0 ? 0 : st->view_y;
     int old_floor = st->floor_y;
-    if (!st->falling && !st->freeze && st->floor_y-st->view_y > 150 && st->view_y < 239 &&
+    if (st->section != 1 && !st->falling && !st->freeze && st->floor_y-st->view_y > 150 && st->view_y < 239 &&
         st->action <= 3) {
         int dy = st->floor_y == 389 && (keys & (LEFT|RIGHT)) ? 239-st->view_y : 1;
         camera_y(st,dy);
@@ -3235,8 +3383,6 @@ static void street_tick(StreetState *st, unsigned keys) {
         // tick. The first two-pixel stride has already started in 021B.
         if (st->view_y == 239 && dy == 1 && (keys & (LEFT|RIGHT))) st->run = 1;
     }
-    st->counter = (st->counter + 10) & 255;
-    st->blink_clock += 10;
     if (st->protection) --st->protection;
     if (st->section == 8 && st->action >= 38 && st->action <= 42) {
         thrown_step(st);
@@ -3328,6 +3474,7 @@ static void street_tick(StreetState *st, unsigned keys) {
     ice_motion(st,stopped || (cape && st->action == 1));
     if (st->impact) --st->impact;
     if (st->bar_timer && !--st->bar_timer) enemy_bar(st->bar_left,0,0);
+    int shot_height = 0;
     if (st->section == 8) boss_step(st);
     else if (st->section == 6) lift_step(st);
     else if (st->section == 4) {
@@ -3336,6 +3483,8 @@ static void street_tick(StreetState *st, unsigned keys) {
         if (closed != st->exit_open) old = 0xffff;
     } else {
         order_guards(st);
+        if (st->section == 3 && st->gunner && st->shot_age >= 2 && st->shot_kind != 2)
+            shot_height = gallery_anchor(st);
         guard_step(st);
         rear_step(st);
     }
@@ -3373,7 +3522,7 @@ static void street_tick(StreetState *st, unsigned keys) {
         // 26:6316. The heavy group moves first.
         for (unsigned i = 8; i < 18; ++i) patrol_step(st,st->patrol+i);
         for (unsigned i = 0; i < 7; ++i) patrol_step(st,st->patrol+i);
-        tank_step(st);
+        tank_step(st,shot_height);
         gallery_ambush(st);
     }
     else if (st->section == 2) {

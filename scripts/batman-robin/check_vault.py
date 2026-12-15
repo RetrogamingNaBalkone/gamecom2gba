@@ -3,6 +3,7 @@ import argparse
 from collections import Counter
 import csv
 import ctypes
+import os
 from pathlib import Path
 from shutil import rmtree
 from struct import pack, unpack_from
@@ -61,6 +62,8 @@ def yard_shots(item, button):
         # cannot cover the windshield during the final comparison.
         return (held(["10 view UP"])+(["1 view "+button]*5+["1 view"]*25)*12+
                 ["1 view UP"]*10+["1 view"]*205)
+    if item == "11-crate":
+        return held(["3 view LEFT UP","5 view LEFT"])+(["1 view "+button]*5+["1 view"]*25)*11
     side = "RIGHT" if item.endswith("health") else "LEFT"
     down = 8 if side == "RIGHT" else 5
     aim = held([f"{down} view DOWN {side}",f"{36-down} view {side}"])
@@ -68,6 +71,9 @@ def yard_shots(item, button):
         # Release before a third throw can obscure the post-contact view.
         return aim+(["1 view "+button]*5+["1 view"]*25)*2+["1 view"]*120
     return aim+(["1 view "+button]*5+["1 view"]*25)*(18 if item == "10-auto" else 11)
+
+
+SPENT_YARD = object()
 
 
 def reference(out, lift=False, vines=False, boss=False,aim=False,yard=False,ledge=False,cover=False,cliff=False,finale=False,duo=False,ending=False,timeout=False,ray=False,shards=False,grille=None,token=None,reward=None,wall_loss=False,vine_return=False,vine_mouth=False):
@@ -166,7 +172,9 @@ def reference(out, lift=False, vines=False, boss=False,aim=False,yard=False,ledg
                 cart.replay(steps,out/"ledge",ledge=True)
                 return
             steps += ["1 view"]*32+["2 view UP"]*38
-            cart.replay(steps,out/"yard",yard=True)
+            cart.replay(steps,out/"yard",yard="spent" if yard is SPENT_YARD else True)
+            if yard is SPENT_YARD:
+                return
             # Keep the independent wall tape on its original CPU timing.
             wall = [line.replace(" view"," input") for line in steps[:-108]]
             cart.replay(wall+steps[-108:],out/"wall",yard="wall")
@@ -271,11 +279,15 @@ def ride(state,boss,aim,yard,ledge,cover,cliff,finale,duo,timeout):
                 yield from ["106 input"]+["4 input B","11 input"]*22
                 if yard:
                     if isinstance(yard,str):
-                        yield from ["904 input","6 input A"]
+                        # The shortened boss tape reaches the yard one
+                        # refresh early. Move that wait to the menu, keeping
+                        # the first reticle input and all throw times fixed.
+                        wait = int(yard == "10-truck" or yard in VEHICLES)
+                        yield from [f"{904+wait} input","6 input A"]
                         if yard.startswith("09"):
                             yield "138 input"
                         elif yard.startswith("10"):
-                            yield "369 input"
+                            yield f"{369-wait} input"
                         else:
                             yield from ["542 input","6 input UP","24 input","6 input A","152 input"]
                         yield from yard_shots(yard,"R")
@@ -329,8 +341,10 @@ def ride(state,boss,aim,yard,ledge,cover,cliff,finale,duo,timeout):
                     yield from (["4 input B","9 input"]*4+["13 input RIGHT"])*24
                     yield from ["85 input RIGHT","15 input"]
                     yield from ["21 input LEFT","45 input"]+["4 input R","7 input"]*56
-                    yield from check_exit.clear_rooms(state)
-                    yield from check_exit.dodge_boss(state)
+                    # The reduced shaft route enters the yard with a different
+                    # health and timer history than the complete campaign.
+                    yield from check_exit.clear_rooms(state,expected=[18,13,12])
+                    yield from check_exit.dodge_boss(state,health=9)
                 elif cover:
                     yield from ["904 input","6 input A","138 input","15 input LEFT DOWN",
                                 "15 input LEFT","9 input R","48 input"]
@@ -346,26 +360,50 @@ def ride(state,boss,aim,yard,ledge,cover,cliff,finale,duo,timeout):
     raise AssertionError("Elevator did not reach the upper street")
 
 
-def gba_route(state,lift=False,boss=False,aim=False,yard=False,ledge=False,cover=False,cliff=False,finale=False,duo=False,timeout=False):
+def room_approach(state):
+    """Controller-only approach from the shortened gallery to the vault."""
+    assert state()[237] == 3
+    for i in range(5000):
+        s = state()
+        x = s[0]+s[3]
+        if x >= 1550 and s[8] == 389:
+            break
+        key = "RIGHT"
+        if s[190] and s[175] and 26 < s[174]-x < 90 and not s[203] and i%8 == 1:
+            key += " R"
+        elif 15 <= s[4] <= 22 and i%14 == 1:
+            key += " A"
+        elif s[4] in (54,55,94,52) and s[175] and 0 < s[174]-x <= 50 and i%6 == 1:
+            key += " B"
+        yield "1 input "+key
+    assert (x,s[8],s[182],s[232]) == (1556,389,18,3)
+    for i in range(5000):
+        s = state()
+        if s[236]:
+            break
+        x = s[0]+s[3]
+        key = "LEFT" if x>704 else "RIGHT" if x<698 else "LEFT" if not s[2] else "B" if i%3==1 else ""
+        yield "1 input "+key
+    assert (s[231],s[236],s[182],s[232]) == (10,1,13,3)
+    for i in range(8000):
+        s = state()
+        if s[237] == 4 or not s[232]:
+            break
+        key = "RIGHT"
+        if i%6 == 1:
+            if 15 <= s[4] <= 22:
+                key += " A"
+            elif s[4] in (54,55,94,52):
+                key += " B"
+        yield "1 input "+key
+    assert (s[237],s[232],s[182],s[234]) == (4,3,11,0)
+
+
+def gba_route(state,lift=False,boss=False,aim=False,yard=False,ledge=False,cover=False,cliff=False,finale=False,duo=False,timeout=False,room_loss=False):
     yield from ["220 input","5 input A","75 input"]+batman_tape("jump")[:17]
     yield from ["28 input RIGHT","6 input B","172 input","6 input A","12 input","6 input A",
                 "232 input","24 input RIGHT","313 input","5 input UP","25 input","5 input A","109 input"]
-    for line in check_exit.corridor():
-        s = state()
-        if s[237] == 3 and s[236] and s[0]+s[3] >= 1600:
-            break
-        yield line
-    # Meet the first guard just outside the gate before crouching.
-    yield "39 input"
-    # Finish a standing punch before crouching. Pressing Down and B
-    # together on a running step now enters the low attack path.
-    for step in ["15 input RIGHT","4 input B","11 input DOWN"]*300:
-        # Release the attack on entry for the idle descent comparison.
-        if state()[237] == 4:
-            break
-        yield step
-    assert (state()[237],state()[232],state()[182]) == (4,2,9)
-    # Enter the elevator with six HP and keep both stops on the original route.
+    yield from room_approach(state)
     yield "203 input" if lift else "187 input"
     yield from check_exit.open_vault(state,lift)
     if lift:
@@ -404,7 +442,9 @@ def check_timeout(folder,events,screens):
     # 28:6F69 checks D1, which cycles independently of the countdown.
     # A different boss defeat tick can invert the parity of visible values.
     assert all(r[5] == (events[0][5]+i)%12 for i,r in enumerate(events[:-1]))
-    assert {r[2] for r in events[1:-1]} == {66}
+    # Last two-pixel step before the crouch. No movement during countdown.
+    assert events[0][2] in (66,68)
+    assert {r[2] for r in events[1:-1]} == {events[0][2]}
     blank = next(screens[r[0]+17][0] for r in events[1:4] if not r[5]&1)
     labels,arrows = {},{}
     for value in range(178,0,-1):
@@ -845,7 +885,7 @@ def check_wall_loss(folder, samples, screens):
     print("Three wall losses, 90 fall ticks, max timing error",worst)
 
 
-def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=False,ledge=False,cover=False,cliff=False,finale=False,duo=False,room_loss=False,timeout=False,ray=False,shards=False,grille=None,token=None,reward=None,wall_loss=False,vine_return=False,vine_mouth=False):
+def shortened_image(path,lift,vines,ledge):
     image = path.read_bytes()
     if ledge:
         assert image.count(pack("<I",3421)) == 1
@@ -874,6 +914,100 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
             p = loc+8+1000*j
             image[p:p+50] = image[p+950:p+1000]
         image = bytes(image)
+    return image
+
+
+SCENERY = object()
+
+
+def scenery_room(st, lcd, core):
+    """Isolate one collision slot at a time in the live ARM room loop."""
+    room = st[237]
+    # Inclusive bounds, bank 2A:7437, 7446, 74DD, 749C and restored 741E.
+    # Tick 2 keeps the moving parts on the first frame of their cycles.
+    records = {
+        9: [(545,6,0,111,32,159),(546,6,34,119,63,148),(547,6,275,117,299,159),
+            (596,8,0,41,55,108),(597,10,75,22,161,75),(598,6,238,129,261,159)],
+        10: [(545,6,260,116,283,153),(546,6,272,88,327,153),
+             (547,10,0,10,65,140),(597,10,125,20,151,78)],
+        11: [(545,6,0,33,60,153),(546,6,97,49,120,81)],
+    }[room]
+    size = core.retro_serialize_size()
+    snap = ctypes.create_string_buffer(size)
+    assert size and core.retro_serialize(snap,size)
+
+    def throw(x,y):
+        camera = min(100,max(0,x-100))
+        st[290:295] = 14,x-camera,y,camera,0
+
+    for hero in (0,1):
+        for slot,hp,x,y,r,b in records:
+            assert core.retro_unserialize(snap,size)
+            assert st[slot] == hp
+            st[178] = hero
+            # Keep one guard alive but offscreen, so no enemy absorbs a hit.
+            for j in range(4):
+                p = 254+9*j
+                st[p],st[p+4],st[p+8] = 440,10000,int(j==0)
+            for k,*_ in records:
+                st[k] = 0
+            st[3] = 100 if x >= 200 else 0
+            for health,left,top,right,bottom in ([(hp,x,y,r,b)]+
+                    ([(5,0,50,78,135)] if room==10 and slot==547 else [])):
+                mid,cy = (left+right)//2,(top+bottom)//2
+                for a,c,dx,dy in ((left,cy,-1,0),(right,cy,1,0),(mid,top,0,-1),(mid,bottom,0,1)):
+                    for miss in (1,0):
+                        st[247],st[slot],st[551] = 1,health,0
+                        throw(a+dx*miss,c+dy*miss)
+                        yield "1 input"
+                        assert st[slot] == health-1+miss,(room,hero,slot,a,c,miss,st[slot])
+            st[290],st[slot],st[551] = 0,hp,0
+            st[548:551] = 0,0,0
+            st[599:602] = 0,0,0
+            # Restore the normal map after the boundary hits have flashed.
+            if room == 11:
+                st[slot+3] = 1
+            yield "9 input"
+            before = lcd().copy()
+            score = st[205]
+            for h in range(hp-1,2,-1):
+                throw((x+r)//2,(y+b)//2)
+                yield "1 input"
+                assert st[slot] == h,(room,hero,slot,h,st[slot])
+                if h == hp-1:
+                    yield "5 input"
+                    during = lcd().copy()
+            assert st[205] == score+100*(hp-3)
+            steps = []
+            for _ in range(26):
+                if not steps or steps[-1] != st[slot]:
+                    steps.append(st[slot])
+                yield "1 input"
+            assert steps == [3,2,1,0],(room,hero,slot,steps)
+            if room == 11:
+                box = np.s_[40:116,:60] if slot == 545 else np.s_[46:84,93:122]
+                after = lcd()[box]
+                for a,c in ((before[box],during[box]),(before[box],after),(during[box],after)):
+                    assert np.count_nonzero(a!=c)>50,(hero,slot)
+        assert core.retro_unserialize(snap,size)
+        st[178] = hero
+        for p in range(254,290,9):
+            st[p],st[p+4] = 440,10000
+        st[182] = 12
+        for x,y,flag in ((10,103 if room!=9 else 140,1),(289,107 if room!=9 else 140,3)):
+            for _ in range(10):
+                throw(x,y)
+                yield "1 input"
+                if st[551] == flag:
+                    break
+            assert st[551] == flag,(room,hero,x,st[551])
+        assert st[182] == 20
+    assert core.retro_unserialize(snap,size)
+    print("Room",room,len(records),"props, both heroes: edges, damage, debris and pickups")
+
+
+def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=False,ledge=False,cover=False,cliff=False,finale=False,duo=False,room_loss=False,timeout=False,ray=False,shards=False,grille=None,token=None,reward=None,wall_loss=False,vine_return=False,vine_mouth=False,record_yard=None):
+    image = shortened_image(path,lift,vines,ledge)
     lut = np.full(65536,255,dtype=np.uint8)
     lut[list(map(pixel,colors.split(",")))] = [4,2,1,0]
     offset = state = upper = opened = entrance = None
@@ -881,12 +1015,15 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
     plant_hp = set()
     cover_changes = []
     item_room = int(yard[:2]) if isinstance(yard,str) else 12
+    spent = yard is SPENT_YARD
+    stocks = {}
     item_frames = []
+    cadence = {}
     scroll_port = {}
     truck_port = []
     vehicle_port = {}
     if item_room < 12:
-        slot = PROP_ROUTES[yard][0] if yard in PROP_ROUTES else {"10-truck":4,"10-auto":3}.get(yard,1)
+        slot = PROP_ROUTES[yard][0] if yard in PROP_ROUTES else {"10-truck":4,"10-auto":3,"11-auto":0}.get(yard,1)
     wall_detail = []
     wall = []
     losses = {}
@@ -903,7 +1040,12 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
     events = []
     screens = {}
     thrown = []
+    diagnostic = False
+    live = latest = None
     def observe(frame,memory):
+        nonlocal live
+        if diagnostic:
+            return
         nonlocal offset,state,opened,panel_phase,upper,entrance
         n = frame+1668
         if n < 2850:
@@ -914,10 +1056,12 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
             region = ctypes.string_at(ram,0x7e00)
             assert region.count(marker) == 1
             offset = region.index(marker)
+        if yard is SCENERY:
+            live = (ctypes.c_int*602).from_address(ram+offset)
         state = unpack_from("<561i",ctypes.string_at(ram+offset,2244))
         if state[237] == 7 and upper is None:
             upper = n
-            assert upper-opened == 7428, upper-opened
+            assert upper-opened == 6933, upper-opened
         if reward and state[237] == 7 and n-upper >= 61:
             if not events:
                 st = (ctypes.c_int*238).from_address(ram+offset)
@@ -956,17 +1100,20 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
             st[206] = st[234] = 0
         # Force the active frame of Batman's standing punch. Hold the
         # timer at 30 until one logic update has processed the contact.
-        if vine_mouth and state[237] == 7 and n-upper >= 70 and len(events) < 8:
+        if vine_mouth and state[237] == 7 and n-upper >= 70 and len(events) < 16:
             st = (ctypes.c_int*238).from_address(ram+offset)
             if state[188] == 29:
-                assert state[4] == 6 and state[0]+state[3] == 3910
+                assert state[4] == (6 if len(events)<8 else 50) and state[0]+state[3] == 3910
                 events.append((state[156],state[159],state[164]))
-            if len(events) < 8:
-                i = len(events)
-                st[4],st[188],st[2] = 6,30,0
+            if len(events) < 16:
+                i = len(events)%8
+                shot = len(events)>=8
+                st[4],st[188],st[2] = 50 if shot else 6,30,0
                 st[156] = 3910+(-3,-2,46,47,-29,-28,48,49)[i]
                 st[157] = st[1]+st[7]-16
                 st[158],st[159],st[160],st[164] = (1 if i>=4 else -1),4,2,9
+                if shot:
+                    st[200],st[201],st[202],st[203],st[204] = 130,st[157]-st[7],1,2,i&1
         if vine_return and state[237] == 7 and n-upper >= 65:
             if n-upper == 65:
                 assert (state[158],state[167]) == (-1,1)
@@ -974,6 +1121,12 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
                 st[156],st[165] = 3998,3815
             elif not events or events[-1] != (state[156],state[165]):
                 events.append((state[156],state[165]))
+        if boss and not (duo or aim) and state[237] == 8 and n-upper+2748 == 3879:
+            # Start the grab with the cartridge's actual health. The shortened
+            # street and lift route skips part of the damage before this fight.
+            hp = (out/"boss/003879-view.ram").read_bytes()[0x2c0]
+            assert hp == 17
+            (ctypes.c_int*238).from_address(ram+offset)[182] = hp
         if boss and not (duo or aim) and state[237] == 8 and 3880 <= n-upper+2748 <= 4026:
             effect,size,pos,rate = unpack_from("<4I",ctypes.string_at(memory[0x02000000]+760,16))
             thrown.append((n-upper+2748,state[4],state[182],effect,size,pos,rate))
@@ -1005,8 +1158,13 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
             st = (ctypes.c_int*238).from_address(ram+offset)
             if n-upper == 810:
                 st[159],st[164],st[160] = 21,0,1
+                if spent:
+                    st[180],st[181],st[190],st[191] = 1,18,3,7
             if state[231] == 1 and state[168] == 1:
                 st[168],st[173],st[169] = 28,0,1
+        if spent and upper and n-upper+2740 in (4266,4460,4851,5404):
+            from check_equipment import hud_mask
+            stocks[n] = (state[237],state[180],state[181],state[190],state[191]),hud_mask(memory)
         if room_loss and state[237] in (9,10,11):
             st = (ctypes.c_int*562).from_address(ram+offset)
             if not events:
@@ -1027,8 +1185,10 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
             index = 547 if item_room == 10 and slot == 3 else 545+slot if slot < 3 else 596+slot-3
             hp = ctypes.c_int.from_address(ram+offset+index*4).value
             item_frames.append((n-upper+2740,hp,state[551],state[182],state[0]+state[3]+10,state[1]+10))
+            if record_yard:
+                cadence[n-upper+2740] = state[247:249]
             scroll_port[n-upper+2740] = (state[3],state[0],state[1])
-            if yard in ("10-truck","10-truck-first"):
+            if yard == "10-truck" or yard in VEHICLES:
                 truck_port.append((n-upper+2740,state[250],state[248],state[290],state[295]))
         if yard and 9 <= state[237] < item_room and n-upper > 1455:
             st = (ctypes.c_int*290).from_address(ram+offset)
@@ -1042,6 +1202,13 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
                 cover_changes.append((n-upper+2743,current))
             if n-upper+2743 >= 4555:
                 airborne.append((st[290],st[295]))
+        if ledge and not finale and state[237] == 13 and state[305] == 1 and not events:
+            # Synchronize once, just before 7E4A chooses the opening move.
+            from check_blink import set_clock
+            ram_tick = (out/"ledge/005964-view.ram").read_bytes()
+            assert ram_tick[0x29f8] == 1
+            set_clock(memory,ram_tick)
+            events.append((n,state[207],ram_tick[0x112]))
         if finale and state[237] == 13:
             t = (ctypes.c_int*561).from_address(ram+offset)
             if panels_ui is not None:
@@ -1050,20 +1217,20 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
             if timeout and (not protection or t[233] != protection[-1]):
                 protection.append(t[233])
             if shards:
-                t = (ctypes.c_int*572).from_address(ram+offset)
+                t = (ctypes.c_int*612).from_address(ram+offset)
                 if not events:
                     t[182] = 20
                 if t[305] < 10:
-                    t[184] = 100
+                    ctypes.c_uint8.from_address(memory[0x02000000]+1460).value = 100
                 if t[305] == 14 and not any(e[1] for e in events):
                     t[302],t[0],t[187] = 150,130,2
-                events.append((n,t[203],t[200],t[201],t[571],t[182],t[570]))
+                events.append((n,t[610],t[607],t[608],t[571],t[182],t[570]))
             if ray:
                 t = (ctypes.c_int*569).from_address(ram+offset)
                 if not events:
                     t[182] = 20
                 if t[305] < 10 and not any(e[1] for e in events):
-                    t[184] = 0
+                    ctypes.c_uint8.from_address(memory[0x02000000]+1460).value = 0
                 if t[305] == 19 and events[-1][11] != 19:
                     t[0] = 114
                     if ray == "right":
@@ -1101,6 +1268,15 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
         if state[237] == 4:
             if entrance is None:
                 entrance = n
+            # Only the drop comparison uses the shortened cartridge
+            # entrance. Align the clock immediately before 26:63D2.
+            if not lift and not token and n-entrance==57:
+                from check_blink import set_clock
+                assert not state[15] and not state[87]
+                set_clock(memory,(out/"entry/002680-view.ram").read_bytes())
+            if not lift and not token and n-entrance==58:
+                assert state[207]>=128 and state[15]==state[24]==15
+                print("Vault entry clock aligned to 2680, T",state[207])
             counts.add(state[231])
             locks.add(state[229])
             if state[229]:
@@ -1109,6 +1285,11 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
                 opened = n
 
     def capture(frame,video):
+        nonlocal latest
+        if diagnostic:
+            latest = lut[np.frombuffer(video[2],"<u2").reshape(160,240)[:,20:220]]
+            assert 255 not in latest
+            return
         n = frame+1668
         if aim and upper is not None and 4084 <= n-upper+2743 <= 4204:
             check_batman_bezel(n-upper+2743,np.frombuffer(video[2],"<u2").reshape(160,240))
@@ -1158,7 +1339,7 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
 
     def route():
         start = None
-        for line in gba_route(lambda:state,lift,boss,aim,yard,ledge,cover,cliff,finale,duo,timeout):
+        for line in gba_route(lambda:state,lift,boss,aim,yard,ledge,cover,cliff,finale,duo,timeout,room_loss):
             if shards and ledge and wall and line == "150 input":
                 yield "365 input"
                 return
@@ -1200,11 +1381,33 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
             yield from ["490 input","5 input A","310 input","5 input A","438 input"]
     if cliff:
         tape = (cart.HERE/"cliff.txt").read_text().splitlines()
-    mgba.run(image,check_exit.retap_direction(route(),lambda:state),probe=observe,video_probe=capture)
+    inputs = check_exit.retap_direction(route(),lambda:state)
+    if yard is SCENERY:
+        path = os.environ.get("MGBA_LIBRETRO") or next(
+            (Path(os.environ["LOCALAPPDATA"])/"Programs/mGBA").glob("libretro-*/mgba_libretro.dll"))
+        core = ctypes.CDLL(str(path))
+        core.retro_serialize_size.restype = ctypes.c_size_t
+        core.retro_serialize.restype = core.retro_unserialize.restype = ctypes.c_bool
+        def sweep():
+            nonlocal diagnostic
+            room = 9
+            for line in inputs:
+                yield line
+                if live is not None and live[237]==room and live[247]==2 and room<=11:
+                    diagnostic = True
+                    yield from scenery_room(live,lambda:latest,core)
+                    diagnostic = False
+                    room += 1
+            assert room == 12 and live[237] == 12,(room,live[237])
+        return mgba.run(image,sweep(),probe=observe,video_probe=capture,core_path=path)
+    mgba.run(image,inputs,probe=observe,video_probe=capture)
     if wall_loss:
         return check_wall_loss(out/"loss",losses,screens)
     assert quota == set(range(26)) and locks == set(range(7)) and max(counts) == 20
     if item_room < 12:
+        if record_yard:
+            return {k:(screens[upper-2740+k],cadence[k],hp,flags,x,y)
+                    for k,hp,flags,_,x,y in item_frames}
         src = []
         truck_source = []
         vehicle_source = {}
@@ -1222,7 +1425,7 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
                     assert d[0xea] == int(d[0x303] < 5)
             src.append((int(path.name[:6]),d[0x300+slot],d[0xfc]>>6,d[0x2c0],d[0xda]+d[0xdd]+10,d[0xde]+10))
             scroll_source.append((d[0xda],d[0xdd],d[0xde]))
-            if yard in ("10-truck","10-truck-first"):
+            if yard == "10-truck" or yard in VEHICLES:
                 truck_source.append((src[-1][0],d[0xd6],d[0xdf],d[0xe0],d[0xe1]))
         if yard in VEHICLES:
             first = int(yard == "10-truck-first")
@@ -1235,6 +1438,26 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
                 a,b = vehicle_source[n],vehicle_port[n]
                 assert a[2] == b[2] and a[4] == b[4] and abs(a[3]-b[3]) <= (4 if first else 0), (yard,n,a,b)
             assert vehicle_source[n][2:5] == vehicle_port[n][2:5]
+            phase = 0
+            if not first:
+                # Anchor the second target to the first DF=7 on the return
+                # sweep. At 2A:6830 this clears D6 after three EE ticks.
+                cart_hand,port_hand = ({r[0]:r[1:] for r in rows}
+                                       for rows in (truck_source,truck_port))
+                assert all(cart_hand[n]==port_hand[n]==(1,6,2,11) for n in range(5032,5037))
+                assert cart_hand[5037]==(1,6,2,11)
+                assert cart_hand[5038]==port_hand[5037]==(0,7,3,12)
+                phase = 1
+                # FC.6 repeats the held press at 2A:6FB2. D6, not E1,
+                # blocks it until the hand releases. Count actual releases.
+                assert cart_hand[5272]==port_hand[5272]==(1,6,2,0)
+                assert port_hand[5273]==cart_hand[5277]==(0,7,3,0)
+                assert port_hand[5274]==(1,7,3,0) and cart_hand[5274]==(1,6,2,0)
+                for rows in (truck_source,truck_port):
+                    releases = [r[0] for p,r in zip(rows,rows[1:])
+                                if r[0]>=5062 and p[2]!=5 and r[2]==5]
+                    assert len(releases)==10, releases
+                    print("Tractor to truck hand releases",releases)
             for slot in (first,1-first):
                 def changes(data):
                     return [(n,data[n][slot]) for n in vehicle_source
@@ -1243,7 +1466,10 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
                 print(yard,slot,a,b,flush=True)
                 assert [v for _,v in a] == [v for _,v in b] == list(range(10,-1,-1))
                 limit = (1,2)[slot] if first else 4
-                assert max(abs(x-y) for (x,_),(y,_) in zip(a,b)) <= limit, (yard,slot,a,b)
+                offset = phase if slot==1 else 0
+                assert max(abs(x-y-offset) for (x,_),(y,_) in zip(a,b)) <= limit, (yard,slot,a,b)
+                if offset:
+                    assert [x-y for (x,_),(y,_) in zip(a,b)] == [0,2,2,4,5,2,3,5,5,4,4]
             if first:
                 # The last hit must free a slot for a new throw before
                 # moving left. Both slots then reject the press at 4922.
@@ -1259,14 +1485,26 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
             # Sample the cab and the rear windshield in world coordinates.
             end = max(vehicle_source)
             cam = vehicle_source[end][2]
+            contact = None
+            if not first:
+                # The cartridge displays the flash one refresh after
+                # damage. GBA shows it on the contact refresh itself.
+                contact = next(r[0] for p,r in zip(src,src[1:])
+                               if end-16<=r[0]<end-1 and r[3]<p[3])
+                assert contact == 5561
+                for rows in (src,item_frames):
+                    assert [hp for n,_,_,hp,*_ in rows if contact-1<=n<=contact+1]==[19,18,18]
             for frame in range(end-16,end-1):
                 with Image.open(out/f"items/{frame:06}-view.png") as im:
                     ref = np.asarray(im)
-                    lcd = screens[upper-2740+frame]
+                    lcd = screens[upper-2740+frame-(frame==contact)]
                     for box in (np.s_[48:85,19-cam:55-cam],np.s_[30:76,130-cam:148-cam]):
                         assert np.array_equal(ref[box],lcd[box]), (yard,frame,box)
+                        if contact is not None and frame==contact+1:
+                            assert np.array_equal(ref[box],screens[upper-2740+contact][box])
+                            assert not np.array_equal(ref[box],screens[upper-2740+contact-1][box])
             return
-        count = 10 if yard == "10-truck" else 36
+        count = 10 if yard == "10-truck" else 8 if yard == "11-crate" else 36
         if yard in PROP_ROUTES:
             count = sum(int(step.split()[0]) for step in PROP_ROUTES[yard][2])
         start = src[0][0]-(3 if item_room == 9 else 0)
@@ -1309,6 +1547,7 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
             assert src[0][3] == item_frames[1][3] == 17
             # D6 accepts an input before DF reaches the release pose.
             # Both slots are still occupied at the press on refresh 4586.
+            launches = [[],[]]
             for index,value in ((1,1),(2,5),(3,2),(4,2)):
                 original,actual = ([r[0] for p,r in zip(rows,rows[1:])
                                     if r[index] == value and p[index] != value]
@@ -1317,6 +1556,9 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
                 tolerance = 0 if index == 1 else 2
                 assert all(abs(a-b) <= tolerance for a,b in zip(original,actual)), (index,original,actual)
                 print("Truck input, hand or slot",index,original,actual)
+                if index in (3,4):
+                    launches[0].extend(original)
+                    launches[1].extend(actual)
             damage = []
             for rows in (src,item_frames):
                 changes = [(n,hp) for i,(n,hp,*_) in enumerate(rows) if not i or hp != rows[i-1][1]]
@@ -1328,7 +1570,18 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
                         if i and 3 <= row[1] < rows[i-1][1]] == [(149,31)]*6+[(149,10)]
                 assert rows[-1][4:] == (149,10), rows[-1]
                 print("Truck damage",changes)
-            assert all(abs(a-b) <= 2 for a,b in zip(*damage)), damage
+            # Slot age 2 is the first common flight sample. The first
+            # projectile hits a guard, the next seven hit the windshield.
+            # Separate hand timing from flight and automatic debris ticks.
+            flight = [[hit-start for hit,start in zip(hits,sorted(times)[1:])]
+                      for hits,times in zip(damage,launches)]
+            assert all(len(times)==7 for times in flight)
+            # Only the last flight includes moving the reticle up.
+            assert all(abs(a-b)<=1 for a,b in list(zip(*flight))[:6]), flight
+            assert abs(flight[0][6]-flight[1][6])<=2, flight
+            assert all(abs(a-b)<=2 for a,b in zip(*damage)), damage
+            for i in range(7,10):
+                assert abs((damage[0][i]-damage[0][6])-(damage[1][i]-damage[1][6]))<=1,damage
             # The counter outlasts the visible debris. Check the first
             # clear windshield region independently, before the next guard.
             with Image.open(out/"items/004908-view.png") as im:
@@ -1344,6 +1597,13 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
             assert abs(cleared[1][0]-4876) <= 3 and cleared[1] == list(range(cleared[1][0],4881)), cleared
             print("Truck area cleared",cleared[0][0],cleared[1][0])
             return
+        if yard == "11-crate":
+            assert all(row[1:3] == (0x50,0) for row in src)
+            changes = [r for p,r in zip(item_frames,item_frames[1:]) if p[1]!=r[1]]
+            assert item_frames[0][1] == 6 and [r[1] for r in changes] == list(range(5,-1,-1)),changes
+            assert all(97<=r[4]<=120 and 49<=r[5]<=81 and not r[2] for r in changes)
+            print(yard,"restored crate",changes)
+            return
         flag = 2 if yard.endswith("health") else 1
         transitions = []
         for frames in (src,item_frames):
@@ -1356,6 +1616,14 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
             if item_room == 10 and flag == 2:
                 assert [v[1] for v in events] == [6,5,4,3,2,1,0,0]
         original,actual = transitions
+        if yard == "11-auto":
+            # D5=4 reads instructions, so the cartridge passes the first
+            # hit straight through the panel. The port uses D5=0 slot 0.
+            assert len(original) == 1 and original[0][1:3] == (0x49,1), original
+            assert [v[1:3] for v in actual] == [(h,0) for h in range(5,-1,-1)]+[(0,1)],actual
+            assert abs(original[0][0]-actual[0][0]) <= 10 and original[0][4:] == actual[-1][4:]
+            print(yard,"cartridge direct pickup",original,"restored panel",actual)
+            return
         if yard == "10-auto":
             for changes in transitions:
                 assert [v[1] for v in changes] == list(range(9,-1,-1))+[0], changes
@@ -1532,6 +1800,18 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
                     print(seq.start,seq.stop-1,changes,"changes, maximum absolute timing error",worst)
                 return
             assert state[237] == (12 if yard else 9)
+            if spent:
+                # First two rooms retain the spent slots. After the menu,
+                # the regular pair starts at full stock through the wall.
+                for section,n,delta in ((9,4270,-4),(10,4460,0),(11,4850,1),(12,5401,3)):
+                    k = upper-2740+n+delta
+                    stock,mask = stocks[k]
+                    assert stock == ((section,1,18,3,7) if section<11 else (section,0,6,10,10)),stock
+                    with Image.open(out/f"yard/{n:06}-view.png") as original:
+                        assert mask.any() and np.array_equal(np.asarray(original)[10:24,85:116][mask],
+                                                             screens[k][10:24,85:116][mask]),(n,stock)
+                print("Spent grenade and stock 3/7 retained until reselection, fresh pair on wall")
+                return
             if yard:
                 assert state[7] == 3381
                 last = worst = 0
@@ -1575,7 +1855,8 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
                         if n < 4303:
                             k -= 4
                         elif first == 4596:
-                            k -= 2
+                            # The last fully black refresh precedes the equipment reveal.
+                            k -= 3 if n == 4596 else 2
                         elif 4768 <= n < 4839:
                             k += 1
                         if 4346 <= n <= 4355:
@@ -1620,10 +1901,10 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
         assert thrown[0][0] == 3880 and thrown[-1][0] == 4026
         for n,pose,hp,fx,size,pos,rate in thrown:
             if release <= n < release+33:
-                assert (hp,fx,size,pos) == (7,19,4096,(n-release+1)*304*rate), (n,hp,fx,pos)
+                assert (hp,fx,size,pos) == (17,19,4096,(n-release+1)*304*rate), (n,hp,fx,pos)
             else:
                 assert not fx, (n,fx)
-        assert thrown[-1][2] == 0
+        assert thrown[-1][2] == (out/"boss/004026-view.ram").read_bytes()[0x2c0] == 10
         # Both tests finish the preceding encounter with a different score,
         # ammo, lives and health. Compare the entire card, then the playfield.
         prior = None
@@ -1655,9 +1936,9 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
         # World X after recoil, animation pose, remaining health.
         expected = [(3907,4,9),(3933,8,8),(3981,8,8),(3957,4,9),
                     (3881,4,9),(3907,8,8),(3983,8,8),(3959,4,9)]
-        assert source[:8] == expected, source[:8]
-        assert events == source[:8], events
-        print("Matched eight punch boundaries, both plant directions, recoil and health")
+        assert source[:16] == expected*2, source[:16]
+        assert events == source[:16], events
+        print("Matched punch and projectile boundaries, both plant directions, recoil and health")
         return
     if vine_return:
         # Bank 24:6BFF and 6C46 check the edge ahead only. Track changes
@@ -1735,8 +2016,10 @@ if __name__ == "__main__":
     parser.add_argument("--vines",action="store_true")
     parser.add_argument("--boss",action="store_true")
     parser.add_argument("--aim",action="store_true")
+    parser.add_argument("--scenery",action="store_true")
     parser.add_argument("--yard",action="store_true")
-    parser.add_argument("--yard-item",choices=(*PROP_ROUTES,"10-health","10-auto","11-health","11-auto","10-truck",*VEHICLES))
+    parser.add_argument("--yard-stock",action="store_true",help="Carry spent ammo across the reticle rooms")
+    parser.add_argument("--yard-item",choices=(*PROP_ROUTES,"10-health","10-auto","11-health","11-auto","11-crate","10-truck",*VEHICLES))
     parser.add_argument("--ledge",action="store_true")
     parser.add_argument("--cover",action="store_true")
     parser.add_argument("--wall-loss",action="store_true")
@@ -1767,6 +2050,12 @@ if __name__ == "__main__":
         if args.yard or args.duo or args.cover:
             parser.error("--yard-item uses an independent room diagnostic")
         args.yard = args.yard_item
+    if args.yard_stock:
+        if args.yard or args.duo or args.cover:
+            parser.error("--yard-stock uses an independent inventory diagnostic")
+        args.yard = SPENT_YARD
+    if args.scenery:
+        args.yard = SCENERY
     args.aim |= bool(args.yard)
     args.boss |= args.aim
     if args.vine_mouth and (args.boss or args.vine_return):
@@ -1782,7 +2071,8 @@ if __name__ == "__main__":
     root = cart.ROOT/"build/batman-robin"/uuid4().hex
     try:
         root.mkdir()
-        reference(root,args.lift,args.vines,args.boss,args.aim,args.yard,args.ledge,args.cover,args.cliff,args.finale,args.duo,timeout=args.timeout,ray=args.ray,shards=args.shards,grille=args.grille,token=args.token,reward=args.reward,wall_loss=args.wall_loss,vine_return=args.vine_return,vine_mouth=args.vine_mouth)
+        if not args.scenery:
+            reference(root,args.lift,args.vines,args.boss,args.aim,args.yard,args.ledge,args.cover,args.cliff,args.finale,args.duo,timeout=args.timeout,ray=args.ray,shards=args.shards,grille=args.grille,token=args.token,reward=args.reward,wall_loss=args.wall_loss,vine_return=args.vine_return,vine_mouth=args.vine_mouth)
         colors = presets(args.candidate/"gamecom2gba.exe")
         compare(root,args.candidate/"batman-robin.gba",colors["original"],args.lift,args.vines,args.boss,args.aim,args.yard,args.ledge,args.cover,args.cliff,args.finale,args.duo,timeout=args.timeout,ray=args.ray,shards=args.shards,grille=args.grille,token=args.token,reward=args.reward,wall_loss=args.wall_loss,vine_return=args.vine_return,vine_mouth=args.vine_mouth)
         if args.matrix:

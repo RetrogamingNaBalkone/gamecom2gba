@@ -39,7 +39,7 @@ static void yard_map(int last, int phase) {
     const uint32_t *front = rear+8*(760+(last ? 0 : 288));
     for (int i = 0; i < phase; ++i) front += 381+front[0];
     if (!phase) copy(rear,0x06000000,760*8);
-    copy(front+381,0x06006000,front[0]);
+    copy(front+1+(last ? 3 : 1)*380,0x06006000,front[0]);
     REG(10) = (30<<8) | 0x4003;
     REG(12) = (28<<8) | 0x4005;
     volatile uint16_t *far_map = (volatile uint16_t *)0x0600f000;
@@ -52,6 +52,18 @@ static void yard_map(int last, int phase) {
             near_map[k] = 256+*b++;
         }
     REG(0x18) = 30;
+}
+
+// The two stationary objects in 2A:776A have matching D5=0 hit records.
+// Only these columns change. Keep pipes and foreground decals in place.
+static void last_yard_prop(int i, int phase) {
+    const uint32_t *table = assets+8;
+    const uint32_t *front = table+(table[122]>>2)+760*8;
+    const uint16_t *map = (const uint16_t *)(front+1)+760*phase;
+    volatile uint16_t *near_map = (volatile uint16_t *)0x0600e000;
+    for (int y = i ? 5 : 4; y < (i ? 11 : 20); ++y)
+        for (int x = i ? 11 : 0; x < (i ? 16 : 9); ++x)
+            near_map[y*32+x] = 256+map[y*38+x];
 }
 
 // Update the truck behind the fence without changing the map or scrolling.
@@ -74,7 +86,8 @@ static void aim_setup(StreetState *st, unsigned hero, int yard) {
     st->moving_hp[2] = yard ? 0 : 6;
     st->moving_phase[0] = st->moving_phase[1] = 0;
     for (int i = 0; i < 3; ++i) {
-        st->cover[i] = yard == 2 ? 0 : yard == 1 && i == 2 ? 10 : 6;
+        const uint8_t *t = (const uint8_t *)(aim_objects()+65);
+        st->cover[i] = yard == 2 ? (i < 2 ? t[568+i] : 0) : yard == 1 && i == 2 ? 10 : 6;
         st->cover_timer[i] = st->moving_timer[i] = 0;
     }
     st->hero = hero;
@@ -100,7 +113,9 @@ static void aim_hud(StreetState *st) {
     health_bar(st->health);
     hud_lives(st->lives);
     hud_number(st->score,196,16,8,244);
-    if (st->items != ALL_ITEMS) hud_number(10,125,14,2,236);
+    // 28:6DED reads the stored 0216 slot, even though room throws
+    // do not consume its charges.
+    if (st->items != ALL_ITEMS && st->item < 2) hud_number(st->ammo[st->item],125,14,2,236);
 }
 
 static void aim_scene(int yard) {
@@ -125,7 +140,6 @@ static void aim_scene(int yard) {
 
 static void aim_start(StreetState *st, unsigned hero, int yard) {
     aim_setup(st,hero,yard);
-    st->ammo[0] = 10;
     aim_hud(st);
     aim_scene(yard);
 }
@@ -156,6 +170,10 @@ static unsigned yard_cover(StreetState *st, unsigned n, int camera) {
     for (int i = 0; i < 2; ++i) {
         int hp = st->cover[i];
         if (!hp) continue;
+        if (st->section == 11) {
+            if (hp <= 3) n = actor(n,1594+hp,(i ? 93 : 0)-camera,i ? 46 : 33,0,0,0);
+            continue;
+        }
         unsigned id = hp <= 3 ? 1594+hp : i ? 1593 : 1594;
         if (hp > 3 && st->cover_timer[i]) id = i ? 1599 : 1600;
         n = actor(n,id,(i ? 272 : 260)-camera,i ? 88 : 116,0,0,0);
@@ -354,12 +372,13 @@ static int aim_contact(StreetState *st, int x, int y) {
     // 2A:7321 tests the opponent slots first, then the six scenery
     // records. Collision rectangles can differ from the visible art.
     for (int i = 0; i < (st->section == 11 ? 2 : 3); ++i) {
-        const uint8_t *r = t+(yard ? 468 : 264)+5*i;
+        const uint8_t *r = t+(st->section == 11 ? 558 : yard ? 468 : 264)+5*i;
         int tractor = yard && i == 2;
         if (tractor && st->cover[i] <= 5) r += 5;
         int left = 256*r[1]+r[2];
         if (st->cover[i] > 3 && x >= left && x <= left+r[3] && y >= r[0] && y <= r[0]+r[4]) {
             --st->cover[i];
+            if (st->section == 11) last_yard_prop(i,st->cover[i] == 3 ? 2 : 1);
             if (tractor && st->cover[i] == 5) yard_map(0,1);
             if (tractor && st->cover[i] == 3) yard_map(0,2);
             st->cover_timer[i] = st->cover[i] == 3 ? 2 : 6;
@@ -475,17 +494,21 @@ static void aim_step(StreetState *st, unsigned keys, int advance) {
     if (advance) for (int i = 0; i < 3; ++i)
         if (st->moving_timer[i] && !--st->moving_timer[i] && --st->moving_hp[i])
             st->moving_timer[i] = 2;
-    if (advance && st->section != 11) {
+    if (advance) {
         for (int i = 0; i < 3; ++i)
-            if (st->cover_timer[i] && !--st->cover_timer[i] && st->cover[i] <= 3 && st->cover[i]) {
-                if (--st->cover[i]) st->cover_timer[i] = 2;
+            if (st->cover_timer[i] && !--st->cover_timer[i]) {
+                if (st->cover[i] > 3) {
+                    if (st->section == 11) last_yard_prop(i,0);
+                } else if (st->cover[i] && --st->cover[i]) st->cover_timer[i] = 2;
             }
     }
     unsigned tap = st->bonuses&1 ? keys : keys & ~st->aim_keys;
     st->aim_keys = keys;
-    if ((tap & R) && !st->fire && st->hand < 10) {
+    // 2A:6FC0 returns even when the hand is busy. A simultaneous
+    // punch cannot bypass a rejected fresh throw.
+    if (tap & R) {
         int i = st->throws[0].age ? 1 : 0;
-        if (!st->throws[i].age) {
+        if (!st->fire && st->hand < 10 && !st->throws[i].age) {
             st->fire = 1;
             st->next_throw = i;
             st->throws[i].camera = st->camera;

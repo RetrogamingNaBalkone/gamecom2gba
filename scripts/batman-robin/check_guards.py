@@ -61,12 +61,53 @@ def record(changes, frame, lcd):
         changes.append((frame, lcd))
 
 
+def protection_frames(tape):
+    """Reconstruct each blink alternative from this same Tigerbyte boot."""
+    from check_blink import guard_capture
+    images = {n-1668:None for n in range(4802,5076)}
+    with guard_capture() as capture:
+        log,ram = capture(tape,history=True,images=images)
+    visible = [int(l.split()[1]) for l in log if l.startswith("visible ")]
+    reads = [(int(k),int(t)) for _,k,t in (l.split() for l in log if l.startswith("blink "))]
+    assert [k for k,t in reads]==list(range(90,0,-1))
+    assert visible==[bool(t&24) for k,t in reads]
+    samples = []
+    for (k,_),shown in zip(reads,visible):
+        t = next(n for n in images if ram[n][0x2cc]==k)
+        # The transfer finishes one or two refreshes after the decrement.
+        lcd = np.frombuffer(images[t+2],"u1").reshape(160,200)
+        samples.append((k,t,ram[t][0xcc],shown,lcd,lcd[81:150,56:85]))
+    # Four moving backdrops pass behind the stationary hero. Classify
+    # only cartridge images, never use a candidate pixel to select a match.
+    backgrounds = {tile.tobytes():tile for *_,shown,_,tile in samples if not shown}
+    assert len(backgrounds)==4
+    variants,frames = {},{}
+    for k,t,pose,shown,lcd,tile in samples:
+        bg = min(backgrounds,key=lambda b:np.count_nonzero(tile!=backgrounds[b]))
+        distance = np.count_nonzero(tile!=backgrounds[bg])
+        assert (740<=distance<=800) if shown else distance==0
+        key = bg,2 if pose==56 else pose
+        if shown:
+            assert np.array_equal(variants.setdefault(key,tile),tile)
+        frames[k] = t,pose,lcd,key
+    def expected(k,n,pose,shown):
+        t,p,lcd,key = frames[k]
+        assert p==pose and abs(n-t-1)<=1,(k,n,t,p,pose)
+        result = lcd.copy()
+        result[81:150,56:85] = variants[key] if shown else backgrounds[key[0]]
+        return result
+    return expected
+
+
 def compare(rom, lut, name, expected, limit):
     tape = (replay_cart.HERE / (name+".txt")).read_text().splitlines()
     out = replay_cart.ROOT/"build/batman-robin"/uuid4().hex
     original, candidate, types = [], [], []
     roof, verified = {}, set()
     samples = set()
+    lob = name in ("ranged","lob-avoid")
+    arc,flight = [],[]
+    preparation = retreat = None
     try:
         replay_cart.replay(tape, out)
         for path in sorted(out.glob("*.png")):
@@ -79,6 +120,16 @@ def compare(rom, lut, name, expected, limit):
             if actor and (not types or actor != types[-1]):
                 types.append(actor)
             frame = int(path.name[:6])-1668
+            if lob and frame>=820:
+                if preparation is None and ram[0x2801]==19:
+                    preparation = frame
+                if retreat is None and ram[0xcc]==15:
+                    retreat = frame
+                pose,x,y = struct.unpack_from(">BHH",ram,0x2a24)
+                point = pose,x,y,ram[0x2c0]
+                if not arc or point!=arc[-1][1]:
+                    arc.append((frame,point))
+                final = struct.unpack_from(">H",ram,0x2b0)[0],ram[0x2c0]
             if name in ("rear-twice","rear-evade"):
                 n = frame+1668
                 if n <= 4686:
@@ -132,10 +183,14 @@ def compare(rom, lut, name, expected, limit):
         if out.exists():
             shutil.rmtree(out)
     assert types == expected, (name,types)
+    protection = protection_frames(tape) if name=="life" else None
+    protected = {}
 
     def capture(frame, video):
         if frame in samples or frame+1668 in roof:
             lcd = np.frombuffer(video[2], "<u2").reshape(160,240)[:,20:220]
+            if frame in protected:
+                assert np.array_equal(lut[lcd],protected[frame]),(name,frame+1668)
             if frame+1668 in roof:
                 assert hashlib.sha256(lut[lcd].tobytes()).hexdigest() == ROOF[frame+1668]
                 return
@@ -143,6 +198,27 @@ def compare(rom, lut, name, expected, limit):
 
     def observe(frame, memory):
         n = frame+1668
+        if lob and frame>=820:
+            base = memory[0x03000000]
+            if frame==820:
+                observe.addr = base+ctypes.string_at(base,0x7e00).index(struct.pack("<4i",70,109,0,0))
+            s = (ctypes.c_int*214).from_address(observe.addr)
+            point = s[212],s[210],s[211]+s[7] if s[210] else 0,s[182]
+            if not flight or point!=flight[-1][1]:
+                flight.append((frame,point))
+            observe.final = s[0]+s[3],s[182]
+        if protection:
+            base = memory[0x03000000]
+            if frame==687:
+                observe.addr = base+ctypes.string_at(base,0x7e00).index(struct.pack("<4i",70,109,0,0))
+            if 4803<=n<=5075:
+                s = (ctypes.c_int*595).from_address(observe.addr)
+                if s[233]:
+                    if s[233]!=getattr(observe,"previous",91):
+                        assert s[233]==getattr(observe,"previous",91)-1
+                        observe.previous = s[233]
+                        observe.lcd = protection(s[233],frame,s[4],bool(s[594]&24))
+                    protected[frame] = observe.lcd
         if n not in roof:
             return
         # Locate StreetState by the view, floor and falling flag in IWRAM.
@@ -158,7 +234,17 @@ def compare(rom, lut, name, expected, limit):
         verified.add(n)
 
     mgba.run(rom, ["220 input","5 input A","75 input"]+batman_tape(name),
-             video_probe=capture, probe=observe if roof else None)
+             video_probe=capture, probe=observe if roof or protection or lob else None)
+    if lob:
+        assert observe.final==final==((54,20) if name=="lob-avoid" else (70,18))
+        assert len(arc)==len(flight)==(6 if name=="lob-avoid" else 11)
+        for (f,a),(g,b) in zip(arc,flight):
+            assert a==b and abs(f-g)<=1,(f,a,g,b)
+        print(name,"cart/GBA projectile and HP",list(zip(arc,flight)))
+    if protection:
+        assert observe.previous==1 and len(protected)>=270
+        original = [(n,a) for n,a in original if not 4803<=n+1668<=5075]
+        candidate = [(n,a) for n,a in candidate if n not in protected]
     if name == "roof-get":
         assert verified == set(ROOF)
     assert len(candidate) == len(original), (name,len(candidate),len(original))
@@ -168,17 +254,17 @@ def compare(rom, lut, name, expected, limit):
             assert hashlib.sha256(actual).hexdigest() == "7a94fc9632d2b6d03cdb7acdab8a38a7e93892c37e37b95d0811528472efd1d6"
             assert sum(a != b for a,b in zip(ref,actual)) == 1432
             print("Known partial street redraw mismatch at 4983, 1432 pixels")
-        elif ref != actual and name == "life" and n+1668 == 4994:
-            # One protection blink remains out of phase. Flag this known
-            # difference explicitly and reject changes outside the actor.
-            diff = np.frombuffer(ref, "u1") != np.frombuffer(actual, "u1")
-            y,x = np.where(diff.reshape(160,200))
-            assert (len(x),x.min(),x.max(),y.min(),y.max()) == (754,58,83,81,149)
-            print("Known blink mismatch at 4994, 754 pixels")
         else:
             assert ref == actual, (name,"LCD",n+1668,m+1668)
-        if m != n:
-            offsets.append((n+1668,m-n))
+        delta = m-n
+        if lob:
+            # Compare the LCD independently of the FA24 trajectory above.
+            # During pose 19 the port presents the actor directly, before
+            # the cartridge LCD transfer. Retreat consumes this lead.
+            if n>=preparation:
+                delta += 1 if retreat is not None and n>=retreat else 2
+        if delta:
+            offsets.append((n+1668,delta))
     print(name,types,len(samples),"samples",len(original),"distinct frames",len(offsets),"timing offsets")
     assert len(offsets) <= limit and all(abs(delta) <= 1 for _,delta in offsets), offsets
 

@@ -1,5 +1,6 @@
 """Exercise pickups and the rooftop target in disposable copies."""
 import argparse
+import ctypes
 from pathlib import Path
 import shutil
 import struct
@@ -79,6 +80,16 @@ def target(image, lut, punch):
             lcd = np.frombuffer(video[2], "<u2").reshape(160,240)[:,20:220]
             record(candidate,frame+1668,lut[lcd].tobytes())
 
+    test = relocated_target(image)
+    gba = [line.replace("hit D","hit B").replace("shoot B","shoot R") for line in lines]
+    mgba.run(test,["220 input","5 input A","75 input"]+gba,video_probe=capture)
+    assert len(candidate) == len(original), (punch,len(candidate),len(original))
+    for (a,ref),(b,actual) in zip(original,candidate):
+        assert ref == actual and abs(a-b) <= 2, (punch,a,b)
+    print("Relocated target","punch" if punch else "throw",len(original),"LCD updates matched")
+
+
+def relocated_target(image):
     marker = struct.pack("<HHB",223,42,230)
     assert image.count(marker) == 1
     first = image.index(marker)
@@ -87,12 +98,58 @@ def target(image, lut, punch):
     test = bytearray(image)
     struct.pack_into("<HH",test,first,74,338)
     struct.pack_into("<HH",test,hidden,83,348)
-    gba = [line.replace("hit D","hit B").replace("shoot B","shoot R") for line in lines]
-    mgba.run(bytes(test),["220 input","5 input A","75 input"]+gba,video_probe=capture)
-    assert len(candidate) == len(original), (punch,len(candidate),len(original))
-    for (a,ref),(b,actual) in zip(original,candidate):
-        assert ref == actual and abs(a-b) <= 2, (punch,a,b)
-    print("Relocated target","punch" if punch else "throw",len(original),"LCD updates matched")
+    return bytes(test)
+
+
+def grenade_pickup(images, robin, stock=None):
+    # 24:79A6 caps 0208 at 31 without writing 020A, even with grenades active.
+    from check_equipment import pair_menu
+    prefix = pair_menu(robin,(1,4))
+    start = 300 + sum(int(line.split()[0]) for line in prefix)
+    tail = ["5 input A","22 input"]+["1 hit D"]*6+["1 wait"]*75+["1 crouch DOWN"]*51
+    out = replay_cart.ROOT/"build/batman-robin"/uuid4().hex
+    reference = {}
+    try:
+        replay_cart.replay(prefix+tail,out,target_xy=(74,338),pickup_stock=stock)
+        for path in sorted(out.glob("*.ram")):
+            n = int(path.name[:6])-1668
+            if n > start+27:
+                ram = path.read_bytes()
+                assert ram[0x208]&0xe0==0x80 and ram[0x20a]==0x8a
+                reference[n] = (ram[0x216],ram[0x208]&31,ram[0x20a]&31,bool(ram[0x2e2]))
+    finally:
+        if out.exists():
+            shutil.rmtree(out)
+    before = 10 if stock is None else stock
+    after = min(before+10,31)
+    def pickup_frame(trace):
+        assert sorted(trace)==list(range(start+28,start+160))
+        assert set(trace.values())=={(1,10,10,False),(1,after,10,True)}, (robin,set(trace.values()))
+        contact = min(n for n,v in trace.items() if v[3])
+        assert all(v[3]==(n>=contact) for n,v in trace.items())
+        return contact
+
+    contact = pickup_frame(reference)
+    for image in images:
+        actual = {}
+        def probe(n,mem):
+            base = mem[0x03000000]
+            if n==start:
+                marker = struct.pack("<4i",70,116 if robin else 109,0,0)
+                probe.offset = ctypes.string_at(base,0x7e00).index(marker)
+            if n in reference:
+                s = (ctypes.c_int*209).from_address(base+probe.offset)
+                actual[n] = (s[180],s[190],s[191],bool(s[208] & 128))
+                if stock is not None and n==start+108:
+                    # The next refresh applies Down to the exposed item.
+                    assert not s[208] and s[190]==10
+                    s[190] = stock
+        gba = [line.replace("input A","input L").replace("hit D","hit B") for line in tail]
+        mgba.run(relocated_target(image),["220 input","5 input A","75 input"]+prefix+gba,probe=probe)
+        picked = pickup_frame(actual)
+        assert contact==picked,(robin,contact,picked)
+        print("Robin" if robin else "Batman","pickup cart/GBA",contact,picked,
+              "ordinary",before,"->",after,"gas 10")
 
 
 def prop(image, lut, index, low):
@@ -197,7 +254,18 @@ if __name__ == "__main__":
     parser.add_argument("exe",type=Path)
     parser.add_argument("image",type=Path)
     parser.add_argument("--matrix",type=Path,help="Also verify the target on grayscale and diagnostic builds")
+    parser.add_argument("--stock",action="store_true",help="Set the initial ordinary stock in both emulators")
     args = parser.parse_args()
+    images = [args.image.read_bytes()]
+    if args.matrix:
+        images.extend((args.matrix/key/"batman-robin.gba").read_bytes() for key in ("grayscale","diagnostic"))
+    if args.stock:
+        for robin in (False,True):
+            for stock in (0,20,21,22,31):
+                grenade_pickup(images,robin,stock)
+        raise SystemExit(0)
+    for robin in (False,True):
+        grenade_pickup(images,robin)
     lut = np.full(65536,255,dtype=np.uint8)
     lut[list(map(pixel,presets(args.exe)["original"].split(",")))] = [4,2,1,0]
     for x in (84,85):

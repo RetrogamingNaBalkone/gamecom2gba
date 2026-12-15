@@ -17,8 +17,15 @@ def cases(folder, matrix):
     colors = ["--matrix",matrix]
     yield ["../check_palette_frames",exe,matrix,"--game","batman-robin"]
     yield ["check_pickup",exe,image,*colors]
+    yield ["check_pickup",exe,image,*colors,"--stock"]
+    yield ["check_supply",folder,*colors]
     yield ["check_guards",exe,image]
     yield ["check_blink",image]
+    yield ["check_blink",image,"--phase"]
+    yield ["check_timer"]
+    yield ["check_decisions"]
+    yield ["check_shot"]
+    yield ["check_shot_hits",folder,*colors]
     yield ["check_upper",folder,*colors]
     yield ["check_opening",exe,image]
     yield ["check_audio",image]
@@ -26,9 +33,9 @@ def cases(folder, matrix):
     yield ["check_tunnel","--candidate",folder,*colors]
     for name in ("ending","spawn","equipment","codes","fonts","difficulty"):
         yield ["check_"+name,folder,*colors]
-    for option in ("","--room","--blink"):
+    for option in ("","--room","--isolated-room","--blink","--inventory"):
         yield ["check_continue",folder,*colors,*option.split()]
-    for option in ("","--lift","--vines","--boss","--aim","--yard","--ledge","--cover",
+    for option in ("","--lift","--vines","--boss","--aim","--yard","--scenery","--yard-stock","--ledge","--cover",
                    "--cliff","--finale","--duo","--timeout","--ray","--ray-right","--shards","--grille 20",
                    "--grille 40","--token 5","--token 7","--reward 1","--reward 2",
                    "--wall-loss","--vine-return","--vine-mouth"):
@@ -41,16 +48,29 @@ def cases(folder, matrix):
         yield [*route,difficulty]
         yield [*route,difficulty,"--robin"]
     from check_vault import PROP_ROUTES, VEHICLES
-    for item in ("10-health","10-auto","11-health","11-auto","10-truck",*PROP_ROUTES):
+    for item in ("10-health","10-auto","11-health","11-auto","11-crate","10-truck",*PROP_ROUTES):
         yield ["check_vault",folder,*colors,"--yard-item",item]
     yield ["check_yard_clear"]
     for item in VEHICLES:
         yield ["check_vault",folder,*colors,"--yard-item",item]
+    yield ["check_equipment",folder,*colors,"--loadouts"]
+    for opts in ([],["--contact"],["--boundaries"],["--sweep"],["--code-cycle"]):
+        yield ["check_item_input",image,*opts]
     yield ["check_equipment",folder,*colors,"--single"]
+    for mode in ("--dispatch","--pairs","--ammo","--left-throws","--hit-cycle","--paused-items"):
+        yield ["check_equipment",folder,*colors,mode]
     yield ["check_equipment",folder,*colors,"--combat"]
     yield ["check_equipment",folder,*colors,"--stance"]
     yield ["check_equipment",folder,*colors,"--walk"]
     yield ["check_equipment",folder,*colors,"--stride"]
+    for name in ("hook","cape","grenade","blades","persistence"):
+        yield ["check_"+name,folder,*colors]
+    yield ["check_hook",folder,*colors,"--tunnel"]
+    yield ["check_special_controls",folder]
+    for hero in ([],["--robin"]):
+        yield ["check_final_items",folder,*colors,*hero]
+    for difficulty in ("0","2","3"):
+        yield ["check_final_items",folder,*colors,"--difficulty",difficulty,"--slot","0"]
 
 
 def run(name,*args):

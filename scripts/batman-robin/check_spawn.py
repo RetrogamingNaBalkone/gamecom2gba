@@ -440,12 +440,49 @@ def check_throw(builds, alternate, robin):
         assert [s for _,s in sweeps] == [(70,90,348),(90,130,348),(130,180,348),(180,230,348)]
     assert sounds[0] == sweeps[0][0]
     assert reaction in [state for _,state in guards]
-    for palette, rom, lut in builds:
+    split = alternate and robin
+    if split:
+        from check_blink import guard_capture,check_walks,set_clock
+        # Replay the same edge with both 26:6B54 decisions. The first
+        # guard remains type 2 on both sides of the walk threshold.
+        def fast(code):
+            anchor = "uint16_t at = c->pc;"
+            return replay_cart.guard_clock_diagnostic(code).replace(anchor,anchor+
+                " if(at==0x60f4 && rb(c,0x27)==0x26) wb(c,0x112,239);")
+        for hook in (replay_cart.guard_clock_diagnostic,fast):
+            with guard_capture(hook) as cap:
+                log,h = cap(steps[:-8]+["1 move"]*115+throw("B"),history=True)
+            walks = check_walks(log)
+            print("Robin grenade, cartridge walk timers",walks)
+            slow = hook is not fast
+            assert (walks[0]<128)==slow
+            assert h[3229-1668][0x210]==(3 if slow else 4)
+            if slow:
+                boundary = h[3185-1668]
+                assert boundary[0x112]==walks[0]
+            else:
+                fast_sound = min(n+1668 for n,r in h.items() if n+1668>=3229 and r[0x2c8]==11)
+                contact = next((n+1668,r) for n,r in sorted(h.items()) if n+1668>=3229 and r[0x2801]==15)
+                assert unpack_from(">BBH",contact[1],0x2800)==(2,15,146) and not contact[1][0x2807]&3
+    for palette, rom, lut, aligned in ((p,r,l,a) for p,r,l in builds for a in range(1+split)):
         actual, flight, effects, targets = [], [], [], []
         offset = None
         def observe(frame,memory):
             nonlocal offset
             n = frame+1668
+            if split and n==3185:
+                base = memory[0x03000000]
+                observe.addr = base+ctypes.string_at(base,0x7e00).index(pack("<5i",70,116,0,0,53))
+                if aligned:
+                    set_clock(memory,boundary)
+            if split and n in (3186,3229):
+                s = (ctypes.c_int*208).from_address(observe.addr)
+                if n==3186:
+                    assert s[174]==204 and s[175]==(11 if s[207]<128 else 5)
+                    observe.slow = s[207]<128
+                    print(palette,"aligned",aligned,"26:6B54",s[207],s[175])
+                else:
+                    assert s[4]==59 and s[188]==(3 if observe.slow else 4) and s[191]==9
             if n < start-7:
                 return
             base = memory[0x03000000]
@@ -469,6 +506,13 @@ def check_throw(builds, alternate, robin):
 
         mgba.run(rom,["220 input","5 input A","75 input"]+steps+throw("R"),
                  probe=observe,video_probe=capture)
+        if split and not observe.slow:
+            assert not aligned and effects[0]==flight[0][0] and abs(effects[0]-fast_sound)<=1
+            assert [v for _,v in flight]==[v for _,v in sweeps]
+            hit = next(f for f,t in targets if t==(2,15,146,0))
+            assert abs(hit-contact[0])<=1
+            print(palette,"fast walk, Robin grenade",effects[0],hit)
+            continue
         assert effects[0] == flight[0][0] == sounds[0]
         for ref,got,limit in ((original,actual,2),(sweeps,flight,1),(guards,targets,1)):
             for (f,a),(g,b) in zip(ref,got,strict=True):

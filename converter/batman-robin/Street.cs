@@ -44,7 +44,7 @@ internal sealed partial class BatmanConversion
         return color == 1 ? (byte)0 : color;
     }
 
-    void Paint(byte[,] image, int descriptor, int left, int top, int flags, bool single = false)
+    void Paint(byte[,] image, int descriptor, int left, int top, int flags, bool single = false, bool invert = false)
     {
         int w = cart[descriptor], h = cart[descriptor+1];
         for (int y = Math.Max(0, -top); y < h && top+y < image.GetLength(0); y++)
@@ -54,6 +54,7 @@ internal sealed partial class BatmanConversion
                 byte color = single ? Tiles.Pixel(cart,cart[descriptor+4],u,v)
                                     : Ink(cart[descriptor+4], u, v, (flags&128) != 0);
                 if (single && color == 1) continue;
+                if (invert && color > 1) color = (byte)(5-color);
                 if (color != 0) image[top+y,left+x] = color;
             }
     }
@@ -220,6 +221,14 @@ internal sealed partial class BatmanConversion
         output.Write((ushort)Word(0x4ad3d));
         output.Write(cart,0x49c78,15);
         output.Write(cart,0x40c97,15);
+        // 26:7837 and 24:6B36 select a packed D4 index. 28:6FF9
+        // looks up the length in pixels, including non-linear rounding.
+        for (int difficulty = 0; difficulty < 4; ++difficulty) {
+            int row = (cart[0x4b130+difficulty] >> 4)-1;
+            int widths = 0x4a000+Word(0x5103b+2*row);
+            for (int hp = 0; hp < 16; ++hp)
+                output.Write((byte)(hp > cart[0x4b12c+difficulty] ? 0 : cart[widths+hp]));
+        }
         for (int i = 1; i <= 62; ++i) {
             int p = i == 62 ? 0x4b08c : i <= 28 ? 0x4a5df+7*(i-1) : 0x4a6dd+7*(i-29);
             long end = output.BaseStream.Position;
@@ -712,6 +721,9 @@ internal sealed partial class BatmanConversion
         output.Write((byte)0);
         int index = 0;
         output.Write(new byte[92]);
+        // 21:7045 reads a separate minimum world Y for each section.
+        for (int section = 0; section < 14; ++section)
+            output.Write((ushort)Word(0x45ce4+2*section));
         foreach (int stage in new int[]{0,1,2,3,4,5,6,7,8,13})
         foreach (int table in new int[]{0x96cb,0x96e7,0x9703,0x971f,0x9d00}) {
             if (stage == 6) { ++index; continue; }
