@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.5.0
+
+### Batman & Robin
+
+Play as **Batman or Robin** through all four levels on Easy, Normal, Hard or Nightmare. Fight your way through Gotham, take aim in the first-person sections and climb the ice wall to reach the final showdown.
+
+**What changed from the game.com version?**
+
+- **More responsive controls.** Tap A just before landing to jump again, or tap B near the end of a flying kick to punch as soon as you land.
+- **Watch or skip the Bat-Signal.** Press A on the title screen to watch the animation. Press A again to skip to the menu. A single press used to skip both screens.
+- **No extra equipment menu before Level 3, Scene 3.** Your choice had no effect on the attacks in this room. The game now refills both items automatically and takes you straight into the action. You can choose your gear again in Level 4.
+
+**Fixes for bugs on the original cartridge**
+
+- Jumping high near the rooftops could replace the building with scrambled graphics. The building now stays in view.
+- Stray graphics from the street no longer flash on screen as you enter the tunnel.
+- In the third first-person room of Level 3, the original game ignored hits on the scenery. On GBA you can break the left panel to uncover automatic fire and smash the crate to reveal the fence. Both are optional.
+
+Some attacks and animations still differ slightly in timing, and the music sounds a little different on GBA. [Controls and cheat codes](docs/batman-robin/port.md#controls)
+
+### Duke Nukem 3D
+
+The screen now briefly brightens when an enemy hits Duke and he survives. This restores the original damage flash in both the 12-map and 15-map campaigns. The flash uses your chosen palette.
+
+### Converter
+
+If you drag a file onto the converter and something goes wrong, the window stays open. It now tells you which step failed, suggests what to try and saves a log for bug reports. [Troubleshooting](README.md#if-conversion-fails)
+
 ## 0.4.0
 
 ### Mortal Kombat Trilogy
