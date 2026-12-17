@@ -12,11 +12,11 @@ internal static class GameComAudio
     };
 
     internal static void WriteSample(byte[] cart, int p, BinaryWriter output, int initialIndex=0,
-                                     int trailingBytes=0, Func<int,int> extendedStep=null)
+                                     int trailingBytes=0, Func<int,int> extendedStep=null, int silentTail=0)
     {
         int end=checked(p+((cart[p]*256+cart[p+1])*256+cart[p+2])+trailingBytes);
         if (end < p+3 || end > cart.Length) throw new InvalidDataException("Invalid ADPCM sample length.");
-        int count=2*(end-p-3);
+        int count=2*(end-p-3)+silentTail;
         output.Write(count);
         int value=128,index=initialIndex;
         for (int i=p+3;i<end;i++) for (int half=0;half<2;half++) {
@@ -36,6 +36,6 @@ internal static class GameComAudio
             index=Math.Min(7,Math.Max(0,range+shift))*8;
         }
         // Silence while the main loop stops FIFO DMA on its next poll.
-        for (int i=0;i<256+(4-count%4)%4;i++) output.Write((byte)0);
+        for (int i=0;i<silentTail+256+(4-count%4)%4;i++) output.Write((byte)0);
     }
 }

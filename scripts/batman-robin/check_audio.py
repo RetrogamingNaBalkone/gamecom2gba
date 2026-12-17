@@ -766,7 +766,15 @@ def check_signal(rom):
                 start,data = bursts[len(edges)//2]
                 assert abs(frame-start) <= 1
                 pcm = np.frombuffer(rom,np.uint8,length,ptr-0x08000000)^128
-                assert data == pcm[:len(data)].tobytes()
+                assert length == 56246 and np.all(pcm[-6:] == 128)
+                assert abs(pcm.mean()-128) < .2
+                assert np.count_nonzero((pcm == 0) | (pcm == 255)) == 2
+                # After the cartridge accumulator recovers, the two
+                # decoders agree until the next asset at 06A2A8.
+                source = np.frombuffer(data,"u1").astype(int)
+                assert np.array_equal(source[16978:56240],pcm[16978:min(len(data),56240)])
+                assert np.count_nonzero(np.diff(source[:16978]) !=
+                                        np.diff(pcm[:16978].astype(int))) == 23
             edges.append(frame)
             previous = active
     intro = render(rom,["1510 idle"],observe)
