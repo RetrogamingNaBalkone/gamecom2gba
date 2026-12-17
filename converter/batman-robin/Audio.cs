@@ -75,7 +75,7 @@ internal sealed partial class BatmanConversion
                         output.Write((sbyte)Math.Max(-128,Math.Min(127,v)));
                     }
                     output.Write(0);
-                } else if (id == 18) {
+                } else if (id == 14 || id == 18) {
                     // 20:58B5 leaves 55h in R1. Start at the neutral ADPCM
                     // range instead of indexing beyond the BIOS step table.
                     // Preserve six timer ticks without decoding the next asset.

@@ -1494,3 +1494,23 @@ Use four punches followed by 13 refreshes of Right per cycle against the first b
 ### Historical campaign results for the queued stride build
 
 The cold boot tests passed in silent mGBA for both heroes on Easy, Normal, Hard and Nightmare with original, grayscale and FF0000,00FF00,0000FF,FFFF00. All 24 runs used only controller input, without codes, memory edits or save state restores. They check progress, selected health and life counts, transition cues and song changes. After the last fight each run matched all 1987 consecutive game area images from cartridge frames 13113 through 15099, including the ending, title reveal and signal. The reference comes from a separate shortened Tigerbyte replay. Earlier combat and audio still require individual comparisons. Physical GBA validation is pending.
+
+### Audio changes after 0.5.0 (issues #4 through #7)
+
+The audio figures above describe earlier builds. The US BIOS candidate
+`5a7ac7f0aac1897843acbea1a155273070b12744622f0de3ad98945aefd217b7`
+passed `check_audio.py` in silent Tigerbyte and mGBA. To keep the music
+audible, effects 19 (damage) and 8 (throw) now use half gain. Their
+normalized source RMS fell from .329 and .325 to .164 and .162.
+This balance is a listening adjustment without physical speaker calibration.
+
+We deliberately depart from the DAC trace for 18 (opening) and 14
+(hero and equipment confirmation). At 20:58B5 the vector leaves 55h
+in R1. At 577E the first lookup goes outside the ADPCM step table.
+Starting at range zero removes the startup overload and DC bias.
+The header lengths include three bytes of header. The next assets
+start at 06A2A8 and 0619B7 respectively. Six silent samples replace
+those unrelated nibbles to preserve playback and game timing.
+The opening edges remain at 377, 892, 902 and 1414. All five
+confirmations on the again route remain within 0.05 refresh of
+cartridge duration. Physical GBA and game.com audio remain unverified.

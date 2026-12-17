@@ -40,6 +40,16 @@ def spectrum(stream, start):
     return bins/max(np.linalg.norm(bins),1)
 
 
+def check_menu_pcm(data,pcm):
+    # 060E4F ends at 0619B7. Keep the extra DAC ticks silent.
+    assert len(data) == len(pcm) == 5840 and np.all(pcm[-6:] == 128)
+    assert abs(pcm.mean()-128) < .2 and 0 < pcm.min() < pcm.max() < 255
+    source = np.frombuffer(data,"u1").astype(int)
+    # Once the old decoder stops saturating only the DC offset differs.
+    assert np.array_equal(source[80:-6]+15,pcm[80:-6])
+    assert np.max(abs(pcm[:10].astype(int)-128)) <= 24
+
+
 def check_street_effects(rom):
     name = "street-pickup"
     out = replay_cart.ROOT/"build/batman-robin"/uuid4().hex
@@ -127,13 +137,16 @@ def check_street_effects(rom):
     differences = {}
     assert len(confirmations) == 3
     for data,effect,(start,end) in zip(bursts,ids,spans):
-        assert data == samples[effect].tobytes(), (effect,len(data))
+        if effect == 14:
+            check_menu_pcm(data,samples[effect])
+        else:
+            assert data == samples[effect].tobytes(), (effect,len(data))
         advance = confirmations.pop(0) if effect == 14 else advances[effect]
         duration = ((len(data)-1)<<16)/advance
         diff = abs(duration-(end-start))
         assert diff < {1:.04,7:.04,9:.25,14:.06}[effect], (effect,duration,end-start)
         differences[effect] = max(diff,differences.get(effect,0))
-    print("Matched",sum(map(len,bursts)),"cartridge DAC writes for effects",sorted(set(ids)))
+    print("Checked",sum(map(len,bursts)),"cartridge DAC writes for effects",sorted(set(ids)))
 
     # 20:4B61 programs 128 refills for effect 19. A new command
     # interrupts the second and fourth hits before the last refill.
@@ -303,7 +316,7 @@ def check_confirmation(rom):
         if effect == 14:
             if previous != effect:
                 data = np.frombuffer(rom,np.uint8,length,ptr-0x08000000)^128
-                assert data.tobytes() == bursts[len(playback)][2]
+                check_menu_pcm(bursts[len(playback)][2],data)
                 playback.append([])
             if pos:
                 playback[-1].append((frame+1668,pos))
