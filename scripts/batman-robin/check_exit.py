@@ -190,8 +190,58 @@ def tank_fixture(image,steps):
         assert seen == [result], (x,y,seen)
 
 
+def upper_patrols(image, colors):
+    """Redirect Continue once, then climb using only the hook and D-pad."""
+    from hashlib import sha256
+    from check_guards import batman_tape, mgba, np, pixel
+    lut = np.zeros(65536, np.uint8)
+    lut[list(map(pixel, colors.split(",")))] = [4,2,1,0]
+    entry = skip_intro()+batman_tape("again")+["310 input"]
+    start = sum(int(line.split()[0]) for line in entry)
+    hook = ["6 input R","18 input"]
+    for section, route, frames in [
+        # Above the staircase, including the hit after landing.
+        (2, hook*15+["180 input RIGHT"]+hook*16, {
+            750:"3ebb5ff55543701bd3a42e75cfca8cb713cb7fbf7ea77c1c577aed34167687c0",
+            870:"b483043394f684a68d12c5eb50001a35d8432208b013564010b5b75e7e48021d",
+            900:"3b606dbcd1ece7a03c1616bfc0ac9bddaf14467b84674e157f09757ded553aa8",
+        }),
+        # Upper walkway after the lift, on two consecutive ascents.
+        (7, hook*22+["100 input"], {
+            360:"9c8c58568d91ef69e4c24f1152027e4bd4e5e5130756f4649406433d01cceade",
+            420:"62602ecb3a42ee581781294845d22c14ca3c1c5f9fdde1914ad220705d86d090",
+            540:"915a8559b71bc0b7569b726ac3c0e285b09ef8cf89df86f537f3ed8de313da35",
+        }),
+    ]:
+        address = None
+
+        def observe(frame, memory):
+            nonlocal address
+            if frame+1668 == 2850:
+                ram = memory[0x03000000]
+                address = ram+ctypes.string_at(ram,0x7e00).index(pack("<4i",70,109,0,0))
+            if frame+1668 == 4970:
+                (ctypes.c_int*238).from_address(address)[237] = section
+            if frame >= start:
+                s = (ctypes.c_int*238).from_address(address)
+                k = frame-start
+                assert s[237] == section and s[7] >= 0, (section,k,s[7])
+                if section == 2 and k in (870,900):
+                    assert (s[7],s[8],s[182]) == (0,135,16 if k == 870 else 15)
+
+        def capture(frame, video):
+            k = frame-start
+            if k in frames:
+                lcd = lut[np.frombuffer(video[2],"<u2").reshape(160,240)[:,20:220]]
+                assert sha256(lcd.tobytes()).hexdigest() == frames.pop(k), (section,k)
+
+        mgba.run(image,entry+["6 input L","15 input"]+route,probe=observe,video_probe=capture)
+        assert not frames, sorted(frames)
+        print("Upper patrols visible in section", section)
+
+
 def gallery_roof(image, steps):
-    """Jump past row zero beside F8F0, then restore the camera at row zero."""
+    """Keep F8F0 active through a jump that wraps the cartridge camera."""
     from check_guards import mgba
     address = None
     seen = set()
@@ -211,20 +261,16 @@ def gallery_roof(image, steps):
             for i in range(18):
                 s[13+i*9] += s[7]-1
             s[0],s[1],s[3],s[7],s[8] = 100,67,2520,1,109
-        if 3427 <= n <= 3526:
-            assert (s[7],s[60],s[61],s[182]) == (-5,10,2,20), n
-            seen.add(n)
-        if n == 3526:
-            for i in range(18):
-                s[13+i*9] += s[7]
-            s[1] += s[7]
-            s[7] = 0
-        if n == 3532:
-            assert (s[60],s[182]) == (11,19)
+        if 3424 <= n <= 3520:
+            assert s[7] == 0 and s[58]+s[7] == 79, n
+        # The first blow misses in midair. The next connects after landing.
+        expected = {3428:(11,20), 3440:(1,20), 3508:(10,20), 3520:(11,19)}
+        if n in expected:
+            assert (s[60],s[182]) == expected[n], n
             seen.add(n)
 
     mgba.run(image,steps+["16 input","6 input A","140 input"],probe=observe)
-    assert len(seen) == 101
+    assert len(seen) == 4
 
 
 def retap_direction(lines, state):
@@ -2322,6 +2368,7 @@ if __name__ == "__main__":
     parser.add_argument("--matrix",type=Path,help="Also test grayscale and diagnostic GBA copies")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--roof21",action="store_true",help="Cold boot Normal Robin and fight on the Level 2 rooftop")
+    mode.add_argument("--upper",action="store_true",help="Check patrols above the stairs and after the lift")
     mode.add_argument("--stage2",action="store_true",help="Play through the interior and enter Stage 2")
     mode.add_argument("--stairs",action="store_true",help="Throw and climb after the tunnel instead of waiting")
     mode.add_argument("--throws",action="store_true",help="Hold Right across the Stage 2 reveal and throw twice")
@@ -2335,16 +2382,19 @@ if __name__ == "__main__":
     mode.add_argument("--street",action="store_true",help="Cold boot the unmodified GBA and reach Stage 2 on Easy")
     parser.add_argument("--robin",action="store_true",help="Choose Robin at each hero screen during --campaign, --normal, --hard or --nightmare")
     args = parser.parse_args()
-    if args.roof21:
+    if args.roof21 or args.upper:
         if not args.candidate:
-            parser.error("--roof21 requires --candidate")
+            parser.error("--roof21 and --upper require --candidate")
         from check_guards import presets
         from check_palette_frames import DIAGNOSTIC
         colors = dict(presets(args.candidate/"gamecom2gba.exe"),diagnostic=DIAGNOSTIC)
         for key in (("original","grayscale","diagnostic") if args.matrix else ("original",)):
             folder = args.candidate if key=="original" else args.matrix/key
-            street_clear((folder/"batman-robin.gba").read_bytes(),colors=colors[key],
-                         normal=True,robin=True,roof=True)
+            image = (folder/"batman-robin.gba").read_bytes()
+            if args.upper:
+                upper_patrols(image,colors[key])
+            else:
+                street_clear(image,colors=colors[key],normal=True,robin=True,roof=True)
         sys.exit(0)
     if args.robin and not (args.campaign or args.normal or args.hard or args.nightmare):
         parser.error("--robin requires --campaign, --normal, --hard or --nightmare")

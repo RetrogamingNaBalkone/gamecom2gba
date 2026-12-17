@@ -313,13 +313,13 @@ but the rear slot remains available here. Normal requires 25 defeats
 in the second area.
 
 The museum diagnostics position the hero directly in Stage 2.
-At camera Y Р Р†РІвЂљВ¬РІР‚в„ў5 the cartridge compares FFFB as unsigned at 26:6748.
+At camera Y -5 the cartridge compares FFFB as unsigned at 26:6748.
 Patrol F8F0 at (2600,79) stayed out of the active list with its timer
-unchanged for 20 updates. It resumed at camera Y 0. The earlier GBA
-build hid the sprite but continued combat. In `check_exit.py --gallery`,
-Batman jumps at X 2620 on floor 109. The guard must stay in pose 10
-with timer 2 through refresh 3526. Restoring the camera to zero
-resumes the attack and costs one HP at 3532.
+unchanged for 20 updates. It resumed at camera Y 0. The GBA port
+deliberately stops the camera at row zero so the patrol remains visible
+and active. In `check_exit.py --gallery`, Batman jumps at X 2620 on
+floor 109. The guard misses him in midair at refresh 3428 and hits
+him after he lands at 3520, reducing health from 20 to 19.
 
 ### Gallery object FA31
 
@@ -1566,4 +1566,24 @@ sides. Health goes from 19 to 18 to 17. The route and all 48 general
 frame checks passed with original, grayscale and diagnostic palettes.
 US BIOS build, 3,337,208 bytes, SHA-256
 `6f2d6d2b6b2d354727a14b6f20522cf6f1ba39fe2cf8c1fa4cb4990ac84c9058`.
+Physical GBA untested.
+
+### Upper platforms on Levels 1 and 2
+
+Run `py scripts/batman-robin/check_exit.py --candidate dist --matrix dist --upper`.
+The Nightmare Batman route redirects Continue to the room above the
+stairs (section 2) or the walkway after the lift (section 7). From
+there it uses the hook and directional input. On the US cartridge
+in Tigerbyte, the camera reached -5 above the stairs and -5 and -7
+on the walkway. The previous GBA build also reached -5 at step 738
+above the stairs. An invisible guard hit Batman at step 893.
+
+Every jump and hook now stops the upward pan at row zero. The hero
+continues the remaining ascent within the viewport. Six LCD checks
+cover both climbs and the hit that takes Batman from 16 to 15 HP.
+Separate mGBA diagnostics placed Batman at nine museum positions
+and beside all six upper walkway patrols. The camera stayed at or
+below the top edge in every case. The US external BIOS build shrank
+from 3,337,208 to 3,337,204 bytes. SHA-256
+`3790b4e662e5f0a78fd0681c4d1710e8366ca4fca4036cfaad976c9986d9685b`.
 Physical GBA untested.

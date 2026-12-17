@@ -1675,10 +1675,9 @@ static void ascend(StreetState *st, int dy) {
     // At the roof the cartridge can wrap C6:C7 to FFFB, exposing
     // unrelated graphics. Keep the world anchor but clamp the viewport.
     int pan = top-dy < 10 && (st->section == 1 ? tunnel_hook && st->view_y == 239 : st->view_y > 0) ? dy : 0;
-    // On the Level 2 street a hook can pan from 1 to -9. The patrols
-    // still attack there, but street_frame would omit their sprites.
-    if ((st->section == 0 || st->section == 5 || st->section == 13) && pan > st->view_y)
-        pan = st->view_y;
+    // A hook or jump can cross row zero in one step on any upper
+    // platform. A negative view hides patrols even during combat.
+    if (pan > st->view_y) pan = st->view_y;
     if (pan) camera_y(st,-pan);
     st->y -= dy-pan;
 }
