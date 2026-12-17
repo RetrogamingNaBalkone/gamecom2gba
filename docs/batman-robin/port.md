@@ -1514,3 +1514,27 @@ those unrelated nibbles to preserve playback and game timing.
 The opening edges remain at 377, 892, 902 and 1414. All five
 confirmations on the again route remain within 0.05 refresh of
 cartridge duration. Physical GBA and game.com audio remain unverified.
+
+### First street rooftop after 0.5.0 (#8)
+
+On the US roof-get tape the double jump at 3577 takes the original
+camera to FFFB at 3606. The unsigned check at 26:6748 removes the
+guard at (264,43) from the active list. Older builds corrected only the
+background. The first street now stops the camera at row zero and
+applies the remaining ascent to the hero, preserving world height.
+Other stages retain their previous rules.
+
+In check_guards.py the unmodified cartridge still verifies the old
+pickup route. A separate Tigerbyte diagnostic bounds the camera at
+21:649C and adjusts CE by the overshoot. In mGBA and that diagnostic
+the guard advances to (238,43), and health drops from 17 to 16 by
+3695. At 3654 the positions differ by two pixels. GBA image hashes
+cover five samples through 3740. To reach the pickup now, replace
+the final ten idle frames before walking right with three six-frame
+B presses separated by 25 frames, then wait 58 frames. At 3850
+Batman has 17 HP and 20 rounds. The earlier unopposed pickup and
+fall timings above apply only to the old build.
+
+Tested US BIOS ROM SHA-256
+`2d4337e88711ee1a2daaab7c1b2413537285c3f078a70bb9d15bd97167849f17`
+in silent emulators. No physical GBA test.

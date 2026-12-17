@@ -49,11 +49,11 @@ ROUTES = {
 # comparison after the wrap, but check the corrected GBA background
 # against its own snapshots instead of the cartridge's stray graphics.
 ROOF = {
-    3654: "98ce50e4707aff636ab45d5799837266b312248eae6749dab2093c209d822ddd",
-    3695: "37a557d1fcadfe55e4d2e42938fc289398ba3ad1a6e7191de353e6378a864087",
-    3704: "5eb9b61807da46fe97f312577c1309d4627bf76b5390c5860e2d95de4b7dd53b",
-    3712: "abb66f8abf79b3e8ed8325abc947e6ec4d98026d7d87608cb12e90f329dc0953",
-    3740: "0c0ef05b25611f96a106e0ef0cc305b4f5cab8d5989ecb9b384b3f6e6731d0a7",
+    3654: "2d535bcba14b6a4e7c38432f48317462910b8ec85f18fe44557e1f36f0e20c8b",
+    3695: "a392dc71997927686a2a8a9c784ffa9ba78316e02d30dbddeb06396c70269d92",
+    3704: "533c54f3bf45dd6290587f28e5dbcc4583578f8e64fa5f758de78a308ec71261",
+    3712: "99e00b32ede54de097b14fec508f12394eb76493bafe7fa9fd72c24275ce1d6c",
+    3740: "99e00b32ede54de097b14fec508f12394eb76493bafe7fa9fd72c24275ce1d6c",
 }
 
 
@@ -174,8 +174,7 @@ def compare(rom, lut, name, expected, limit):
                     assert ram[0xc6:0xc8] == b"\xff\xfb"
                     assert ram[0x208] & 31 == (20 if n >= 3712 else 10)
                     assert ram[0x2e2] == int(n >= 3712)
-                    roof[n] = (*struct.unpack_from(">HH",ram,0x2b0),ram[0xcc],
-                               ram[0x208]&31,ram[0x21e]==0x81,ram[0x2e2])
+                    roof[n] = None
                 continue
             samples.add(frame)
             with Image.open(path) as image:
@@ -184,6 +183,22 @@ def compare(rom, lut, name, expected, limit):
         if out.exists():
             shutil.rmtree(out)
     assert types == expected, (name,types)
+    if roof:
+        # Keep the unmodified cartridge checks above. Isolate the camera
+        # fix in a second run to compare patrol position and contact.
+        try:
+            steps = [" ".join([n, label if i >= len(tape)-180 else "input", *keys])
+                     for i,(n,label,*keys) in enumerate(map(str.split,tape))]
+            replay_cart.replay(steps,out,roof_camera=True)
+            for path in out.glob("*.ram"):
+                n = int(path.name[:6])
+                if n in roof:
+                    ram = path.read_bytes()
+                    assert ram[0xc6:0xc8] == bytes(2)
+                    roof[n] = (*struct.unpack_from(">HH",ram,0x28ff),ram[0x2c0])
+        finally:
+            if out.exists():
+                shutil.rmtree(out)
     protection = protection_frames(tape) if name=="life" else None
     protected = {}
 
@@ -224,14 +239,14 @@ def compare(rom, lut, name, expected, limit):
             return
         # Locate StreetState by the view, floor and falling flag in IWRAM.
         data = ctypes.string_at(memory[0x03000000],0x7e00)
-        marker = struct.pack("<3i",-5,74,0)
+        marker = struct.pack("<3i",0,74,0)
         assert data.count(marker) == 1
         start = data.index(marker)-28
-        x,y,_,camera,action = struct.unpack_from("<5i",data,start)
-        ammo = struct.unpack_from("<I",data,start+760)[0]
-        broken = struct.unpack_from("<I",data,start+916)[0]
-        taken = struct.unpack_from("<I",data,start+832)[0]
-        assert (camera+x,y-5,action,ammo,broken,bool(taken&128)) == roof[n], (n,roof[n])
+        guard = start+48+7*36
+        x,y,_,pose = struct.unpack_from("<4i",data,guard)
+        hp = struct.unpack_from("<I",data,start+182*4)[0]
+        gx,gy,health = roof[n]
+        assert pose and abs(x-gx)<=2 and (y,hp)==(gy,health), (n,x,y,hp,roof[n])
         verified.add(n)
 
     mgba.run(rom, skip_intro()+batman_tape(name),
@@ -248,6 +263,19 @@ def compare(rom, lut, name, expected, limit):
         candidate = [(n,a) for n,a in candidate if n not in protected]
     if name == "roof-get":
         assert verified == set(ROOF)
+        # Three punches before the final walk clear the now active guard.
+        route = skip_intro()+batman_tape(name)
+        assert route[-118:] == ["1 up"]*10 + route[-108:]
+        route[-118:-108] = ["6 input B","25 input"]*2+["6 input B","58 input"]
+        pickups = []
+        def check_pickup(f,memory):
+            if f+1668 == 3850:
+                data = ctypes.string_at(memory[0x03000000],0x7e00)
+                start = data.index(struct.pack("<3i",0,74,0))-28
+                s = struct.unpack_from("<230i",data,start)
+                pickups.append((s[78],s[182],s[190],s[208]&128,s[229]))
+        mgba.run(rom,route,probe=check_pickup)
+        assert pickups == [(0,17,20,128,1)], pickups
     assert len(candidate) == len(original), (name,len(candidate),len(original))
     offsets = []
     for (n, ref), (m, actual) in zip(original,candidate):

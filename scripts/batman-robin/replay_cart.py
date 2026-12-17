@@ -17,6 +17,14 @@ SHA256 = "30b889c30ede7f5994d96cf6a4cccbb5bc2b78864758f0a3ed5147555c768c47"
 BOOT = ["1200 input", "8 input @2,2", "670 input", "5 input A", "85 input"]
 
 
+def roof_camera_diagnostic(code):
+    # Limit only the camera store on the first street, after 21:6499.
+    anchor = "uint16_t at = c->pc;"
+    assert code.count(anchor) == 1
+    return code.replace(anchor,anchor+
+        " if (at==0x649c && rb(c,0x27)==0x21 && !rb(c,0xc8) && rw(c,4)>0x7fff) { wb(c,0xce,rb(c,0xce)+rw(c,4)); ww(c,4,0); }")
+
+
 def left_camera_diagnostic(code, section="rb(c,0xc8)==3"):
     """Test 21:643A with signed ADDW overflow cleared for the negative camera delta."""
     anchor = "alu16(c, op & 7, a2, rw(c, a1));"
@@ -456,7 +464,7 @@ def pickup_stock_diagnostic(code,stock):
 
 
 def replay(lines, output, dma=None, audio=False, *, watch_frames=None, stair_jump=False, stair_offset=0, tunnel_art=False, pickup_xy=None, effects=False, scores=False, dac=False, wave_effect=None, opening=False, license_card=False, target_xy=None, pickup_stock=None,
-           fixture_id=None, fixture_xy=None, first_quota=None, first_limit=None, left_camera=False, vault=False, lift=False, falling_guard=False, upper=False, reward=None, token=None, grille=None, vines=False, boss=False, aim=False, yard=False, ledge=False, cover=False, cliff=False, finale=False, ray=False, shards=False, loss_section=None, loss_ammo=3, aim_loss=False, vine_return=False, vine_mouth=False, guard_clock=False, double_hit=False):
+           fixture_id=None, fixture_xy=None, first_quota=None, first_limit=None, roof_camera=False, left_camera=False, vault=False, lift=False, falling_guard=False, upper=False, reward=None, token=None, grille=None, vines=False, boss=False, aim=False, yard=False, ledge=False, cover=False, cliff=False, finale=False, ray=False, shards=False, loss_section=None, loss_ammo=3, aim_loss=False, vine_return=False, vine_mouth=False, guard_clock=False, double_hit=False):
     prefix = BOOT[:3] if opening else BOOT
     if license_card:
         # Keep the BIOS selection, then stop before the first column transfer.
@@ -484,7 +492,7 @@ def replay(lines, output, dma=None, audio=False, *, watch_frames=None, stair_jum
                  (token is not None,lambda code: token_diagnostic(code,token)),
                  (reward is not None,lambda code: reward_diagnostic(code,reward)),
                  (falling_guard,falling_guard_diagnostic),(lift,lift_diagnostic),(tunnel_art,tunnel_art_diagnostic),
-                 (vault,vault_diagnostic),(left_camera,left_camera_diagnostic)) if enabled]
+                 (roof_camera,roof_camera_diagnostic),(vault,vault_diagnostic),(left_camera,left_camera_diagnostic)) if enabled]
         if len(hooks) > 1:
             raise ValueError("Select one cartridge diagnostic")
         exe, bios, cart = prepare_capture(stage, bool(dma), hooks[0] if hooks else None)
