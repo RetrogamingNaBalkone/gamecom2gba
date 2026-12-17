@@ -1538,3 +1538,32 @@ fall timings above apply only to the old build.
 Tested US BIOS ROM SHA-256
 `2d4337e88711ee1a2daaab7c1b2413537285c3f078a70bb9d15bd97167849f17`
 in silent emulators. No physical GBA test.
+
+### Level 2 Stage 1 rooftop patrols
+
+Run `py scripts/batman-robin/check_exit.py --candidate dist --matrix dist --roof21`.
+The silent mGBA route starts cold on Normal as Robin, clears the vault,
+keeps the default hook at the next equipment screen and starts climbing
+at X 588. From floor 153 the hook moved the camera from 1 to -9.
+The old build (`2d4337e88711ee1a2daaab7c1b2413537285c3f078a70bb9d15bd97167849f17`)
+fails at route step 470. It hid both rooftop guards while continuing
+to run their attacks. At step 648 Robin had lost health to an invisible
+attacker on floor 73.
+
+A separate US Tigerbyte diagnostic redirected Continue to section 5.
+At 26:615E it positioned Robin at (643,119) on floor 153 with camera
+(511,11). With the hook selected, holding B for 30 refreshes moved
+C6:C7 from 0001 to FFF7 between frames 9035 and 9047. The unsigned
+test at 26:6748 excludes the patrols there. F8E2 stopped advancing
+and the scenery wrapped. This was a targeted cartridge test, not a
+full replay of the GBA campaign.
+
+The port bounds the pan at row zero on this street. Near the end of
+the hook the visible guards can now block lateral movement. Robin
+lands between them at X 645 instead of passing through to X 711.
+Seven LCD checks cover the ascent, landing and attacks from both
+sides. Health goes from 19 to 18 to 17. The route and all 48 general
+frame checks passed with original, grayscale and diagnostic palettes.
+US BIOS build, 3,337,208 bytes, SHA-256
+`6f2d6d2b6b2d354727a14b6f20522cf6f1ba39fe2cf8c1fa4cb4990ac84c9058`.
+Physical GBA untested.

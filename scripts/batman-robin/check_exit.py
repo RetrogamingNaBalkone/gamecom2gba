@@ -1,6 +1,7 @@
 """Compare Level 1 routes, including a separate Stage 2 camera diagnostic."""
 from batman_boot import skip_intro
 import argparse
+import sys
 import ctypes
 from pathlib import Path
 from shutil import rmtree
@@ -932,7 +933,7 @@ def campaign_bosses(state,edge=False,life=False):
     yield "1850 input"
 
 
-def open_vault(state,lift=False,campaign=False,edge=False):
+def open_vault(state,lift=False,campaign=False,edge=False,roof=False):
     # Ice changes the approach. Split the lock strikes into two combos
     # and keep the Level 2 actor and spawn phases of the reference runs.
     robin = state()[178]
@@ -1022,7 +1023,10 @@ def open_vault(state,lift=False,campaign=False,edge=False):
     elif edge or lift:
         yield f"{hero_wait+13} input"
     yield from ["5 input A","40 input"]
-    if campaign:
+    if roof:
+        # Confirm with no selection to keep the hook in slot two.
+        yield from ["5 input UP","24 input"]
+    elif campaign:
         # Choose slots 1 and 4 for separate ammunition reserves.
         yield from ["2 input A","2 input"]+["2 input UP","2 input"]*3
         yield from ["2 input A","2 input","2 input DOWN","2 input","2 input DOWN","3 input"]
@@ -1115,6 +1119,31 @@ def jump_guard(s,x,key):
         if s[4] in (54,55) and 0 <= s[174]-x <= 40:
             return "RIGHT B"
     return key
+
+
+def street_roof(state):
+    """Normal Robin, hook up the building at X 588 and fight on floor 73."""
+    for line in campaign_lift(state,27):
+        s = state()
+        if s[0]+s[3] >= 588:
+            break
+        yield line
+    assert (s[237],s[0]+s[3],s[181]) == (5,588,6)
+    yield from ["12 input","6 input L","15 input","30 input R"]
+    for i in range(650):
+        s = state()
+        assert s[7] >= 0, (i,s[7])
+        if i == 468:
+            assert (s[7],s[8],s[4]) == (1,153,30)
+        if 480 <= i <= 648:
+            assert s[7] == 0 and s[42] and s[60], (i,s[7],s[42],s[60])
+        if i in (528,540,576,588):
+            hp = {528:19,540:18,576:18,588:17}[i]
+            assert s[182] == hp, (i,s[182])
+            if i >= 540:
+                assert s[8] == 73
+        key = " R" if i<450 and i%24==4 else " B" if i>=555 and i%22==0 else ""
+        yield "1 input"+key
 
 
 def campaign_lift(state,reach,edge=False):
@@ -1443,7 +1472,7 @@ def jump_gallery(state):
             assert stairs == STAIR_JUMP, stairs
 
 
-def campaign_gallery(state,edge=False,normal=False):
+def campaign_gallery(state,edge=False,normal=False,roof=False):
     hard = state()[179] == 2
     nightmare = state()[179] == 3
     yield from jump_gallery(state)
@@ -1511,7 +1540,7 @@ def campaign_gallery(state,edge=False,normal=False):
                     assert (state()[237],state()[0]+state()[3],state()[205]) == (4,168,100500)
                 yield from ["490 input","6 input A","179 input"]
                 assert (state()[237],state()[232],state()[182],state()[205]) == (4,3,20,0)
-            yield from open_vault(state,campaign=True)
+            yield from open_vault(state,campaign=True,roof=roof)
             assert state()[237] == 5
             return
         assert (s[237],s[232],s[182],s[234]) == (4,1,5 if robin else 3,0)
@@ -1650,7 +1679,7 @@ NIGHTMARE_STREET = (
 )
 
 
-def street_clear(image, campaign=False, reference=None, colors=None, edge=False, robin=False, reward=None, normal=False, inventory=False, lift_reference=None, hard=False, nightmare=False):
+def street_clear(image, campaign=False, reference=None, colors=None, edge=False, robin=False, reward=None, normal=False, inventory=False, lift_reference=None, hard=False, nightmare=False, roof=False):
     """Use only controller input on the unchanged GBA image from cold boot."""
     from check_guards import mgba
     from check_palette_frames import batman_tape
@@ -1930,7 +1959,10 @@ def street_clear(image, campaign=False, reference=None, colors=None, edge=False,
                 yield "21 input"
             # Keep the regular Easy approach for the throw test. The
             # single-item route reached the boss with only one HP.
-            yield from campaign_gallery(lambda:state,normal=normal)
+            yield from campaign_gallery(lambda:state,normal=normal,roof=roof)
+            if roof:
+                yield from street_roof(lambda:state)
+                return
             if hard:
                 yield from campaign_lift(lambda:state,27)
                 yield "1 input RIGHT"
@@ -1995,7 +2027,21 @@ def street_clear(image, campaign=False, reference=None, colors=None, edge=False,
             1694:(2,20,"921ef7cc9030a616b59631d3943f5a951bd8c9a5e772ceb898ff19cdf13a8ce8"),
         }
 
+        # Visible patrols during the hook, landing and both attack directions.
+        roof_frames = {
+            37225:"6eb2eff0d1a11d4849ff805a41f9a0e3b73521d48473c99114f1ca6158819065",
+            37237:"971d7690823dbfd0d81f6a133debef1d52dc2023b9b0e1d03c36279f99183e8a",
+            37285:"350211915a2b818dba2443eb6266e8c297b8e9588c3586afa6e316c18e185e88",
+            37291:"b38ce9adddcb1388a66411f7c2fc4d36e72c3a7cb631546cce720917f2489fc0",
+            37297:"7ada7fa9d29c9dde109f1cfb1768b23fe854393f5b694a7219b4492e1f3f8aa6",
+            37333:"4991094791aa5b8785adffc147019fcf3b1afa44132fee15f38d7dcdd996c613",
+            37345:"cb1957de5e9e2e7d82b231e67116199bab15f1db7fe5d728ec342c8288cd1106",
+        } if roof else {}
+
         def capture(frame,video):
+            if frame in roof_frames:
+                lcd = lut[np.frombuffer(video[2],"<u2").reshape(160,240)[:,20:220]]
+                assert sha256(lcd.tobytes()).hexdigest() == roof_frames.pop(frame), frame
             check_batman_bezel(frame,np.frombuffer(video[2],"<u2").reshape(160,240))
             if difficulty_easy_batman and state and state[237]==0 and state[3] in cars:
                 x,width,digest = cars.pop(state[3])
@@ -2016,6 +2062,10 @@ def street_clear(image, campaign=False, reference=None, colors=None, edge=False,
 
         difficulty_easy_batman = not (robin or normal or hard or nightmare)
         mgba.run(image,controls,probe=observe,video_probe=capture)
+        if roof:
+            assert not roof_frames, sorted(roof_frames)
+            print("Level 2 rooftop patrols visible through the hook and both hits")
+            return
         if difficulty_easy_batman:
             assert not cars, sorted(cars)
         if normal and robin:
@@ -2271,6 +2321,7 @@ if __name__ == "__main__":
     parser.add_argument("--candidate",type=Path,help="Directory with converter and original-palette GBA")
     parser.add_argument("--matrix",type=Path,help="Also test grayscale and diagnostic GBA copies")
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--roof21",action="store_true",help="Cold boot Normal Robin and fight on the Level 2 rooftop")
     mode.add_argument("--stage2",action="store_true",help="Play through the interior and enter Stage 2")
     mode.add_argument("--stairs",action="store_true",help="Throw and climb after the tunnel instead of waiting")
     mode.add_argument("--throws",action="store_true",help="Hold Right across the Stage 2 reveal and throw twice")
@@ -2284,6 +2335,17 @@ if __name__ == "__main__":
     mode.add_argument("--street",action="store_true",help="Cold boot the unmodified GBA and reach Stage 2 on Easy")
     parser.add_argument("--robin",action="store_true",help="Choose Robin at each hero screen during --campaign, --normal, --hard or --nightmare")
     args = parser.parse_args()
+    if args.roof21:
+        if not args.candidate:
+            parser.error("--roof21 requires --candidate")
+        from check_guards import presets
+        from check_palette_frames import DIAGNOSTIC
+        colors = dict(presets(args.candidate/"gamecom2gba.exe"),diagnostic=DIAGNOSTIC)
+        for key in (("original","grayscale","diagnostic") if args.matrix else ("original",)):
+            folder = args.candidate if key=="original" else args.matrix/key
+            street_clear((folder/"batman-robin.gba").read_bytes(),colors=colors[key],
+                         normal=True,robin=True,roof=True)
+        sys.exit(0)
     if args.robin and not (args.campaign or args.normal or args.hard or args.nightmare):
         parser.error("--robin requires --campaign, --normal, --hard or --nightmare")
     if args.throws or args.gallery:
