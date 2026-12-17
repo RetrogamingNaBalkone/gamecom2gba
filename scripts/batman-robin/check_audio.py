@@ -174,7 +174,7 @@ def check_wave(pcm,offset,waves,j):
     dc = np.interp((np.arange(32)+.5)*631,[0,680,1306,21503],values)
     packed = np.frombuffer(record,"u1",32,1).astype(int)
     a,b = (((packed[:,None]>>[0,4])&15)-8).reshape(2,32)
-    divisor = 10.5 if len(pcm) == 128*32 else 5.25
+    divisor = 10.5 if len(pcm) in (156*32,128*32) else 5.25
     expected = np.rint((31*a+2*b+4*(dc-128))/divisor)
     assert np.array_equal(pcm[offset:offset+32],expected+128), (frame,offset)
 
@@ -223,7 +223,7 @@ def check_wave_output(rom,base,offsets):
         print("Wave effect",effect,count,"refills, PCM correlation",round(score,4),
               "RMS cartridge / GBA",round(source,5),round(level,5),
               "GBA peak",int(np.max(np.abs(converted.astype(int)))))
-        if effect == 19:
+        if effect in (8,19):
             assert .15 < level < .17
         assert score > minimum, (effect,score)
 

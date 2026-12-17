@@ -59,8 +59,8 @@ internal sealed partial class BatmanConversion
                 int p = 256*Word(ptr)+cart[ptr+2];
                 int blocks = id == 2 ? 54 : id == 8 ? 156 : id == 19 ? 128 : 0;
                 if (blocks != 0) {
-                    // Leave room for the street score under the heroes' damage cry.
-                    double divisor = id == 19 ? 10.5 : 5.25;
+                    // Leave room for the street score under throws and damage cries.
+                    double divisor = id == 8 || id == 19 ? 10.5 : 5.25;
                     output.Write(blocks*32);
                     for (int n = 0; n < blocks*32; ++n) {
                         int record = p+34*(n/32), shift = (n&1)*4;
