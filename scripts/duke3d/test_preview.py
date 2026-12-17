@@ -937,7 +937,10 @@ def main():
     for left in (2,4):
         screen,pos,_=visit(detour+f" B2 F6 B F9 L{left}")
         assert pos==(8,10-left,8)
-        assert all(screen[y*240+x+20]==colors[3] for y in range(37) for x in range(200)) == (left==4)
+        # Both views expose the same wall texture without panel 26:803C.
+        top=bytes({27:252,13:126,1:63,0:0}[screen[y*240+x+20][0]]
+                  for y in range(37) for x in range(200))
+        assert hashlib.sha256(top).hexdigest()=="48f020384685988cd5a199583fbaf56faccfcc0b87fca608ba395e14cc3a3136"
         exit_walls[f"exit_wall_{left}"]=screen
     finish=detour+" B2 F6 B F9 L8 B"
     # The exit press is held for four frames with a sixteen-frame release in
@@ -1188,6 +1191,9 @@ def main():
         shades = {0:colors[3], 63:colors[2], 126:colors[1], 252:colors[0]}
         for y in range(150):
             for x in range(200):
+                if button in exit_walls and y<37 and (button=="exit_wall_4" or x<10):
+                    assert image[y*200+x]==0
+                    continue
                 # On entering room 1 the original overlays page 4a at the left edge.
                 if button == "entered" and x < 31 and 22 <= y < 80:
                     continue

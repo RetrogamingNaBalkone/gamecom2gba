@@ -31,15 +31,15 @@ The tests compare ZIP and raw cartridge inputs, check that an unsupported ROM le
 
 ## Rendering and timing
 
-The Duke runtime draws walls and the bezel on BG0, doors on BG1, and scenery on BG2. It draws pickups, enemies, and weapon frames with hardware sprites. The converter shares pixel rows across the graphics. During play, the runtime updates changed groups of three background tiles. A hardware timer drives movement and weapon cadence independently of redraws. The palette follows the game.com LCD mode and the bezel lettering was redrawn from the original console. [GBA runtime](../../gba/duke3d/duke.c) · [MAME video driver](https://github.com/mamedev/mame/blob/master/src/mame/tiger/gamecom_v.cpp) · [Bezel reference](https://www.zaonce.com/images/consoles/game.com.png) · [Console photograph](https://commons.wikimedia.org/wiki/File:Tiger-Game-Com-FL.jpg)
+The Duke runtime draws walls and the bezel on BG0, doors on BG1, and scenery on BG2. It draws pickups, enemies, and weapon frames with hardware sprites. The converter shares pixel rows across the graphics. During play, the runtime updates changed groups of three background tiles. A hardware timer drives movement and weapon cadence independently of redraws. The palette follows the game.com LCD mode and the bezel lettering was redrawn from the original console. [GBA runtime](../../gba/duke3d/duke.c) В· [MAME video driver](https://github.com/mamedev/mame/blob/master/src/mame/tiger/gamecom_v.cpp) В· [Bezel reference](https://www.zaonce.com/images/consoles/game.com.png) В· [Console photograph](https://commons.wikimedia.org/wiki/File:Tiger-Game-Com-FL.jpg)
 
-On the original opening street, the reference measured 16–17 display intervals between pistol shots and 78 across a reload. In the one-step-forward combat replay, both versions matched the damage from all 11 hits and the 50-frame interval between the first two hits. The first GBA hit arrived nine frames later in that replay. The port has also been checked on physical GBA hardware.
+On the original opening street, the reference measured 16вЂ“17 display intervals between pistol shots and 78 across a reload. In the one-step-forward combat replay, both versions matched the damage from all 11 hits and the 50-frame interval between the first two hits. The first GBA hit arrived nine frames later in that replay. The port has also been checked on physical GBA hardware.
 
 ### Damage flash (issue #3)
 
-Start a new game with the default episode and skill, skip the level card and stand still. In Tigerbyte, the first strike (`22:649D`, damage calculation at `22:6B3E`) takes health from 100 to 91 at frame 4667. At 4668 the cartridge copies the entire 200×160 display to the other VRAM page and back with DMA palette `90` on both passes. Each pass maps shade indices to `0,0,1,2`. Together they produce `0,0,0,1`. Normal drawing resumes at 4693. Picking up armor gives the same 25-frame effect at 4456–4480 (95 health, 96 armor). The two simultaneous hits at 5372 produce one flash. The fatal pair at 5473 produces none.
+Start a new game with the default episode and skill, skip the level card and stand still. In Tigerbyte, the first strike (`22:649D`, damage calculation at `22:6B3E`) takes health from 100 to 91 at frame 4667. At 4668 the cartridge copies the entire 200Г—160 display to the other VRAM page and back with DMA palette `90` on both passes. Each pass maps shade indices to `0,0,1,2`. Together they produce `0,0,0,1`. Normal drawing resumes at 4693. Picking up armor gives the same 25-frame effect at 4456вЂ“4480 (95 health, 96 armor). The two simultaneous hits at 5372 produce one flash. The fatal pair at 5473 produces none.
 
-The GBA runtime remaps BG and OBJ colors during VBlank. It leaves transparency and both side strips intact. In the mGBA gameplay replay, health drops at frame 461 and the flash is visible at 463–487. The previous build kept all four shades. The test in `scripts/check_palette_frames.py` checks both campaigns with the original, grayscale and diagnostic palettes. Physical GBA verification of this effect is pending.
+The GBA runtime remaps BG and OBJ colors during VBlank. It leaves transparency and both side strips intact. In the mGBA gameplay replay, health drops at frame 461 and the flash is visible at 463вЂ“487. The previous build kept all four shades. The test in `scripts/check_palette_frames.py` checks both campaigns with the original, grayscale and diagnostic palettes. Physical GBA verification of this effect is pending.
 
 ## Inspect the original cartridge in Ghidra
 
@@ -79,14 +79,21 @@ lanes 4 through 7.
 Room 27:831A selects scenery set 3. At 22:608F the distance table
 79E1 selects variant zero for distance four. The records at
 28:92A5, 92C3, 92DB and 92E7 place copies of 26:803C at X values
-?76, 5, 86 and 167 on lane 6. The 81 by 37 source rectangle at
-(105,214) on page 3C is solid black. The original overlays it on
-the wall, so the GBA keeps that layer. The reference test compares
-the top 150 rows, including the strip and the wall below it, against
-fresh silent Tigerbyte captures at lanes 6 and 8 in mGBA.
-The tested 12-map ROM has SHA-256
-`c7afc80cb2a507a4951fb24134b8921b209a948586d60e45573f856f106da7b7`.
-The 15-map build
-`8090bfe775bc2a851447d05702aa0df05e1d246aedaaa3389342f343543dd667`
-also matched those 30,000 pixels at lanes 4, 6 and 8.
-No physical GBA test.
+-76, 5, 86 and 167 on lane 6. The 81 by 37 source rectangle at
+(105,214) on page 3C is solid black. The cartridge draws it over
+the wall. Earlier builds reproduced the strip exactly.
+
+The port now omits 26:803C from the visible scenery in
+room 27:831A at depth 8 only. Collision tests retain the cartridge data.
+The regression test checks the exposed wall separately and compares
+all unaffected pixels in the first 150 rows with the original.
+At lanes 4 and 6 only 7,020 pixels change, all within rows 0 through
+36. At lane 8 only 330 pixels change in the leftmost 10 columns.
+Silent mGBA checks against Tigerbyte captures passed at all three
+positions in both campaigns with original, grayscale and diagnostic
+palettes. Physical GBA untested.
+
+Original palette SHA-256 hashes
+
+- 12 maps `a1e4a1af2d197ded51df4a5d3be6a532542b7452760bc011b35737dcb66e6694`
+- 15 maps `c944c9e826d6c87fd955ed012a9c64fcc1dfabfdcd6e4ccb960f8ec704379add`

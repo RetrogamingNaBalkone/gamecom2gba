@@ -105,6 +105,10 @@ internal sealed class Street
                 int x=Read(sceneryBank,record+2), flags=Read(sceneryBank,record+4);
                 if ((flags & 1)!=0) x-=256;
                 int descriptor=Word(sceneryBank,record);
+                // Hollywood Holocaust exit: leave the wall visible under
+                // the solid black 81x37 panel. Keep collision queries intact.
+                if (scene!=null && stageId==0x11 && room==0x831a &&
+                    depth==8 && distance==4 && descriptor==0x803c) continue;
                 if (bounds!=null) {
                     int left=Math.Max(0,x),right=Math.Min(200,x+Read(0x26,descriptor));
                     if (right>left) bounds.AddRange(new byte[]{(byte)distance,(byte)left,(byte)right,
