@@ -66,3 +66,27 @@ The script imports the cartridge's bank-switched startup window into `build/duke
 | `21:6D4D`, `70BF`, `712B` | Weapon damage, weapon cycling, and attack and reload frame tables. The boot reaches one cell and firearms reach four. |
 
 The [original cartridge findings](duke-nukem-3d-original-assets.md) cover the bonus maps and the digitized sound bank.
+
+### Hollywood Holocaust exit wall (issue #9)
+
+The 37 black rows to the right of the exit also appear on the US
+game.com cartridge. From a new game follow the test_preview route
+`R6 F8 B F R5 F9 L8 R8 F2 B2 F6 B F9`. Move left twice for lane 8
+or four times for lane 6 in room 8, depth 8. The wall is visible
+under a partial strip at lane 8. The strip spans all 200 pixels at
+lanes 4 through 7.
+
+Room 27:831A selects scenery set 3. At 22:608F the distance table
+79E1 selects variant zero for distance four. The records at
+28:92A5, 92C3, 92DB and 92E7 place copies of 26:803C at X values
+?76, 5, 86 and 167 on lane 6. The 81 by 37 source rectangle at
+(105,214) on page 3C is solid black. The original overlays it on
+the wall, so the GBA keeps that layer. The reference test compares
+the top 150 rows, including the strip and the wall below it, against
+fresh silent Tigerbyte captures at lanes 6 and 8 in mGBA.
+The tested 12-map ROM has SHA-256
+`c7afc80cb2a507a4951fb24134b8921b209a948586d60e45573f856f106da7b7`.
+The 15-map build
+`8090bfe775bc2a851447d05702aa0df05e1d246aedaaa3389342f343543dd667`
+also matched those 30,000 pixels at lanes 4, 6 and 8.
+No physical GBA test.

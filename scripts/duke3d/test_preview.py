@@ -884,6 +884,12 @@ def main():
                 "room=5 lane=1 depth=1 key=0")
             through_corridor=unlock+["29 fe ff fd","130 ff","25 fe","12 ff","120 fe",
                                       "12 ff","30 fe ff fd","120 ff","24 fe","12 ff"]
+            # Issue 9. The original overlays 26:803C at depth 8.
+            # Compare a complete strip and its right edge with the cartridge.
+            for left in (2,4):
+                reference_frames[f"exit_wall_{left}"]=verify_items(
+                    lobby_tape,through_corridor+["130 fe","12 ff",f"{16*left} fb","12 ff"],
+                    f"room=8 lane={10-left} depth=8 key=0")
             finish=through_corridor+["130 fe","12 ff","130 fb","12 ff","30 fe ff fd"]
             reference_frames["next_level"]=verify_items(
                 lobby_tape,finish+["540 ff"],"room=0 lane=4 depth=0 key=0")
@@ -927,6 +933,12 @@ def main():
     enter_corridor=detour+" B2 F2"
     corridor,inside,_=visit(enter_corridor)
     assert inside==(5,1,1)
+    exit_walls={}
+    for left in (2,4):
+        screen,pos,_=visit(detour+f" B2 F6 B F9 L{left}")
+        assert pos==(8,10-left,8)
+        assert all(screen[y*240+x+20]==colors[3] for y in range(37) for x in range(200)) == (left==4)
+        exit_walls[f"exit_wall_{left}"]=screen
     finish=detour+" B2 F6 B F9 L8 B"
     # The exit press is held for four frames with a sixteen-frame release in
     # drive(). Compare each of the visible emblem changes with the original LCD.
@@ -1160,6 +1172,8 @@ def main():
             current=entered
         elif button=="corridor":
             current=corridor
+        elif button in exit_walls:
+            current=exit_walls[button]
         elif button=="next_level":
             current=next_level
         elif button==4:
