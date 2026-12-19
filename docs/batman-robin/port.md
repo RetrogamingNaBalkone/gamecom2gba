@@ -6,7 +6,21 @@ Run `py scripts/batman-robin/check_fonts.py build/batman-robin/candidate --matri
 
 ## Verified build
 
-The Level 3 build (`dist/batman-robin.gba`) is 3337204 bytes. Its SHA-256 is `d6ae45a3b6caabd9be26bec8c50adbf1a7741763c3021f4a2ae905943c96aa74`. The US external BIOS was supplied for the original system fonts. The cartridge hash and the Ghidra import procedure are under [Cartridge research](#cartridge-research). Earlier hashes and routes in the research notes below refer to earlier builds.
+The street 1-1 pose fix (`dist/batman-robin.gba`, US external BIOS) is 3340564 bytes. Its SHA-256 is `047540ae161f4e15949e95271d67b390f20b19e121d968a6645f96ba42d972c9`. Jump kicks and recovery poses now start at the cartridge sprite anchor. When a running step changes the horizontal anchor, the new pose goes directly to its target. The last buffered stride before a kick uses the same camera as the hero.
+
+On the first street, the two background planes, projectiles and walking actors can move between game ticks. The display can take two more refreshes to reach a confirmed position. A hit immediately shows the tested positions. The poses, input polls and game clock keep their previous timing.
+
+Run `py scripts/batman-robin/check_motion.py build/batman-robin/smooth11/e219efe1.gba dist` with the unsmoothed lift build as the first argument. The test compares game state, audio, completed images and two cartridge encounters. Add `--poses` for the two-hero check of intermediate sprite coordinates. Intermediate images intentionally differ from the original full-frame sequence used by older visual tests. See [measurements](performance-2026-12-17.md) for the routes and remaining pauses. Physical GBA verification is pending.
+
+### Previous lift build
+
+The lift scroll build was 3337872 bytes. Its SHA-256 is `e219efe1a7dce715f07df09192f482601390d1153393d7dfbb4fa94d475e5ac2`. The US external BIOS was supplied for the original system fonts. The cartridge hash and the Ghidra import procedure are under [Cartridge research](#cartridge-research).
+
+Both Level 2 streets now load their two background layers over four refreshes behind the closed wipe. This keeps the audio buffers running. After the first guards drop into the elevator, the shaft scrolls one pixel at a time on a separate display clock. The cartridge moves it five pixels every five actor ticks. The port retains that schedule for the doors, stops and guard arrivals. The museum still requires a fresh direction press when the same direction was held at the previous exit.
+
+On the Easy Batman route, visible updates during the three moving fights rose from 14.4–15.9 to 23.8–24.3 per second. Fighter animation speed is unchanged. The repeated-punch timing still differs from the cartridge. See [measurements and remaining differences](performance-2026-12-17.md). Batman completed Easy and Normal in silent mGBA on original, grayscale and diagnostic palettes. Physical GBA verification is pending.
+
+### Previous Level 3 build
 
 The title and searchlight now take separate A presses. Holding A
 through the first 80 refreshes of the searchlight produces the same

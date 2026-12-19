@@ -590,6 +590,12 @@ def climb_wall():
 ROOM_HP = ([18,14,13],[18,13,12],[18,9,7],[18,12,19])
 
 
+def room_health(s):
+    # Easy Batman exits room 11 with 12 HP on both the pre-scroll
+    # 3790b4e6 image and the separate shaft clock build.
+    return [18,14,12] if not s[179] and not s[178] else ROOM_HP[s[179]]
+
+
 def check_room_damage(before,after):
     """Bank 2A calls 7CFB once per attacking slot, even during a flash."""
     hp = before[182]
@@ -655,8 +661,7 @@ def clear_rooms(state,expected=None):
         yield '1 input '+' '.join(buttons)
         check_room_damage(s,state())
 
-    difficulty = state()[179]
-    assert completed == (ROOM_HP[difficulty] if expected is None else expected), completed
+    assert completed == (room_health(state()) if expected is None else expected), completed
     yield "137 input"
     yield from climb_wall()
     assert state()[182] == (completed[-1]-3-robin) and state()[232] == lives
@@ -704,7 +709,7 @@ def finish_panels(state,lower_right=True):
 
 
 def robin_finale(state):
-    health = ROOM_HP[state()[179]][-1]-4
+    health = room_health(state())[-1]-4
     lives = state()[232]
     if state()[179] >= 2:
         yield "30 input" if state()[179] == 2 else "9 input"
@@ -755,7 +760,7 @@ def fight_final_boss(state,health,lives):
 
 def dodge_boss(state,health=None):
     lives = state()[232]
-    yield from fight_final_boss(state,ROOM_HP[state()[179]][-1]-3 if health is None else health,lives)
+    yield from fight_final_boss(state,room_health(state())[-1]-3 if health is None else health,lives)
     if health is None:
         yield from lower_panels(state)
     else:
@@ -1738,8 +1743,9 @@ def street_clear(image, campaign=False, reference=None, colors=None, edge=False,
     songs, wipes = [], []
     throws = []
 
+    last_bank = None
     def observe(frame, memory):
-        nonlocal offset, state
+        nonlocal offset, state, last_bank
         first = (1174 if robin else 978) if inventory else ((790 if normal else 951 if nightmare else 926)+195*robin)
         if frame < first:
             return
@@ -1752,7 +1758,11 @@ def street_clear(image, campaign=False, reference=None, colors=None, edge=False,
         # Read the StreetState structure. No writes to ROM or emulator RAM.
         targets = []
         before = state
-        state = unpack_from("<569i",ctypes.string_at(ram+offset,2276))
+        state = unpack_from("<618i",ctypes.string_at(ram+offset,2472))
+        bank = ctypes.c_uint32.from_address(memory[0x02000000]+672).value
+        if state[237] in (5,7) and state[3] == 0 and state[4] == 53:
+            assert bank != last_bank, ("street load missed audio swap",frame,state[237])
+        last_bank = bank
         if before and before[237]==state[237]<3 and state[6]!=before[6]:
             delta = state[205]-before[205]
             targets = list(defeat_awards(before,state))
@@ -2089,11 +2099,12 @@ def street_clear(image, campaign=False, reference=None, colors=None, edge=False,
                 lcd = lut[np.frombuffer(video[2],"<u2").reshape(160,240)[:,20:220]]
                 assert sha256(lcd.tobytes()).hexdigest() == roof_frames.pop(frame), frame
             check_batman_bezel(frame,np.frombuffer(video[2],"<u2").reshape(160,240))
-            if difficulty_easy_batman and state and state[237]==0 and state[3] in cars:
-                x,width,digest = cars.pop(state[3])
-                assert state[7] == 239
+            # Check each strip at the displayed camera position.
+            if difficulty_easy_batman and state and state[237]==0 and state[615] in cars:
+                x,width,digest = cars.pop(state[615])
+                assert state[616] == 239
                 car = lut[np.frombuffer(video[2],"<u2").reshape(160,240)[93:,20+x:20+x+width]]
-                assert sha256(car.tobytes()).hexdigest() == digest, (frame,state[3],x)
+                assert sha256(car.tobytes()).hexdigest() == digest, (frame,state[615],x)
             if (normal and robin and wipes and wipes[-1][0] == 6 and
                     153 <= frame-wipes[-1][1] <= 156 and len(resumed) < 4):
                 assert (state[237],state[178],state[182],state[232]) == (6,1,20,3)
@@ -2122,15 +2133,15 @@ def street_clear(image, campaign=False, reference=None, colors=None, edge=False,
         differences = [13113+i for i,f in enumerate(reference) if actual[start+i]!=f]
         assert not differences, (len(differences),differences[:12])
         print("Campaign ending, title reveal and signal matched",len(reference),"cartridge frames")
-        # Score IDs at 02CB on the cartridge. Keep menu themes between
-        # sections and the uninterrupted first-person theme at Level 3.
+        # Score IDs at 02CB. The port skips the equipment menu between
+        # rooms 10 and 11, so there is no intervening menu theme there.
         # 2A:6035 plays song 6 on loss. Normal Robin resumes in the lift.
         # Hard and Nightmare use the vault restart.
         # Both sections restart song 2.
         expected = list(range(13))
         themes = [
             (0,2),(1,3),(2,2),(2,1),(3,3),(4,2),(4,1),(5,3),
-            (6,2),(7,3),(8,2),(8,1),(9,1),(10,2),(10,1),(11,3),
+            (6,2),(7,3),(8,2),(8,1),(9,1),(10,2),(11,3),
             (11,1),(12,2),(12,1),(13,3),(13,5)]
         losses = [4] if nightmare or hard else [6] if normal else []
         for loss in losses:

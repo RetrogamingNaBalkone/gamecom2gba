@@ -1010,11 +1010,58 @@ def scenery_room(st, lcd, core):
     print("Room",room,len(records),"props, both heroes: edges, damage, debris and pickups")
 
 
+class LiftPacing:
+    """Measure the regular --lift route, including both closed street wipes."""
+    def __init__(self):
+        self.bank = self.previous = self.last_step = self.last_pixels = None
+        self.moving = False
+        self.steps = self.frames = self.updates = self.between_ticks = 0
+
+    def observe(self, frame, memory, base, state):
+        if state[237] not in (5,6,7):
+            return
+        bank = ctypes.c_uint32.from_address(memory[0x02000000]+672).value
+        assert bank != self.bank, ("missed audio swap",frame,state[237])
+        self.bank = bank
+        self.moving = False
+        if state[237] != 6:
+            return
+        y = ctypes.c_int.from_address(base+613*4).value
+        if state[236]:
+            assert y == state[206] and y in (964,484), (frame,y,state[206])
+        if self.previous:
+            old, tick = self.previous
+            if old != y and y < 1424:
+                assert old-y == 1, (frame,old,y)
+                if self.last_step is not None:
+                    assert frame-self.last_step in (3,4), (frame,self.last_step)
+                self.steps += 1
+                self.between_ticks += tick == state[6]
+                self.last_step = frame
+        if state[236]:
+            self.last_step = None
+        self.moving = 4 < y < 1424 and not state[236]
+        self.previous = y,state[6]
+
+    def video(self, pixels):
+        if self.moving:
+            self.frames += 1
+            self.updates += pixels != self.last_pixels
+        self.last_pixels = pixels
+
+    def check(self):
+        assert self.steps == 1420 and self.between_ticks > 700, (self.steps,self.between_ticks)
+        assert self.updates * 60 > 22 * self.frames, (self.updates,self.frames)
+        print("Moving lift:",self.updates,"updates in",self.frames,"refreshes,",
+              self.between_ticks,"shaft steps between actor ticks")
+
+
 def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=False,ledge=False,cover=False,cliff=False,finale=False,duo=False,room_loss=False,timeout=False,ray=False,shards=False,grille=None,token=None,reward=None,wall_loss=False,vine_return=False,vine_mouth=False,record_yard=None):
     image = shortened_image(path,lift,vines,ledge)
     lut = np.full(65536,255,dtype=np.uint8)
     lut[list(map(pixel,colors.split(",")))] = [4,2,1,0]
     offset = state = upper = opened = entrance = None
+    pacing = LiftPacing() if lift and not (vines or grille or token or reward) else None
     counts,locks,quota = set(),set(),set()
     plant_hp = set()
     cover_changes = []
@@ -1070,6 +1117,8 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
         if yard is SCENERY:
             live = (ctypes.c_int*602).from_address(ram+offset)
         state = unpack_from("<561i",ctypes.string_at(ram+offset,2244))
+        if pacing:
+            pacing.observe(frame,memory,ram+offset,state)
         if state[237] == 7 and upper is None:
             upper = n
             assert upper-opened == 6933, upper-opened
@@ -1300,6 +1349,8 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
 
     def capture(frame,video):
         nonlocal latest
+        if pacing:
+            pacing.video(video[2])
         if diagnostic:
             latest = lut[np.frombuffer(video[2],"<u2").reshape(160,240)[:,20:220]]
             assert 255 not in latest
@@ -1979,6 +2030,8 @@ def compare(out,path,colors,lift=False,vines=False,boss=False,aim=False,yard=Fal
         print("Matched",matched,"plant and snake samples")
         return
     if lift:
+        if pacing:
+            pacing.check()
         for n,delta in ((2604,887),(2614,899),(2632,917),(2650,932)):
             with Image.open(out/f"lift/{n:06}-view.png") as original:
                 assert np.array_equal(screens[opened+delta][26:],np.asarray(original)[26:]), n

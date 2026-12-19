@@ -845,6 +845,8 @@ def check_stride(builds):
                 start = frames[0][0]-1668
                 for name,rom,lut in builds:
                     actual,images = [],[]
+                    display, transfers = [], {}
+                    stop = start+len(frames)  # includes the initial standing image
                     anchors = set()
                     case = (name,robin,direction,delay)
                     def observe(n,memory):
@@ -856,17 +858,40 @@ def check_stride(builds):
                             raw = ctypes.string_at(base,0x7e00)
                             assert raw.count(marker)==1
                             observe.offset = raw.index(marker)
-                        st = (ctypes.c_int*574).from_address(base+observe.offset)
+                        st = (ctypes.c_int*618).from_address(base+observe.offset)
+                        if n>=stop and st[6]!=display[-1][0]:
+                            return
+                        # No projectiles on this route. OBJ 0 is the hero.
+                        y,x = unpack_from("<HH",ctypes.string_at(memory[0x07000000],4))
+                        display.append((st[6],st[578] or st[4],(x&511,y&255),st[617]))
                         if st[4]==10:
                             assert st[2] == left, case
                             anchors.add((st[572],st[573]))
                         record(actual,n-start,st[4],st[0]+st[3],st[1]+st[7])
                     def capture(n,video):
-                        if n>=start:
+                        if n>=start and n-start<len(display):
+                            # Compare the last refresh of each tick at its
+                            # source time, including interrupted idle ticks.
+                            tick = display[-1][0]
+                            first = transfers[tick][0] if tick in transfers else n-start
                             lcd = np.frombuffer(video[2],"<u2").reshape(160,240)[:,20:220]
-                            image(images,n-start,lut[lcd])
-                    mgba.run(rom,skip_intro()+steps+inputs("A","B"),
+                            transfers[tick] = first,lut[lcd]
+                    # Let the final recorded tick finish its display updates.
+                    mgba.run(rom,skip_intro()+steps+inputs("A","B")+["2 input"],
                              probe=observe,video_probe=capture)
+                    for first,lcd in transfers.values():
+                        image(images,first,lcd)
+                    for j,(tick,pose,point,leftover) in enumerate(display):
+                        if not j or not leftover or pose not in (10,54,55):
+                            continue
+                        end = j+leftover
+                        assert display[end][0]==tick, (case,j,tick)
+                        previous = display[j-1]
+                        target = display[end][2]
+                        if previous[1]!=pose:
+                            assert point==target, (case,j,pose,point,target)
+                        for a,b,c in zip(previous[2],point,target):
+                            assert min(a,c)<=b<=max(a,c), (case,j,pose,a,b,c)
                     # Pose 10, cartridge attack tables at 23:9E03 and 23:9E3A.
                     width,dy = (32,-14) if robin else (30,-4)
                     if left:
@@ -929,24 +954,43 @@ def check_walk(builds):
                 start,end = frames[0][0]-1668,frames[-1][0]-1668
                 for name,rom,lut in builds:
                     actual = []
+                    transfers, positions = {}, {}
                     case = (name,robin,route)
                     def observe(n,memory):
+                        if n<start:
+                            return
                         if n==start:
                             marker = pack("<4i",70,116 if robin else 109,0,0)
                             raw = ctypes.string_at(memory[0x03000000],0x7e00)
                             assert raw.count(marker)==1
                             observe.offset = raw.index(marker)
+                        st = (ctypes.c_int*9).from_address(memory[0x03000000]+observe.offset)
+                        observe.tick = st[6]
+                        if n<=end or st[6] in positions:
+                            y,x = unpack_from("<HH",ctypes.string_at(memory[0x07000000],4))
+                            positions.setdefault(st[6],[]).append((x&511,y&255))
                         if n==end:
-                            st = (ctypes.c_int*9).from_address(memory[0x03000000]+observe.offset)
                             pos = (st[0]+st[3],st[1]+st[7],st[2])
                             assert pos==target, (case,pos,target)
                     def capture(n,video):
-                        if start<=n<=end:
+                        if n>=start and (n<=end or observe.tick in transfers):
+                            first = transfers[observe.tick][0] if observe.tick in transfers else n-start
                             lcd = np.frombuffer(video[2],"<u2").reshape(160,240)[:,20:220]
-                            record(actual,n-start,lut[lcd])
+                            transfers[observe.tick] = first,lut[lcd]
                     gba = [line[:-1]+"B" if line.endswith(" D") else line.replace(" C"," A") for line in tail]
-                    mgba.run(rom,skip_intro()+steps+gba,
+                    mgba.run(rom,skip_intro()+steps+gba+["2 input"],
                              probe=observe,video_probe=capture)
+                    for first,lcd in transfers.values():
+                        record(actual,first,lcd)
+                    # The hero is OBJ 0 throughout these movement routes.
+                    # A different pose anchor must not produce a detour.
+                    last = None
+                    for tick,points in positions.items():
+                        for point in points:
+                            if last is not None:
+                                for a,b,c in zip(last,point,points[-1]):
+                                    assert min(a,c)<=b<=max(a,c), (case,tick,last,point,points[-1])
+                            last = point
                     assert len(actual)==len(expected), (case,len(actual),len(expected))
                     for (a,x),(b,y) in zip(expected,actual):
                         assert x==y and abs(a-b)<=3, (case,a,b)

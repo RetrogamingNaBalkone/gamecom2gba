@@ -155,7 +155,6 @@ static void resume_scene(StreetState *st, unsigned section) {
     section_start(st,section);
     if (section == 7) {
         factory_enter(st);
-        second_scroll(st,0,-1,239,-1);
     } else if (section == 2) plant_scroll(0,-1,239,-1,0);
     else if (section == 1) tunnel_light();
     health_bar(st->health);
@@ -208,7 +207,7 @@ void play(void) {
     // The code cue changes timer 3's phase before hero selection.
     static const uint8_t direct_travel[] = {9,10,10,11,9,9,10,10,9,9,9,9,10,9,9};
     static const uint8_t direct_idle[][5] = {{12,13,12,12,9},{9,11,9,9,10}};
-    unsigned held_exit = 0, next_stage = 0, credits = 0, focus = 0, decision = 0;
+    unsigned load_column = 0, held_exit = 0, next_stage = 0, credits = 0, focus = 0, decision = 0;
     unsigned history = 0, unlocked = 0, bonus_lives = 0;
     unsigned ending_frame = 0, campaign_end = 0, resume_card = 0;
     unsigned return_menu = 0, return_ticks = 0, return_delay = 0;
@@ -230,6 +229,12 @@ void play(void) {
         if (state == STREET) pressed |= landing_key;
         landing_key = 0;
         previous = keys;
+        // Hold the closed wipe for four refreshes. Refill both FIFOs
+        // between batches instead of missing three swaps during the load.
+        if (load_column) {
+            load_column = second_load(&street,load_column);
+            continue;
+        }
         ticks++;
         // 28:7E14 calls 20:45C4 before dispatching any of the four menus.
         // Store the low nibbles of the BIOS key IDs, newest first in ROM.
@@ -625,6 +630,7 @@ void play(void) {
                         continue;
                     }
                     resume_scene(&street,area);
+                    if (area == 7) load_column = second_load(&street,0);
                 }
                 if (area == 2 && ticks >= 107 && ticks < 115) {
                     const uint32_t *data = plant_data();
@@ -965,7 +971,7 @@ void play(void) {
                     // Both tile caches are still replacing the equipment
                     // screen. Keep the opaque part of the wipe on BG3.
                     REG(0x48) = 8;
-                    second_scroll(&street,0,-1,239,-1);
+                    load_column = second_load(&street,0);
                 }
                 else plant_scroll(0,-1,239,-1,1);
             }
@@ -1031,7 +1037,7 @@ void play(void) {
                 if (state == BRIDGE) {
                     factory_enter(&street);
                     REG(0x48) = 8;
-                    second_scroll(&street,0,-1,239,-1);
+                    load_column = second_load(&street,0);
                 }
                 if (state == CLIMB) {
                     REG(0x48) = 0x1c;
@@ -1688,7 +1694,10 @@ void play(void) {
                     music_start(6,0);
                     continue;
                 }
+            } else if (!street.section && street.subframes) {
+                street_present(&street,0);
             }
+            if (street.section == 6) lift_scroll(&street);
             // 21:6116 updates 0216 on each edge. Only the icon waits for the LCD.
             // A use latched on a previous refresh owns its original slot.
             unsigned late_item = street.hero && street.action == 53 && !street.item ? R : 0;

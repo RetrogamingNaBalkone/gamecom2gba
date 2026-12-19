@@ -52,6 +52,8 @@ typedef struct {
     unsigned hook_recoil;
     int blast_x, blast_y, blast_dir, blast_age, blast_kind;
     unsigned hide_ammo; // D0.1 can survive a new loadout at 28:7BDE.
+    int shaft_y, shaft_delay;
+    int screen_x, screen_y, subframes;
 } StreetState;
 
 typedef struct {
@@ -704,6 +706,8 @@ static void street_start(StreetState *st, unsigned keys, int restarting) {
         st->action = 15;
     }
     street_hud(st);
+    st->screen_x = st->subframes = 0;
+    st->screen_y = 239;
     scroll(0,0,239,239);
     street_frame(st);
     REG(0x40) = (20<<8) | 220;
@@ -2787,6 +2791,28 @@ static void snake_step(StreetState *st) {
     p->x += p->dir;
 }
 
+// The cartridge's five-tick gate still owns stops, guards and doors.
+// After the initial drop, scroll BG2 on its own refresh clock. At the
+// measured 17-18 ticks/s a pixel takes 3 or 4 refreshes. Correct drift
+// gradually so a hit never holds the background for a whole combat tick.
+static void lift_scroll(StreetState *st) {
+    int y = st->remaining, old = st->shaft_y;
+    if (y > 1419 || st->exit_open || y == 4) {
+        st->shaft_delay = 3;
+    } else {
+        if (--st->shaft_delay > 0) return;
+        int floor = y > 964 ? 964 : y > 484 ? 484 : 4;
+        int target = y - (5-(int)st->object_timer);
+        st->shaft_delay = old > target ? 3 : 4;
+        if (old <= floor) return;
+        y = old-1;
+    }
+    if (old != y) {
+        lift_wall(y,old);
+        st->shaft_y = y;
+    }
+}
+
 static void lift_step(StreetState *st) {
     if (!st->exit_open && !--st->object_timer) {
         st->object_timer = 5;
@@ -2794,7 +2820,6 @@ static void lift_step(StreetState *st) {
         if (y < 5) st->go = 1;
         else {
             st->remaining -= 5;
-            lift_wall(st->remaining,y);
             if (st->remaining == 964 || st->remaining == 484) {
                 st->exit_open = 1;
                 lift_car(0);
@@ -3072,7 +3097,8 @@ static void section_start(StreetState *st, unsigned section) {
         st->view_y = st->broken = st->target = 0;
         // 21:68BB uses 133 as the last pixel of the inclusive floor.
         st->floor_y = ((const uint8_t *)data)[8]+1;
-        st->remaining = 1439;
+        st->shaft_y = st->remaining = 1439;
+        st->shaft_delay = 3;
         st->object_timer = 5;
         copy(data+2505,0x06000000,data[4]);
         const uint32_t *car = data+2505+data[4];
@@ -3292,6 +3318,29 @@ static void plant_scroll(int camera, int old, int y, int old_y, int factory) {
     }
 }
 
+// Initial street view. Both planes start at (0,239). Stream whole columns
+// so the 26- and 21-slot wraps need no division inside the tile loop.
+static unsigned second_load(const StreetState *st, unsigned first) {
+    unsigned end = first ? first+7 : 5;
+    const uint16_t *ids = (const uint16_t *)(second_street(st->section)+58);
+    unsigned width = st->section == 7 ? 500 : 200;
+    const uint32_t *tiles = (const uint32_t *)(ids + 50*width);
+    volatile uint16_t *map = (volatile uint16_t *)0x0600d800;
+    REG(0x14) = REG(0x18) = -20;
+    REG(0x16) = REG(0x1a) = 239;
+    for (unsigned i = first; i < end; ++i) {
+        column(1,i,i,29);
+        unsigned row = 8;
+        for (unsigned j = 29; j < 50; ++j) {
+            unsigned tile = 64+i*21+row;
+            copy(tiles+8*ids[width*j+i],0x06004000+32*tile,8);
+            map[32*(j&31)+i] = tile;
+            if (++row == 21) row = 0;
+        }
+    }
+    return end == 26 ? 0 : end;
+}
+
 // 28:66E8 keeps the half-speed skyline until X 800. The foreground
 // covers the right half of the map with solid pixels beyond that point.
 static void second_scroll(const StreetState *st, int camera, int old, int y, int old_y) {
@@ -3362,7 +3411,10 @@ static void plant_enter(StreetState *st) {
     street_frame(st);
 }
 
+#include "motion.h"
+
 static void street_tick(StreetState *st, unsigned keys) {
+    if (!st->section) remember_street(st);
     int last_action = st->action, last_y = st->y, last_x = st->x;
     int buffered = st->lcd_action;
     st->lcd_action = 0;
@@ -3579,10 +3631,10 @@ static void street_tick(StreetState *st, unsigned keys) {
         // idle poses once the landing itself reaches the LCD.
         if (st->action == 1 && st->phase == 3) --st->phase;
     }
-    // Latch the vertical origin before the OAM upload on a crowded climb.
-    // The incoming row can still be streamed after the visible sprites.
-    if (!st->section && st->view_y != old_y)
-        REG(0x16) = REG(0x1a) = st->view_y < 0 ? 0 : st->view_y;
+    if (!st->section) {
+        street_present(st,1);
+        return;
+    }
     street_frame(st);
     if (st->section == 1) tunnel_scroll(st->camera,old);
     else if (st->section == 5 || st->section == 7) second_scroll(st,st->camera,old,st->view_y < 0 ? 0 : st->view_y,old_y);
@@ -3590,5 +3642,4 @@ static void street_tick(StreetState *st, unsigned keys) {
     else if (st->section == 8) REG(0x18) = st->camera-20;
     else if (st->section == 6) return;
     else if (st->section >= 2) plant_scroll(st->camera,old,st->view_y < 0 ? 0 : st->view_y,old_y,st->section == 3);
-    else scroll(st->camera,old,st->view_y < 0 ? 0 : st->view_y,old_y);
 }
