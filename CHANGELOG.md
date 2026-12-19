@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.5.1
+
+### Batman & Robin
+
+- Guards stay in view when you jump or use the grappling hook near the rooftops and upper platforms in Levels 1 and 2. Previously, a guard could disappear and still hit you.
+- On the first street, the heroes, enemies and projectiles move more smoothly. Batman and Robin no longer shift sideways as they start a flying kick or recover from it.
+- The elevator shaft scrolls more smoothly during fights. The timing of stops and guard arrivals stays the same.
+- Batarang throws and cries of pain are quieter for both heroes, so you can hear the music more clearly.
+- The opening theme and the sounds you hear when choosing a hero or equipment have a softer start and less noise at the end.
+- Audio keeps playing as the streets in Level 2 load.
+
+### Duke Nukem 3D
+
+- Removed the black strip that covered part of the wall beside the exit in Hollywood Holocaust. The strip also appears on the original game.com cartridge. The fix applies to both the 12-map and 15-map campaigns.
+
+### Updating from 0.5.0
+
+Download `gamecom2gba.exe` and drag your original game.com dumps of **Batman & Robin** and **Duke Nukem 3D** onto it one at a time. Replace the old `.gba` files with the new ones. You can keep your existing builds of the other games.
+
 ## 0.5.0
 
 ### Batman & Robin
