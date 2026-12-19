@@ -30,7 +30,7 @@ No game data is included. You supply the ROM, and the converter checks that it i
 
 3. The `.gba` files appear next to `gamecom2gba.exe`. Copy one to your flash cart or open it in an emulator.
 
-For Batman & Robin, use your US cartridge dump. Add the US external BIOS to preserve the original system lettering on stage cards, pause, Game Over and Continue. Without it, the converter uses lettering from the cartridge. Both options create `batman-robin.gba`. In combat, press A to jump, B to strike, L to switch equipment, R to use it and Start to pause. See the [verified build](docs/batman-robin/port.md#verified-build) for the ROM size, SHA-256 and remaining timing differences.
+For Batman & Robin, use your US cartridge dump. Add the US external BIOS to preserve the original system lettering on stage cards, pause, Game Over and Continue. Without it, the converter uses lettering from the cartridge. Each conversion writes `batman-robin.gba` with the original port audio and `batman-robin-calibrated.gba` with [pitch adjustments based on a game.com recording](docs/batman-robin/port.md#audio-variants). Both use the selected palette. In combat, press A to jump, B to strike, L to switch equipment, R to use it and Start to pause. See the [verified build](docs/batman-robin/port.md#verified-build) for the ROM size, SHA-256 and remaining timing differences.
 
 ```powershell
 .\gamecom2gba.exe "Batman & Robin (USA).zip" "[BIOS] Tiger Game.com (USA) (External).zip"

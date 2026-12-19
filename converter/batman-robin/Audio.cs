@@ -35,7 +35,7 @@ internal sealed partial class BatmanConversion
 
     // 20:5E33 loads two packed 32-step waves and two DAC levels per refill.
     // Mix the 34-byte records here to keep combat within the frame budget.
-    void Audio(BinaryWriter output)
+    void Audio(BinaryWriter output, bool calibrated = false)
     {
         long start = output.BaseStream.Position;
         output.Write(new byte[32*4]);
@@ -97,7 +97,10 @@ internal sealed partial class BatmanConversion
                 int p = pc+0x3c000, note = cart[p];
                 if (note == 0) break;
                 int period = Word(0x41ce2+2*(note >= 16 && note < 86 ? note-16 : 0));
-                double frequency = 4915200.0 / ((period-1)*32);
+                // Empirical pitch fit to the recorded menu and street notes.
+                // Keep score durations and the cartridge timer unchanged.
+                double frequency = calibrated ? 5000000.0 / ((period+1)*32)
+                                              : 4915200.0 / ((period-1)*32);
                 output.Write(note == 128 ? 0u : (uint)Math.Round(frequency*924*256));
                 output.Write((uint)(cart[p+1] | cart[p+2]<<8));
             }

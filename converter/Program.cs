@@ -108,8 +108,7 @@ internal static class Program
                 if (args.Length == 2) {
                     Cartridge matched;
                     string path = Path.GetFullPath(args[1]);
-                    if (String.Equals(path, Path.Combine(directory, "batman-robin.gba"), StringComparison.OrdinalIgnoreCase))
-                        throw new IOException("BIOS input and output must be different files.");
+                    BatmanConversion.CheckInput(directory, path);
                     font = Cartridge.Open(path, out matched, SystemFontBios);
                 } else Console.WriteLine("Using cartridge lettering. Supply the US external BIOS for the original system font.");
                 BatmanConversion.Write(cart, directory, input, palette, font);

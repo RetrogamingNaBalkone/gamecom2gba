@@ -16,6 +16,9 @@ typedef struct {
     unsigned stamp, fraction, pcm_frames;
     unsigned bios_writes, bios_clocks, redraw_irqs;
     int last_music;
+#ifdef BATMAN_CALIBRATED
+    unsigned cue_pos, cue_rate;
+#endif
 } Sound;
 static Sound snd __attribute__((section(".ewram")));
 
@@ -67,6 +70,19 @@ static void effect_at(unsigned id, unsigned frequency) {
         0,5804,7240,5650,5650,5650,5650,6212,7240,6197,5650,
         5806,5650,5650,5869,5650,5650,5930,6511,7257,5820
     };
+#ifdef BATMAN_CALIBRATED
+    // Separate audible cursor for faster cues. The original pos/rate still
+    // drive BIOS sample counts, input timing and street simulation.
+    snd.cue_rate = 0;
+    snd.cue_pos = 0;
+    if (id == 8 || id == 19) {
+        snd.cue_rate = 7442u*924/256;
+    } else if (id == 14) {
+        unsigned hz14 = frequency == 5895 ? 7975 : frequency == 5741 ? 7680 :
+                        (frequency == 5572 || frequency == 5567 || frequency == 5593) ? 6600 : 0;
+        snd.cue_rate = hz14*924u/256;
+    }
+#endif
     snd.rate = (frequency ? frequency : hz[id])*924u/256;
 }
 
@@ -192,6 +208,22 @@ static void render_effects(int8_t *dst) {
         unsigned first = j;
         unsigned pos = snd.pos, rate = snd.rate, end = snd.length << 16;
         const int8_t *sample = (const int8_t *)snd.sample;
+#ifdef BATMAN_CALIBRATED
+        if (snd.cue_rate) {
+            unsigned cursor = snd.cue_pos;
+            do {
+                int value = 0;
+                if (cursor < end) {
+                    const int8_t *p = sample + (cursor >> 16);
+                    value = p[0] + (((p[1]-p[0])*(int)(cursor & 65535)) >> 16);
+                    cursor += snd.cue_rate;
+                }
+                dst[j++] = value;
+                pos += rate;
+            } while (j < BLOCK && pos < end);
+            snd.cue_pos = cursor;
+        } else
+#endif
         do {
             const int8_t *p = sample + (pos >> 16);
             dst[j++] = p[0] + (((p[1]-p[0])*(int)(pos & 65535)) >> 16);

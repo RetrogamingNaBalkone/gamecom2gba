@@ -145,7 +145,7 @@ internal sealed partial class BatmanConversion
             if (i == 111) { Plant(output,false,4); continue; }
             if (i == 110) { Plant(output,false,3); continue; }
             if (i == 107 || i == 108) { Plant(output,i == 108); continue; }
-            if (i == 78) { Audio(output); continue; }
+            if (i == 78) { Audio(output, calibrated); continue; }
             if (i == 76) { Scene(output); continue; }
             if (i < 2) { Layer(output, Card(i == 0 ? 9 : 0)); continue; }
             var layer = new byte[160, 240];
@@ -205,21 +205,37 @@ internal sealed partial class BatmanConversion
         }
     }
 
+    bool calibrated;
+
+    internal static readonly string[] Names = { "batman-robin", "batman-robin-calibrated" };
+
+    internal static void CheckInput(string directory, string input)
+    {
+        foreach (string name in Names)
+            if (String.Equals(Path.Combine(directory, name + ".gba"), input, StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Input and output must be different files.");
+    }
+
     internal static void Write(byte[] cart, string directory, string input, Palette palette, byte[] bios)
     {
-        string path = Path.Combine(directory, "batman-robin.gba");
-        if (String.Equals(path, input, StringComparison.OrdinalIgnoreCase))
-            throw new IOException("Input and output must be different files.");
-        string tmp = null;
+        CheckInput(directory, input);
+        string[] paths = Array.ConvertAll(Names, name => Path.Combine(directory, name + ".gba"));
+        string[] tmp = new string[paths.Length];
         try {
-            using (var output = new BinaryWriter(Program.CreateTemporary(path, out tmp))) {
-                using (var runtime = Assembly.GetExecutingAssembly().GetManifestResourceStream("batman-robin"))
-                    runtime.CopyTo(output.BaseStream);
-                palette.Write(output);
-                new BatmanConversion(cart, bios).Assets(output);
+            for (int i = 0; i < paths.Length; ++i) {
+                using (var output = new BinaryWriter(Program.CreateTemporary(paths[i], out tmp[i]))) {
+                    using (var runtime = Assembly.GetExecutingAssembly().GetManifestResourceStream(Names[i]))
+                        runtime.CopyTo(output.BaseStream);
+                    palette.Write(output);
+                    new BatmanConversion(cart, bios) { calibrated = i == 1 }.Assets(output);
+                }
             }
-            Program.Publish(tmp, path);
-            Console.WriteLine("Batman & Robin: " + path);
-        } finally { if (tmp != null) File.Delete(tmp); }
+            for (int i = 0; i < paths.Length; ++i) {
+                Program.Publish(tmp[i], paths[i]);
+                Console.WriteLine("Batman & Robin: " + paths[i]);
+            }
+        } finally {
+            foreach (string file in tmp) if (file != null) File.Delete(file);
+        }
     }
 }

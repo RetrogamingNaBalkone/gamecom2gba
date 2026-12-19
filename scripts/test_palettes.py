@@ -9,7 +9,7 @@ from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
 GAMES = {
-    "batman-robin": ["batman-robin"],
+    "batman-robin": ["batman-robin", "batman-robin-calibrated"],
     "duke3d": ["duke3d-12-maps", "duke3d-15-maps"],
     "resident-evil-2": ["resident-evil-2"],
     "indy-500": ["indy-500"],
@@ -77,6 +77,8 @@ def test(exe, work, keep, baseline, only=None):
         originals = {p: p.read_bytes() for p in paths}
         if baseline and (game != "batman-robin" or (baseline/"batman-robin.gba").is_file()):
             for p, data in originals.items():
+                if p.stem == "batman-robin-calibrated" and not (baseline / p.name).exists():
+                    continue
                 previous = (baseline / p.name).read_bytes()
                 if indy:
                     old = block("DFFF8F,8FCF8F,6F8F4F,0F4F2F", True)

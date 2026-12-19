@@ -298,6 +298,67 @@ def compare(rom, lut, name, expected, limit):
     assert len(offsets) <= limit and all(abs(delta) <= 1 for _,delta in offsets), offsets
 
 
+def check_guard_falls(rom, lut):
+    """Defeat the right and left heavy guards on the same stretch of street."""
+    from check_blink import guard_capture
+    prefix = (replay_cart.HERE / "rear-twice.txt").read_text().splitlines()[:45]
+    assert prefix[-1] == "21 input"
+
+    def finish(strike):
+        return ["45 input LEFT"] + [f"6 input {strike}", "33 input"]*7 + ["105 input"]
+
+    # Sample the cartridge at the right fall, then the left fall and removal.
+    # The left hit connects later on the cartridge, four pixels farther right.
+    cart = dict.fromkeys((2975, 3336, 3358, 3371))
+    tape = prefix[:39]
+    for line in prefix[39:] + finish("D"):
+        ticks, _, *keys = line.split()
+        tape.extend([" ".join(["1 snap", *keys])] * int(ticks))
+    with guard_capture() as capture:
+        _, ram = capture(tape, history=True, images=cart)
+    assert ram[2975][0x2800:0x2802] == bytes([1, 13])
+    assert [struct.unpack_from(">BBHH", ram[n], 0x2808) for n in (3336, 3358)] == [
+        (1, 17, 495, 358), (1, 18, 485, 378)]
+    gba = {}
+    # After the natural encounter, pin each final pose in the rear slot.
+    # The two fall directions share a baseline within each guard type.
+    poses = [(1, 13), (1, 18), (2, 17), (2, 20), (3, 14), (3, 18)]
+    expected = {1: (128, 148), 2: (129, 149), 3: (138, 151)}
+
+    def pin_pose(n, memory):
+        if n == 687:
+            base = memory[0x03000000]
+            marker = struct.pack("<4i", 70, 109, 0, 0)
+            pin_pose.addr = base + ctypes.string_at(base, 0x7e00).index(marker)
+        if 3300 <= n < 3360:
+            state = (ctypes.c_int*224).from_address(pin_pose.addr)
+            state[223], state[217] = poses[(n-3300)//10]
+            state[214], state[218] = 481, 9  # world X and pose timer
+
+    def capture_gba(n, video):
+        if n in (2975, 3258, 3278, 3290) or (3300 <= n < 3360 and n%10 == 8):
+            gba[n] = lut[np.frombuffer(video[2], "<u2").reshape(160, 240)[:, 20:220]]
+
+    mgba.run(rom, skip_intro()+batman_tape("rear-twice")[:45]+finish("B"),
+             video_probe=capture_gba, probe=pin_pose)
+    assert gba[2975].tobytes() == cart[2975]
+
+    def bounds(pose, empty):
+        # Exclude Batman and compare with the same background after removal.
+        y, x = np.where((pose != empty)[70:155, 10:76])
+        return x.min()+10, y.min()+70, y.max()+70
+
+    lcd = {n: np.frombuffer(raw, "u1").reshape(160, 200) for n, raw in cart.items()}
+    for src, dst in ((3336, 3258), (3358, 3278)):
+        x, top, bottom = bounds(lcd[src], lcd[3371])
+        actual = bounds(gba[dst], gba[3290])
+        assert actual == (x-4, top, bottom), (dst, actual, x, top, bottom)
+    for i, (kind, pose) in enumerate(poses):
+        actual = bounds(gba[3308+10*i], gba[3290])[1:]
+        assert actual == expected[kind], (kind, pose, actual)
+    print("Heavy guard falls match cartridge height, all six rear poses checked")
+
+
 def robin_contact(rom, lut, keep=None, repeat=False):
     """Cold Normal start. Select Robin, jump, kick once and punch in place."""
     from check_blink import entry_tape, guard_capture
@@ -383,5 +444,6 @@ if __name__ == "__main__":
     robin_contact(args.image.read_bytes(),lut,args.keep_contact,args.repeat_kick)
     if args.robin_contact or args.repeat_kick:
         sys.exit(0)
+    check_guard_falls(args.image.read_bytes(), lut)
     for name,(expected,limit) in ROUTES.items():
         compare(args.image.read_bytes(),lut,name,expected,limit)

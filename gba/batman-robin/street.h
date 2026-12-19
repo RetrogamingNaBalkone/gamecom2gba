@@ -306,8 +306,8 @@ static unsigned actor(unsigned first, unsigned index, int x, int y, int flip, in
     return first;
 }
 
-static unsigned guard_stagger(const StreetState *st, unsigned reverse) {
-    return trajectories()[884 + 2*(st->variant-1) + reverse];
+static unsigned guard_stagger(int type, unsigned reverse) {
+    return trajectories()[884 + 2*(type-1) + reverse];
 }
 
 // 26:74A4 lifts the anchor for the entire evasion. 696C and 6C5B
@@ -318,8 +318,16 @@ static int evade_offset(int type, int frame) {
 
 static int guard_reacting(const StreetState *st) {
     int frame = st->guard_frame;
-    int first = guard_stagger(st,0), second = guard_stagger(st,1);
+    int first = guard_stagger(st->variant,0), second = guard_stagger(st->variant,1);
     return (frame >= first && frame < first+3) || (frame >= second && frame < second+3);
+}
+
+// Both edge slots reconstruct Y from the floor on each update. Restore
+// the final pose adjustment from 26:694A/6963, 6B38/6B4C and 6C23/6C3B.
+static int edge_guard_offset(int type, int frame) {
+    if (frame == (int)guard_stagger(type,0)+2 || frame == (int)guard_stagger(type,1)+2)
+        return type == 1 ? 20 : type == 3 ? 26 : 21;
+    return -evade_offset(type,frame);
 }
 
 // 28:7101 draws a two-pixel line to the top of the current pose.
@@ -425,17 +433,13 @@ static void street_frame(const StreetState *st) {
     }
     if (st->guard_frame) {
         int base = st->variant == 1 ? 187 : st->variant == 3 ? 166 : 146;
-        int down = st->guard_frame == (int)guard_stagger(st,0)+2 ||
-                   st->guard_frame == (int)guard_stagger(st,1)+2;
-        int offset = st->variant == 1 ? 20 : st->variant == 3 ? 26 : 21;
         n = actor(n,base+st->guard_frame-1,st->guard-st->camera,
-                  guard_height(st)-st->view_y+offset*down-evade_offset(st->variant,st->guard_frame),st->guard_right,-1,0);
+                  guard_height(st)-st->view_y+edge_guard_offset(st->variant,st->guard_frame),st->guard_right,-1,0);
     }
     if (st->rear.frame) {
         int base = st->rear_type == 1 ? 187 : st->rear_type == 3 ? 166 : 146;
-        int drop = st->rear_type == 2 && (st->rear.frame == 17 || st->rear.frame == 20) ? 21 : 0;
-        n = actor(n,base+st->rear.frame-1,st->rear.x-st->camera,guard_height(st)-st->view_y+drop-
-                  evade_offset(st->rear_type,st->rear.frame),st->rear.dir>0,-1,0);
+        n = actor(n,base+st->rear.frame-1,st->rear.x-st->camera,
+                  guard_height(st)-st->view_y+edge_guard_offset(st->rear_type,st->rear.frame),st->rear.dir>0,-1,0);
     }
     for (unsigned i = 0; st->section != 1 && (st->ticks || st->guard_frame) && st->view_y >= 0 && i < (unsigned)patrol_count(st); i++) {
         const Patrol *p = &st->patrol[i];
@@ -1133,7 +1137,7 @@ static void guard_step(StreetState *st) {
         return;
     }
     if (hit) {
-        st->guard_frame = guard_stagger(st,st->facing_left);
+        st->guard_frame = guard_stagger(st->variant,st->facing_left);
         st->guard_timer = 3;
         // 26:68CC clears the two remaining-hit bits for a projectile.
         if (hit == 2) st->guard_lives = 0;
@@ -1220,7 +1224,7 @@ static void guard_step(StreetState *st) {
             strike = st->guard_frame == 14;
         }
     }
-    unsigned front = guard_stagger(st,0), back = guard_stagger(st,1);
+    unsigned front = guard_stagger(st->variant,0), back = guard_stagger(st->variant,1);
     if (frame == front || frame == back) {
         if (st->guard_lives) {
             st->guard_lives--;

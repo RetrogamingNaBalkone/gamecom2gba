@@ -51,11 +51,16 @@ def decode(cart):
         bridge.unlink(missing_ok=True)
 
 
-def build():
+def cartridge():
     with zipfile.ZipFile(ROOT / "originals/batman-robin/Batman & Robin (USA).zip") as z:
         cart = z.read("Batman & Robin (USA).tgc")
     if hashlib.sha256(cart).hexdigest() != "30b889c30ede7f5994d96cf6a4cccbb5bc2b78864758f0a3ed5147555c768c47":
         raise ValueError("Unsupported cartridge")
+    return cart
+
+
+def build():
+    cart = cartridge()
     audio = decode(cart)
     cards, files = [], {}
     for i in IDS:

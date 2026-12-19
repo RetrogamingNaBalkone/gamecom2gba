@@ -1,8 +1,53 @@
 # Batman & Robin (USA)
 
-gamecom2gba accepts the original 2 MiB cartridge as a raw file or ZIP. It writes batman-robin.gba next to the converter. Supply the US external BIOS as the second argument for the original 16x16 system font on the stage card and GAME OVER, plus the 8x16 pause and Continue messages. With only the cartridge the converter substitutes 8x16 letters from the cartridge at the original spacing and uses uppercase lettering on pause. The cartridge menu alphabet leaves the question mark blank and does not include a period. The converter draws these two punctuation marks in the outlined style of the uppercase letters when running without the BIOS. Options and HUD graphics come directly from the cartridge in both cases.
+gamecom2gba accepts the original 2 MiB cartridge as a raw file or ZIP. It writes both `batman-robin.gba` and `batman-robin-calibrated.gba` next to the converter. Supply the US external BIOS as the second argument for the original 16x16 system font on the stage card and GAME OVER, plus the 8x16 pause and Continue messages. With only the cartridge the converter substitutes 8x16 letters from the cartridge at the original spacing and uses uppercase lettering on pause. The cartridge menu alphabet leaves the question mark blank and does not include a period. The converter draws these two punctuation marks in the outlined style of the uppercase letters when running without the BIOS. Options and HUD graphics come directly from the cartridge in both cases.
 
 Run `py scripts/batman-robin/check_fonts.py build/batman-robin/candidate --matrix build/batman-robin/run-pose-matrix` to compare both font paths on all three acceptance palettes. The script builds temporary cartridge-only images and plays the pause and Nightmare loss tapes. It checks each non-space cell for ink, compares repeated letters, checks the two text rows on the level card and verifies that the areas outside text cells match the BIOS build. The same check covers GAME OVER, the Continue prompt and its YES and NO choices.
+
+## Audio variants
+
+Every conversion produces both versions with the same lettering and palette.
+The standard ROM keeps the previous audio. The calibrated ROM adjusts the
+pitch of all six scores and the playback speed of selected effects.
+Neither the recording nor any audio extracted from it is needed to convert a game.
+The converter uses the cartridge samples and scores in both versions.
+
+The reference is the 720p Yahweasel Longplays recording of Batman & Robin
+on Tiger game.com, including the opening text. The following peaks are in Hz.
+The mGBA columns use 16-refresh windows from controller replays.
+
+| Recording time | Sound | Recording | Standard | Calibrated |
+| --- | --- | --- | --- | --- |
+| 00:41.90, 00:42.20, 00:42.50 | Menu melody | 620, 781, 737 | 614, 776, 731 | 620, 781, 737 |
+| 00:47.90 | Options | 696 | 514 | 695 |
+| 00:55.95 | Start | 670 | 501 | 669 |
+| 01:50.42, 01:52.52, 01:55.91, 02:11.08, 02:15.78 | Equipment | 572 to 578 | 486 | 575 |
+
+For a score period P, the calibrated oscillator uses 5000000 / (32 * (P + 1)).
+This is an empirical fit to the menu notes. It does not establish a hardware
+clock frequency. The same note table serves all six scores. Tempo, envelopes
+and gains are unchanged. Cue 14 uses 7975 samples/s for Options, 7680 for
+Start and 6600 for the first normal hero selection and equipment screen.
+The recording mixes music with effects, so these are approximate pitch targets.
+
+For effect 8 (throw), fitting the decoded waveform at 02:47.89 and 02:55.07
+gave 7441.8 and 7442.1 samples/s. Effect 19 (damage) at 02:28.55 and 03:15.85
+gave 7441.7 and 7443.1. Both use 7442 samples/s. The calibrated mixer advances
+a separate cursor and fills the remaining time with silence. Cartridge timers
+and game logic keep the original sample counts. Other effects are unchanged.
+Speaker response, recording gain and individual notes outside these excerpts
+have not been calibrated.
+
+Run `py scripts/batman-robin/measure_recording.py "<path to MP4>"` with NumPy
+and imageio-ffmpeg to repeat the peak and waveform measurements.
+Run `py scripts/batman-robin/check_calibration.py dist` for the paired
+silent mGBA test. Options, equipment, throw, contact, fight and street-prop
+matched across 7443 frames and logical effect states with and without the BIOS.
+The test also checks the rendered wave samples and menu peaks.
+
+With the US external BIOS and original palette, the calibrated ROM is
+3341348 bytes, SHA-256 `8750bdc4827635be7467994399098a2fb144f331b3a70b24295387170cd88091`.
+Physical GBA playback has not been tested.
 
 ## Verified build
 
@@ -71,6 +116,23 @@ The entire 200 by 160 game area matched all 1987 consecutive Tigerbyte frames fr
 Run `py scripts/batman-robin/check_all.py dist` for the palette matrix and 79 emulator checks. Add `--list` to print the routes. The runner creates a private matrix in `build/batman-robin` and removes it on exit. The checks include cold boots and isolated tests with relocated entrances or objects. Those isolated tests are identified in the research notes.
 
 The first-street kick and return hit tests cover 2574 input timings. The gallery regression checks a separate [running jump onto the stairs](#running-jump-onto-the-gallery-stairs). The music tests compare both voices through two loops of every track and verify uninterrupted playback during menu input, throws and melee contacts.
+
+### Street guards falling on either side
+
+The cartridge adds 20, 21 or 26 pixels to the final fall anchor for guard
+types 1, 2 and 3 respectively (26:694A/6963, 6B38/6B4C and 6C23/6C3B).
+Both edge slots now restore that offset when drawing from the floor height.
+Fixed patrols already store the change in their Y coordinate.
+
+`check_guards.py` replays the first 45 lines of `rear-twice.txt` from cold
+boot, turns left for 45 refreshes, then repeats six refreshes of punch and
+33 of rest seven times. The heavy guard on the right matches the entire
+cartridge screen at GBA refresh 2975. The left guard falls later in Tigerbyte
+and four pixels farther right. Comparing pose 18 at 3358 in the reference
+and 3278 in mGBA gives rows 128 through 148 on both. The old port drew
+rows 108 through 128. Only refreshes 3267 through 3287 changed in the
+recorded fight. A separate diagnostic at the end of the route forces both
+final poses of each type in the left slot and checks their visible bounds.
 
 ### Robin's opening fight on Normal
 
