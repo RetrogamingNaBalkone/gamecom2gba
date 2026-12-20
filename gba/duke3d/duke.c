@@ -249,6 +249,19 @@ static unsigned enemy_random(struct Encounter *enc,unsigned depth);
 enum { PLAYER_FX, MONSTER_FX };
 static void sample(unsigned voice,unsigned id);
 
+/* Bank 22:70F6, actions 1 (hit) and 0 (death). Each phase lasts
+   its low-nibble countdown plus one actor update at every distance.
+   On the first street, the two fatal hit poses take 54 LCD periods
+   (14 updates), then the fallen pose takes 37 (10 updates). */
+static unsigned reaction_period(const struct Enemy *e) {
+    if (e->health) return HURT_POSE;
+    if (e->action==1) {
+        static const uint8_t hit_updates[]={3,7,3,7};
+        return hit_updates[e->type]*1058;
+    }
+    return (e->type==3 ? 5 : 10)*1015;
+}
+
 static int fire_at(struct Encounter *enc,unsigned lane,unsigned depth,unsigned pose,unsigned weapon,unsigned skill,uint8_t *damage) {
     static const uint8_t power[][4]={{3,2,1,1},{5,4,3,2},{14,10,10,8},{16,16,16,16}};
     for (unsigned distance=1;distance<=(weapon ? 4u : 1u);distance++)
@@ -269,7 +282,7 @@ static int fire_at(struct Encounter *enc,unsigned lane,unsigned depth,unsigned p
             }
             e->action=1;
             e->phase=e->type==0 ? 2 : e->type==3 ? 0 : 1;
-            e->reaction=(e->phase+1)*HURT_POSE;
+            e->reaction=reaction_period(e);
             e->attack_time=0;
             e->walk_time=0;
             e->steps=0;
@@ -284,13 +297,24 @@ static int animate_hits(struct Encounter *enc,unsigned dt) {
     for (unsigned i=0;i<enc->count;i++) {
         struct Enemy *e=&enc->enemies[i];
         if (!e->reaction) continue;
-        e->reaction=e->reaction>dt ? e->reaction-dt : 0;
-        unsigned phase=(e->reaction>HURT_POSE)+(e->reaction>2*HURT_POSE);
-        if (!e->reaction) {
-            e->action=e->health ? 8 : 0;
+        unsigned elapsed=dt;
+        while (elapsed>=e->reaction) {
+            elapsed-=e->reaction;
             changed=1;
+            if (e->phase) {
+                e->phase--;
+            } else if (!e->health && e->action==1) {
+                // 22:61BB selects action 0 before 22:618C releases the drop.
+                e->action=0;
+                e->phase=e->type==3 ? 1 : 0;
+            } else {
+                if (e->health) e->action=8;
+                e->reaction=0;
+                break;
+            }
+            e->reaction=reaction_period(e);
         }
-        if (phase!=e->phase) { e->phase=phase; changed=1; }
+        if (e->reaction) e->reaction-=elapsed;
     }
     return changed;
 }

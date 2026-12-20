@@ -265,6 +265,7 @@ def render(core_path, rom, start=False, firing=False, walk=(), final_frame=0, st
                     keys.clear()
                     for _ in range(4): core.retro_run()
             shot_frames = []
+            shot_ages = []
             held_walk = walk == [(85,220,7)]
             walk_frames = []
             previous_lane = None
@@ -328,7 +329,9 @@ def render(core_path, rom, start=False, firing=False, walk=(), final_frame=0, st
                     previous_lane=lane
                 if firing and frame>=119:
                     remaining=c.c_uint32.from_address(iwram+WEAPON).value
-                    if remaining<last_ammo: shot_frames.append(frame)
+                    if remaining<last_ammo:
+                        shot_frames.append(frame)
+                        shot_ages.append(c.c_uint32.from_address(iwram+WEAPON+12).value)
                     last_ammo=remaining
             if observed is not None:
                 observed["position"]=struct.unpack("<4I",c.string_at(iwram,16))
@@ -341,9 +344,13 @@ def render(core_path, rom, start=False, firing=False, walk=(), final_frame=0, st
                 intervals = [b-a for a,b in zip(shot_frames, shot_frames[1:])]
                 assert len(audible)>20, "silent mGBA audio output"
                 assert len(intervals) >= 9, shot_frames
-                # Timer 2 carries overdue ticks into the next shot. The selected
-                # mixer shifts the fourth ammo update, then catches up on reload.
-                assert intervals[:5] == [16,16,18,16,16] or all(
+                # The death sprite changes the sixth HUD update by one refresh.
+                # Subtract carried Timer 2 ticks to check every firing deadline.
+                for i,gap in enumerate(intervals):
+                    period=21395 if i%6==5 else 4470
+                    ticks=gap*280896/1024+shot_ages[i]-shot_ages[i+1]
+                    assert abs(ticks-period)<=1,(i,gap,ticks,period)
+                assert intervals[:5] in ([16,16,18,16,16],[16,16,18,16,15]) or all(
                     16 <= n <= 17 for n in intervals[:5]), intervals
                 assert 81 <= sum(intervals[:5]) <= 82, intervals
                 assert 159 <= shot_frames[6]-shot_frames[0] <= 160, shot_frames
@@ -371,6 +378,78 @@ def unpack_colors(frame,pixel_format):
                    value >> (6 if pixel_format == 2 else 5), value)
         pixels.append(tuple(channel & 31 for channel in rgb))
     return pixels
+
+
+def check_enemy_death(core,rom,cart):
+    """First street, one step forward and sustained pistol fire."""
+    # Read the action 0 graphic directly from the game.com cartridge.
+    def word(address):
+        return struct.unpack_from(">H",cart,0x44000+(address&8191))[0]
+
+    def pieces(kind,phase):
+        table=word(0x70f6+2*kind)
+        sequence=word(table)+3*3  # four cells away
+        entry=word(sequence+1)+5*phase
+        origin=0x44000+(entry&8191)
+        x0,y0=(60 if kind==1 else 76)-cart[origin+1],80-cart[origin+2]
+        descriptor=0x4c000+(word(entry+3)&8191)
+        width,height,u,v,page=cart[descriptor:descriptor+5]
+        for top in range(0,height,32):
+            for left in range(0,width,32):
+                tile=bytearray(512)
+                for y in range(min(32,height-top)):
+                    for x in range(min(32,width-left)):
+                        row=(v+top+y)&255
+                        packed=cart[page*16384+((u+left+x)&255)*64+row//4]
+                        shade=(packed>>(6-2*(row%4)))&3
+                        if shade:
+                            offset=32*(4*(y//8)+x//8)+4*(y%8)+(x%8)//2
+                            tile[offset]|=(shade+1)<<(4*(x%2))
+                yield x0+left,y0+top,bytes(tile)
+
+    for kind in (1,0,2,3):
+        frames={phase:list(pieces(kind,phase)) for phase in range(1+(kind==3))}
+        states=[]
+        visible=[]
+        drops=[]
+        def probe(n,memory):
+            if n<100: return
+            addr=memory[0x03000000]+POSITION_SIZE
+            if n==102 and kind!=1:
+                # Diagnostic substitution only. Type 1 is the unmodified encounter.
+                # Move wider sprites clear of the street lamp's occlusion mask.
+                c.c_uint16.from_address(addr).value=104
+                c.c_uint8.from_address(addr+3).value=kind
+                c.c_uint8.from_address(addr+4).value=4
+            hp,action,phase=struct.unpack("<BBB",c.string_at(addr+4,3))
+            if hp: return
+            active=c.c_uint16.from_address(addr+12).value
+            pose=(action,phase) if active else None
+            if not states or states[-1][1]!=pose:
+                states.append((n,pose))
+            sprites={}
+            for y,x,tile,_ in struct.iter_unpack("<4H",c.string_at(memory[0x07000000]+48*8,40*8)):
+                if y&512: continue
+                key=((x&511)-20,y&255)
+                sprites.setdefault(key,[]).append(memory[0x06000000]+0x10000+32*(tile&1023))
+            if kind==1 and (57,70) in sprites:
+                drops.append(n)
+            for index,parts in frames.items():
+                if all(any(c.string_at(ptr,512)==art for ptr in sprites.get((x,y),()))
+                       for x,y,art in parts):
+                    visible.append((n,index))
+
+        render(core,rom,start=True,walk=[(85,97,4),(104,260,0)],video_probe=probe)
+        hit=[(1,i) for i in range((2,1,1,0)[kind],-1,-1)]
+        death=[(0,i) for i in reversed(frames)]
+        assert [p for _,p in states]==hit+death+[None],(kind,states)
+        assert [i for j,(_,i) in enumerate(visible) if not j or visible[j-1][1]!=i]==list(reversed(frames)),(kind,visible)
+        assert abs(len(visible)-37)<=2,(kind,visible)
+        if kind==1:
+            # Tigerbyte frames 4695, 4724, 4749 and 4786.
+            assert abs(states[2][0]-states[0][0]-54)<=2,states
+            assert drops and drops[0]==visible[-1][0]+1,(drops,visible)
+        print("Enemy",kind,"natural" if kind==1 else "diagnostic",states,len(visible),"death frames")
 
 
 def check_scenery_sprite_updates(core,rom):
@@ -971,6 +1050,7 @@ def main():
     check_music_level(core,expected)
     check_audio_mix(core,expected)
     check_episode_openings(core,expected,data)
+    check_enemy_death(core,expected,data)
     check_scenery_sprite_updates(core,expected)
     level = render(core, expected, start=True)
     for episode in (1,2):

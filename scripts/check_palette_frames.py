@@ -65,6 +65,10 @@ def routes(game):
         yield ["1000 opening"] + [step for key in ["START"] + ["A"] * 5
                                  for step in ("4 input " + key, "4 menu")] + [
             "60 card", "2 input START", "1258 damage"]
+        # Match the first street kill in test_preview.check_enemy_death.
+        yield ["1000 opening"] + [step for key in ["START"] + ["A"] * 5
+                                 for step in ("4 input " + key, "4 menu")] + [
+            "60 card", "2 input START", "23 idle", "12 walk UP", "7 idle", "156 fire B"]
     elif game == "resident-evil-2":
         yield ["2092 intro", "8 input A", "97 menu", "5 input A", "43 street", "95 walk RIGHT",
                "6 input START", "55 inventory", "6 input START", "30 resume", "390 walk RIGHT"]

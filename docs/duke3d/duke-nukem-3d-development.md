@@ -35,6 +35,16 @@ The Duke runtime draws walls and the bezel on BG0, doors on BG1, and scenery on 
 
 On the original opening street, the reference measured 16вЂ“17 display intervals between pistol shots and 78 across a reload. In the one-step-forward combat replay, both versions matched the damage from all 11 hits and the 50-frame interval between the first two hits. The first GBA hit arrived nine frames later in that replay. The port has also been checked on physical GBA hardware.
 
+### Enemy death after a fatal hit
+
+In bank 22, `69FE` applies damage and `6A23` selects action 1. Once its last phase expires, `6191` checks the remaining health and `61BB` selects action 0 for a kill. Only after that sequence does `618C` call `6D2F` to replace the enemy with a pickup. The four type tables at `70F6` give one death pose for types 0?2 and two for type 3, at all four distances. The port now displays these poses and gates pickup collection until they finish. Nonfatal recovery and the timing of the kill credit are unchanged.
+
+Start Hollywood Holocaust on Let's Rock, step forward once and hold pistol fire. The first enemy (type 1, distance four) took the fatal hit on Tigerbyte frame 4695, changed hit pose at 4724, entered action 0 at 4749 and left the actor list at 4786. The GBA test uses gameplay frames 137, 163, 191 and 227. From the fatal hit, the reaction lasts 54 refreshes on both. The fallen pose lasts 36 on GBA versus 37 on game.com. Earlier GBA builds went directly to the pickup after 24 refreshes. The engines reach the fatal hit at different times.
+
+`check_enemy_death` in `scripts/duke3d/test_preview.py` compares active OBJ tiles with the cartridge graphics and verifies the pickup follows the last pose. Type 1 uses normal input. For types 0, 2 and 3 the test substitutes the type, X coordinate and health before firing to isolate the graphics from the street lamp. Timer 2 approximates actor update times for those types. Their exact durations on game.com have not been measured individually.
+
+The original-palette image grew from 4,574,732 to 4,574,964 bytes. In silent mGBA, gameplay frames 104?353 had 89 visible changes before and 87 after. All 12 pistol shots occurred on the same refreshes, including the 78-refresh reload interval. In the separate stationary firing test, the sixth ammo change moves from frame 202 to 201. The next shot still occurs at 279. Subtracting the carried Timer 2 ticks gives the same 4,470-tick shots and 21,395-tick reload within one tick. Physical GBA verification is pending.
+
 ### Damage flash (issue #3)
 
 Start a new game with the default episode and skill, skip the level card and stand still. In Tigerbyte, the first strike (`22:649D`, damage calculation at `22:6B3E`) takes health from 100 to 91 at frame 4667. At 4668 the cartridge copies the entire 200Г—160 display to the other VRAM page and back with DMA palette `90` on both passes. Each pass maps shade indices to `0,0,1,2`. Together they produce `0,0,0,1`. Normal drawing resumes at 4693. Picking up armor gives the same 25-frame effect at 4456вЂ“4480 (95 health, 96 armor). The two simultaneous hits at 5372 produce one flash. The fatal pair at 5473 produces none.
