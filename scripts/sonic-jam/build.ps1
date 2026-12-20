@@ -56,7 +56,7 @@ try {
     $resources = @("/resource:$stage/sonic.bin,sonic-jam")
     $index = 0
     foreach ($name in $baseline.GetManifestResourceNames()) {
-        if ($name -eq 'sonic-jam') { continue }
+        if ($name -in @('sonic-jam','sonic-jam-calibrated')) { continue }
         [byte[]]$data = Resource-Bytes $baseline $name
         $preserved[$name] = Digest $data
         $file = "$stage/resource-$index.bin"
@@ -68,7 +68,7 @@ try {
         !($preserved.ContainsKey('indy-500-native') -or $preserved.ContainsKey('indy-500-compat'))) {
         throw 'The resource baseline must contain Duke, Resident Evil 2 and Indy 500 native resources.'
     }
-    $sources = @(Get-ChildItem "$root/converter/*.cs","$root/converter/duke3d/*.cs","$root/converter/resident-evil-2/*.cs","$root/converter/indy-500/*.cs","$root/converter/sonic-jam/*.cs","$root/converter/mortal-kombat-trilogy/*.cs" | ForEach-Object FullName)
+    $sources = @(Get-ChildItem "$root/converter/*.cs","$root/converter/duke3d/*.cs","$root/converter/resident-evil-2/*.cs","$root/converter/indy-500/*.cs","$root/converter/sonic-jam/*.cs","$root/converter/mortal-kombat-trilogy/*.cs","$root/converter/batman-robin/*.cs" | ForEach-Object FullName)
     $stagedExe = "$stage/gamecom2gba.exe"
     Run $csc (@('/nologo','/optimize+','/reference:System.IO.Compression.dll','/define:SONIC_JAM',"/out:$stagedExe") + $resources + $sources)
     $result = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($stagedExe))

@@ -132,6 +132,10 @@ static void street_present(StreetState *st, int tick) {
         int origin = st->view_y < 0 && !y ? st->view_y : y;
         int dy = picture.view_y-origin;
         if (dy) {
+            // Keep the planted feet on the balcony as the last pixels
+            // of a drop scroll into view across display refreshes.
+            if (st->action == 1 && st->phase == 3 && !st->falling && !st->lcd_action)
+                picture.y += dy;
             picture.view_y = origin;
             for (int i = 0; i < 15; ++i) picture.patrol[i].y += dy;
         }

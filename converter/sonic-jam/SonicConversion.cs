@@ -91,7 +91,10 @@ internal static class SonicConversion
                 begin(4);
                 // Banks 20-2F hold the scene, action, level, collision and ring
                 // tables that the runtime interprets. Code in them is not executed.
-                output.Write(cart, Offset(0x20, 0), 16 * 0x2000);
+                int start = Offset(0x20, 0), wave = Offset(0x20, 0x5ed1);
+                output.Write(cart, start, wave-start);
+                GameComAudio.WriteWave(output, cart, wave, true);
+                output.Write(cart, wave+16, start+16*0x2000-wave-16);
                 begin(5);
                 SonicAudio.Write(output, cart);
                 Align(output);

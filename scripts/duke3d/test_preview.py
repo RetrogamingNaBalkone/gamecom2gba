@@ -341,7 +341,12 @@ def render(core_path, rom, start=False, firing=False, walk=(), final_frame=0, st
                 intervals = [b-a for a,b in zip(shot_frames, shot_frames[1:])]
                 assert len(audible)>20, "silent mGBA audio output"
                 assert len(intervals) >= 9, shot_frames
-                assert all(16 <= n <= 17 for n in intervals[:5]), intervals
+                # Timer 2 carries overdue ticks into the next shot. The selected
+                # mixer shifts the fourth ammo update, then catches up on reload.
+                assert intervals[:5] == [16,16,18,16,16] or all(
+                    16 <= n <= 17 for n in intervals[:5]), intervals
+                assert 81 <= sum(intervals[:5]) <= 82, intervals
+                assert 159 <= shot_frames[6]-shot_frames[0] <= 160, shot_frames
                 assert 77 <= intervals[5] <= 79, intervals
                 print("mGBA shot intervals (display frames):", intervals)
             if held_walk:
@@ -489,6 +494,30 @@ def check_main_menu(core,rom):
     navigate(buttons+[3,8],save=save,observed=state)
     assert state["position"][:2]==(5,0) and save[:18]==checkpoint,state
     print("mGBA verified main menu, quit, sound preference and password after reboot.")
+
+
+def check_music_level(core, rom):
+    """Audition each score in the same title slot without competing effects."""
+    import statistics
+
+    def level(rom, track):
+        image = bytearray(rom)
+        campaign = campaign_offset(image)
+        directory = campaign + struct.unpack_from("<I", image, campaign + 4*(15+8))[0]
+        title = directory + 27*4
+        source = title + 8*track
+        image[title:title+8] = image[source:source+8]
+        frames = {}
+        render(core, bytes(image), final_frame=1489, audio_start=974, audio_end=1490,
+               audio_samples=frames)
+        samples = memoryview(b"".join(frames.values())).cast("h")[::2]
+        return statistics.pstdev(samples)
+
+    # Final calibrated mix, measured at the mGBA stereo output (left channel).
+    for track, target in enumerate((4307, 3577, 3511, 4372, 5619)):
+        actual = level(rom, track)
+        print("Duke score", track, "RMS", round(actual, 2))
+        assert abs(actual-target) <= target*0.05, (track, actual)
 
 
 def check_audio_mix(core,rom):
@@ -641,7 +670,9 @@ def check_episode_openings(core,rom,cart):
     quiet=bytearray(score)
     quiet[first+6]=0
     audible=audible_frames(listen(score,1,75),listen(quiet,1,75))
-    assert 11<=len(audible)<=16 and audible[-1]<75,audible
+    # Four envelope steps per 25 ms. Level 24 is the final audible
+    # step at score volume 31, followed by the score-only tick.
+    assert 9<=len(audible)<=11 and audible[-1]<75, audible
 
     # The pulse repeats every 32 units, or 800 ms (about 48 display frames).
     # Give the second voice an early end, then listen for it at each restart.
@@ -677,12 +708,44 @@ def preview_directory():
         shutil.rmtree(work)
 
 
+def campaign_plans():
+    # Ordinary campaign route. Each row ends at an exit; the value is the
+    # index of the title expected next, including the original wraparound.
+    routes=[
+        (2,"L2 F6 B F57 B F L F18 R5 F14 B F75 B F10 L3 B F L F6 B"),
+        (3,"F42 B F R6 F12 R F2 B F30 B F R F21 R F B F34 B F17 B"),
+        (5,"F61 B F R6 F24 B F27 B F63 B F28 B"),
+        (6,"F19 B F16 B F10 B F R5 F6 B F7 B F L6 F7 B F15 B F21 B F27 B F R F6 B F L6 F5 B F8 B F R6 F5 B2 F7 B"),
+        (7,"F6 B F6 B F R F18 B F L7 F5 L F L F B F L2 F8 L B F20 B F7 R F2 R3 B2 F19 B F8 B"),
+        (8,"F6 B F R F5 B F10 B F22 B F R2 F6 B F R F8 B2 F12 B F14 B F10 B F14 B F18 B F25 B F21 B F11 B"),
+        (10,"F5 B F17 B F16 B F L4 F7 B F19 B F13 B F14 B F R8 F4 B F10 B2 F L6 F7 B F22 B"),
+        (11,"F6 B F L4 F10 L3 F B F R3 F7 B"),
+        (12,"L F5 B F13 B F R4 F6 B F R5 F7 B F29 B F L5 F6 B2 F L F19 B F15 B"),
+        (13,"F10 B F7 B F R6 F9 B2 F22 B"),
+        (0,"R4 F6 B F7 B F R3 F7 B F6 B F L9 F6 B F14 B F R F13 L8 F6 B F12 B F L F6 B"),
+    ]
+    first=(1,"R6 F8 B F R5 F9 L8 R8 F2 B2 F6 B F9 L8 B")
+    normal=[first,*routes]
+    commands_by_stage=dict(zip((0,1,2,3,5,6,7,8,10,11,12,13),
+                               (commands for _,commands in normal)))
+    commands_by_stage.update({4:BONUS_ROUTES[5],9:BONUS_ROUTES[10],14:BONUS_ROUTES[0]})
+    full_order=[0,1,2,4,3,5,6,7,8,9,10,11,12,13,14,0]
+    extended_route=[(dest,commands_by_stage[src]) for src,dest in zip(full_order,full_order[1:])]
+    return normal,extended_route
+
+
+def check_campaign(core,image,plan,level):
+    returned=render(core,image,start=True,campaign=plan)
+    assert returned[:20*240]==level[:20*240], "campaign wraparound spawn"
+    print(f"mGBA crossed all {len(plan)} stage exits while fighting and returned to Hollywood Holocaust.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cartridge", type=Path, help="Duke USA ZIP")
     parser.add_argument("--core", default=os.environ.get("MGBA_LIBRETRO"))
     parser.add_argument("--reference", type=Path, help="reference.c executable")
-    parser.add_argument("--converter", type=Path, default=ROOT / "dist/duke3d/gamecom2gba.exe")
+    parser.add_argument("--converter", type=Path, default=ROOT / "dist/gamecom2gba.exe")
     parser.add_argument("--bios-dir", type=Path, help="directory containing the two game.com BIOS ZIPs")
     args = parser.parse_args()
     core = args.core or next((Path(os.environ["LOCALAPPDATA"]) / "Programs/mGBA")
@@ -699,19 +762,22 @@ def main():
         converter_dir = work / "converter"
         converter_dir.mkdir()
         exe = Path(shutil.copy2(args.converter, converter_dir))
-        outputs = [converter_dir / f"duke3d-{count}-maps.gba" for count in (12, 15)]
+        outputs = [converter_dir / f"duke3d-{count}-maps.gba"
+                   for count in (12, 15)]
         raw = work / "renamed.bin"
         raw.write_bytes(data)
         result = subprocess.run([exe, args.cartridge.resolve()], cwd=work, check=True,
                                 capture_output=True, text=True)
         assert result.stdout.splitlines()[0].startswith("Palette: original ")
         assert result.stdout.splitlines()[1:] == [str(path) for path in outputs]
-        expected, extended = (path.read_bytes() for path in outputs)
+        originals = [path.read_bytes() for path in outputs]
+        assert set(converter_dir.glob("*.gba")) == set(outputs)
+        expected, extended = originals
         flags = campaign_offset(expected) + 4 * (15 + 5)
         assert expected[flags:flags+4] == bytes(4)
         assert extended == expected[:flags] + b"\x07" + expected[flags+1:]
         subprocess.run([exe, raw.name], cwd=work, check=True)
-        assert [p.read_bytes() for p in outputs] == [expected, extended]
+        assert [p.read_bytes() for p in outputs] == originals
         # Compare every card with the lossless, pre-optimization graphics.
         cards=hashlib.sha256()
         for card in range(46):
@@ -724,12 +790,12 @@ def main():
         assert cards.hexdigest()=="ea52b33d2cc22130e1ff09da5608cf2625a9eaad1a331c318f14522ebe35d113"
         raw.write_bytes(data[:-1] + bytes([data[-1] ^ 1]))
         assert subprocess.run([exe, raw], cwd=work).returncode == 1
-        assert [p.read_bytes() for p in outputs] == [expected, extended]
+        assert [p.read_bytes() for p in outputs] == originals
         unrelated = work / "other.zip"
         with zipfile.ZipFile(unrelated, "w") as archive:
             archive.writestr("Duke Nukem 3D (USA).tgc", b"unrecognized cartridge")
         assert subprocess.run([exe, unrelated], cwd=work).returncode == 1
-        assert [p.read_bytes() for p in outputs] == [expected, extended]
+        assert [p.read_bytes() for p in outputs] == originals
         unrelated.unlink()
         assert set(work.iterdir()) == {converter_dir, raw}
         report = converter_dir / "gamecom2gba-error.log"
@@ -906,6 +972,7 @@ def main():
     left_ink=[x for x in range(19) if any(pixels[y*240+x]==(5,5,5) for y in range(160))]
     assert (min(left_ink),max(left_ink))==(2,15)
     check_main_menu(core,expected)
+    check_music_level(core,expected)
     check_audio_mix(core,expected)
     check_episode_openings(core,expected,data)
     check_scenery_sprite_updates(core,expected)
@@ -965,33 +1032,10 @@ def main():
             if bits!="00000": value=10*value+ten_glyphs.index(bits)
         return value
     assert tally(96)==tally(128)>0
-    # Ordinary campaign route. Each row ends at an exit; the value is the
-    # index of the title expected next, including the original wraparound.
-    routes=[
-        (2,"L2 F6 B F57 B F L F18 R5 F14 B F75 B F10 L3 B F L F6 B"),
-        (3,"F42 B F R6 F12 R F2 B F30 B F R F21 R F B F34 B F17 B"),
-        (5,"F61 B F R6 F24 B F27 B F63 B F28 B"),
-        (6,"F19 B F16 B F10 B F R5 F6 B F7 B F L6 F7 B F15 B F21 B F27 B F R F6 B F L6 F5 B F8 B F R6 F5 B2 F7 B"),
-        (7,"F6 B F6 B F R F18 B F L7 F5 L F L F B F L2 F8 L B F20 B F7 R F2 R3 B2 F19 B F8 B"),
-        (8,"F6 B F R F5 B F10 B F22 B F R2 F6 B F R F8 B2 F12 B F14 B F10 B F14 B F18 B F25 B F21 B F11 B"),
-        (10,"F5 B F17 B F16 B F L4 F7 B F19 B F13 B F14 B F R8 F4 B F10 B2 F L6 F7 B F22 B"),
-        (11,"F6 B F L4 F10 L3 F B F R3 F7 B"),
-        (12,"L F5 B F13 B F R4 F6 B F R5 F7 B F29 B F L5 F6 B2 F L F19 B F15 B"),
-        (13,"F10 B F7 B F R6 F9 B2 F22 B"),
-        (0,"R4 F6 B F7 B F R3 F7 B F6 B F L9 F6 B F14 B F R F13 L8 F6 B F12 B F L F6 B"),
-    ]
-    first=(1,"R6 F8 B F R5 F9 L8 R8 F2 B2 F6 B F9 L8 B")
-    check_combat_speech(core,expected,[first,routes[0]])
-    normal=[first,*routes]
-    commands_by_stage=dict(zip((0,1,2,3,5,6,7,8,10,11,12,13),
-                               (commands for _,commands in normal)))
-    commands_by_stage.update({4:BONUS_ROUTES[5],9:BONUS_ROUTES[10],14:BONUS_ROUTES[0]})
-    full_order=[0,1,2,4,3,5,6,7,8,9,10,11,12,13,14,0]
-    extended_route=[(dest,commands_by_stage[src]) for src,dest in zip(full_order,full_order[1:])]
+    normal,extended_route=campaign_plans()
+    check_combat_speech(core,expected,normal[:2])
     for image,plan in [(expected,normal),(extended,extended_route)]:
-        returned=render(core,image,start=True,campaign=plan)
-        assert returned[:20*240]==level[:20*240], "campaign wraparound spawn"
-        print(f"mGBA crossed all {len(plan)} stage exits while fighting and returned to Hollywood Holocaust.")
+        check_campaign(core,image,plan,level)
     wall=[]
     frame=press_steps(wall,85,"R9 F4")
     at_wall=render(core,expected,start=True,walk=wall)

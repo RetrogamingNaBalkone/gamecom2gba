@@ -3,6 +3,14 @@ using System.IO;
 
 internal static class GameComAudio
 {
+    // Existing mixers subtract eight from each nibble. Flip both sign bits
+    // so that subtraction yields the cartridge's signed four-bit values.
+    internal static void WriteWave(BinaryWriter output, byte[] source, int offset, bool calibrated)
+    {
+        for (int i=0; i<16; i++)
+            output.Write((byte)(source[offset+i] ^ (calibrated ? 0x88 : 0)));
+    }
+
     // SM8521 adaptive differential PCM, eight ranges and eight magnitudes.
     static readonly byte[,] Steps={
         {0,1,2,4,6,8,12,16},{1,3,5,9,13,17,25,33},
@@ -12,7 +20,8 @@ internal static class GameComAudio
     };
 
     internal static void WriteSample(byte[] cart, int p, BinaryWriter output, int initialIndex=0,
-                                     int trailingBytes=0, Func<int,int> extendedStep=null, int silentTail=0)
+                                     int trailingBytes=0, Func<int,int> extendedStep=null, int silentTail=0,
+                                     double gain=1.0)
     {
         int end=checked(p+((cart[p]*256+cart[p+1])*256+cart[p+2])+trailingBytes);
         if (end < p+3 || end > cart.Length) throw new InvalidDataException("Invalid ADPCM sample length.");
@@ -22,7 +31,9 @@ internal static class GameComAudio
         for (int i=p+3;i<end;i++) for (int half=0;half<2;half++) {
             int code=(cart[i]>>(half*4))&15, lookup=index|(code>>1);
             int range=lookup>>3,magnitude=lookup&7;
-            output.Write((byte)(value^128));
+            // Scale only the emitted sample. The predictor uses the
+            // original DAC values, including saturation at 0 and 255.
+            output.Write((sbyte)Math.Round((value-128)*gain));
             if (range >= 8 && extendedStep != null) {
                 int pair=extendedStep(lookup & 127);
                 int amount=pair>>8;

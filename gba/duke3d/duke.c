@@ -1051,7 +1051,13 @@ enum { PCM_DIVISOR=2130 };
 enum { MUSIC_TICK_SCALE=5, MUSIC_UNIT=2048 };
 enum { TITLE_SCORE=27, EPISODE_SCORE=29, DEATH_SCORE=35 };
 
+#include "synth.h"
+
 static void stop_sample(unsigned voice) {
+    if (voice==MONSTER_FX) {
+        synth_effect(0,0);
+        return;
+    }
     REG16(0x040000c6+12*voice)=0;
     REG16(0x04000082)=0x330e|(voice ? 0x8000 : 0x0800);
     audio.sample_ticks[voice]=0;
@@ -1069,6 +1075,10 @@ static void sample(unsigned voice,unsigned id) {
                     (1u<<17)|(1u<<18)|(1u<<20)|(1u<<23)|(1u<<24)));
     const int8_t *source=(const int8_t *)(pcm+1);
     unsigned length=*pcm;
+    if (voice==MONSTER_FX) {
+        synth_effect(source,length);
+        return;
+    }
     if (audio.speech && voice==PLAYER_FX && !speech) {
         /* Timer 1 counts DAC periods. Start beyond the DMA FIFO lookahead.
            Replace the previous effect while retaining every speech sample. */
@@ -1106,6 +1116,7 @@ static void sample(unsigned voice,unsigned id) {
 }
 
 static void music(unsigned first) {
+    synth_silence();
     REG16(0x04000080)=muted ? 0 : 0x3377;
     for (unsigned i=0;i<2;i++) {
         audio.track[i]=sound_data(first+i);
@@ -1115,6 +1126,7 @@ static void music(unsigned first) {
 }
 
 static void stop_music(void) {
+    synth_silence();
     audio.notes[0]=audio.notes[1]=0;
     REG16(0x04000080)=0;
 }
@@ -1137,11 +1149,7 @@ static void music_tick(unsigned ticks) {
             if (!audio.remaining[i]) {
                 const uint8_t *n=audio.notes[i];
                 unsigned freq=*(const uint16_t *)n;
-                unsigned volume=freq ? (n[2]*(i ? 6u : 8u))>>5 : 0;
-                /* Approximate the cartridge's two decays with the PSG
-                   envelope. Only the score controls when the next note starts. */
-                REG16(0x04000062+6*i)=(volume<<12)|0x0280;
-                REG16(0x04000064+8*i)=0x8000|freq;
+                synth_note(i,freq,n[2]);
                 if (!n[3]) {
                     audio.notes[i]=0;
                     continue;
@@ -1347,6 +1355,8 @@ static unsigned opening(const struct Atlas *atlas,const uint32_t *opening_data,
                 update_layer(atlas->backgrounds,0,opening_data[3*frame+1],20);
                 update_layer(atlas->backgrounds,1,opening_data[3*frame+2],20);
                 REG16(0x04000000)=0x0300;
+                // Leave the first full-screen upload its entire blanking window.
+                if (!REG16(0x0400010e)) synth_start_timer();
             } else {
                 unsigned layout;
                 switch (page) {
@@ -1392,6 +1402,7 @@ void play(void) {
     REG16(0x04000080)=0x3377;
     stop_sample(PLAYER_FX);
     stop_sample(MONSTER_FX);
+    synth_init();
     REG16(0x04000100)=(uint16_t)-PCM_DIVISOR;
     REG16(0x04000102)=0x80;
     REG16(0x0400010a)=0x83;

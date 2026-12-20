@@ -30,7 +30,9 @@ No game data is included. You supply the ROM, and the converter checks that it i
 
 3. The `.gba` files appear next to `gamecom2gba.exe`. Copy one to your flash cart or open it in an emulator.
 
-For Batman & Robin, use your US cartridge dump. Add the US external BIOS to preserve the original system lettering on stage cards, pause, Game Over and Continue. Without it, the converter uses lettering from the cartridge. Each conversion writes `batman-robin.gba` with the original port audio and `batman-robin-calibrated.gba` with [pitch adjustments based on a game.com recording](docs/batman-robin/port.md#audio-variants). Both use the selected palette. In combat, press A to jump, B to strike, L to switch equipment, R to use it and Start to pause. See the [verified build](docs/batman-robin/port.md#verified-build) for the ROM size, SHA-256 and remaining timing differences.
+Duke Nukem 3D uses calibrated music for both the 12-map and 15-map routes. See the [audio comparison](docs/audio-audit.md) for what changes in each game. Hardware testing of the new mixes is pending.
+
+For Batman & Robin, use your US cartridge dump. Add the US external BIOS to preserve the original system lettering on stage cards, pause, Game Over and Continue. Without it, the converter uses lettering from the cartridge. Each conversion writes `batman-robin.gba` with [music calibrated against a game.com recording](docs/batman-robin/port.md#audio-variants) and `batman-robin-arranged.gba` with the earlier port soundtrack. Both use the same corrected effects and play the original system beep with the US external BIOS and a synthesized approximation without it. In combat, press A to jump, B to strike, L to switch equipment, R to use it and Start to pause. See the [verified build](docs/batman-robin/port.md#verified-build) for the ROM size, SHA-256 and remaining timing differences.
 
 ```powershell
 .\gamecom2gba.exe "Batman & Robin (USA).zip" "[BIOS] Tiger Game.com (USA) (External).zip"
@@ -38,11 +40,11 @@ For Batman & Robin, use your US cartridge dump. Add the US external BIOS to pres
 
 For Resident Evil 2, the US cartridge alone creates `resident-evil-2.gba`. The optional US external BIOS supplies the original document font. The supported ROM is 2,097,152 bytes with SHA-256 `80d449b89d02ba07ec386c54724e02033eb5373cb6621d5762f7184029ff2cac`. Check the extracted file, not the ZIP.
 
-For Indy 500, pass your US cartridge dump and US external BIOS, in that order. The converter writes `indy-500.gba`. [Build and input details](docs/indy-500/indy-500.md#native-rewrite)
+For Indy 500, pass your US cartridge dump and US external BIOS, in that order. The converter writes one ROM, `indy-500.gba`, with calibrated sound. [Build and input details](docs/indy-500/indy-500.md#native-rewrite)
 
 For Mortal Kombat Trilogy, pass your US cartridge dump to create `mortal-kombat-trilogy.gba`. [Controls and verification](docs/mortal-kombat-trilogy/port.md)
 
-For Sonic Jam, pass your US cartridge dump. No BIOS is required. The converter writes `sonic-jam.gba`; see the port guide for the isolated Sonic build and current verified ROM.
+For Sonic Jam, pass your US cartridge dump. No BIOS is required. The converter writes one ROM, `sonic-jam.gba`, with calibrated music. See the port guide for the isolated Sonic build and current verified ROM.
 
 ## If conversion fails
 
@@ -62,6 +64,7 @@ Preset names ignore case. Put `--palette` anywhere, keeping the cartridge before
 
 ```powershell
 .\gamecom2gba.exe --list-palettes
+.\gamecom2gba.exe "Sonic Jam (USA).zip" --palette olive
 .\gamecom2gba.exe "Duke Nukem 3D (USA).zip" --palette gb
 .\gamecom2gba.exe --palette amber "Indy 500 (USA).zip" "[BIOS] Tiger Game.com (USA) (External).zip"
 .\gamecom2gba.exe "Sonic Jam (USA).zip" --palette "FFFFFF,AAAAAA,555555,000000"
@@ -73,6 +76,7 @@ For custom colors, supply exactly four comma-separated `RRGGBB` values in order 
 | Preset | Look | Lightest | Light | Dark | Darkest |
 |---|---|---|---|---|---|
 | `original` | game.com | `DFFF8F` | `6F8F4F` | `0F4F2F` | `000000` |
+| `olive` | Classic Olive Green LCD | `B9C48A` | `84915A` | `4C5931` | `192310` |
 | `grayscale` | Neutral gray | `FFFFFF` | `AAAAAA` | `555555` | `000000` |
 | `gb` | Game Boy DMG green | `C4D64A` | `8BAC0F` | `306230` | `0F380F` |
 | `pocket` | Game Boy Pocket | `A7B19A` | `86927C` | `535F49` | `2A3325` |
@@ -82,13 +86,19 @@ For custom colors, supply exactly four comma-separated `RRGGBB` values in order 
 | `blue` | Cool blue | `E0F6FF` | `87BCE8` | `425F9E` | `101932` |
 | `highcontrast` | Unlit screens | `FFFFFF` | `C8C8C8` | `383838` | `000000` |
 
-### Same frame in all nine palettes
+The `olive` preset uses the four colors from [Cub Spiele.Com’s Original Olive Green palette](https://github.com/ONLYUSEmeFEET/Cub-Spiele.Com/blob/HEAD/src/emulator/types.ts).
+
+### Same frame in all palettes
 
 Duke Nukem 3D, Hollywood Holocaust, frame 1,438 in mGBA. Each screenshot comes from a separate conversion.
 
-| original | grayscale | gb |
-|:---:|:---:|:---:|
-| ![original](docs/images/duke3d/palette-original.png) | ![grayscale](docs/images/duke3d/palette-grayscale.png) | ![gb](docs/images/duke3d/palette-gb.png) |
+| original | olive |
+|:---:|:---:|
+| ![original](docs/images/duke3d/palette-original.png) | ![olive](docs/images/duke3d/palette-olive.png) |
+
+| grayscale | gb |
+|:---:|:---:|
+| ![grayscale](docs/images/duke3d/palette-grayscale.png) | ![gb](docs/images/duke3d/palette-gb.png) |
 
 | pocket | light | amber |
 |:---:|:---:|:---:|

@@ -2,6 +2,8 @@
 
 **Port status: Complete.** The user confirmed testing on real GBA hardware.
 
+The only audio version is now `indy-500.gba`. It matches the former calibrated ROM byte for byte and uses signed four-bit samples for the engine and the pitched part of collisions. This audio has passed [mGBA checks](../audio-audit.md). Hardware verification of the calibrated sound is pending.
+
 In mGBA, the port runs from the menu through qualifying, the ranked race and the standings at real-time speed. It includes chase and cockpit views, engine audio, race cues and Sound Test.
 
 ## Native rewrite

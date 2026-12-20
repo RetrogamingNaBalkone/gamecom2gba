@@ -18,6 +18,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "analysis/sonic-jam"))
 from cartridge import DEFAULT_CART, read_cartridge
+from audio_tables import music_tables
 spec = importlib.util.spec_from_file_location("sonic_capture", ROOT / "scripts/sonic-jam/reference/capture.py")
 cap = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(cap)
@@ -78,7 +79,7 @@ def main():
     args = parser.parse_args()
     image = read_cartridge(DEFAULT_CART)
     rom = args.rom.read_bytes()
-    tables_at = rom.find(image[0x40000:0x60000])
+    tables_at = rom.find(music_tables(image))
     assert tables_at >= 0
     results = []
     with cap.staging_directory(ROOT / "build/sonic-jam") as stage:
@@ -101,7 +102,7 @@ def main():
             bios.append(path)
         cart, tables, audio = stage / "cart.tgc", stage / "tables.bin", stage / "audio.bin"
         cart.write_bytes(image)
-        tables.write_bytes(image[0x40000:0x60000])
+        tables.write_bytes(music_tables(image))
         audio.write_bytes(rom[tables_at + 0x20000:])
         files = cap.trace_paths(stage)
         # Cold console launch, then remain on the animated title. Override

@@ -28,7 +28,9 @@ def cases(folder, matrix):
     yield ["check_shot_hits",folder,*colors]
     yield ["check_upper",folder,*colors]
     yield ["check_opening",exe,image]
-    yield ["check_audio",image]
+    yield ["check_audio",folder/"batman-robin-arranged.gba"]
+    yield ["check_calibration",folder,"--full"]
+    yield ["check_balcony_camera",matrix]
     yield ["check_kick_sweep",image]
     yield ["check_tunnel","--candidate",folder,*colors]
     for name in ("ending","spawn","equipment","codes","fonts","difficulty"):

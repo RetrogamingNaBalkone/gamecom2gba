@@ -22,6 +22,7 @@ internal sealed class Palette
     // Stretch DMG and Light contrast for the GBA display.
     static readonly Palette[] Presets = {
         Original,
+        new Palette("olive", "Classic Olive Green LCD", 0xb9c48a, 0x84915a, 0x4c5931, 0x192310),
         new Palette("grayscale", "Neutral gray", 0xffffff, 0xaaaaaa, 0x555555, 0),
         new Palette("gb", "Game Boy DMG green", 0xc4d64a, 0x8bac0f, 0x306230, 0x0f380f),
         new Palette("pocket", "Game Boy Pocket", 0xa7b19a, 0x86927c, 0x535f49, 0x2a3325),

@@ -145,7 +145,7 @@ internal sealed partial class BatmanConversion
             if (i == 111) { Plant(output,false,4); continue; }
             if (i == 110) { Plant(output,false,3); continue; }
             if (i == 107 || i == 108) { Plant(output,i == 108); continue; }
-            if (i == 78) { Audio(output, calibrated); continue; }
+            if (i == 78) { Audio(output, calibrated, bios); continue; }
             if (i == 76) { Scene(output); continue; }
             if (i < 2) { Layer(output, Card(i == 0 ? 9 : 0)); continue; }
             var layer = new byte[160, 240];
@@ -207,7 +207,7 @@ internal sealed partial class BatmanConversion
 
     bool calibrated;
 
-    internal static readonly string[] Names = { "batman-robin", "batman-robin-calibrated" };
+    internal static readonly string[] Names = { "batman-robin", "batman-robin-arranged" };
 
     internal static void CheckInput(string directory, string input)
     {
@@ -224,10 +224,13 @@ internal sealed partial class BatmanConversion
         try {
             for (int i = 0; i < paths.Length; ++i) {
                 using (var output = new BinaryWriter(Program.CreateTemporary(paths[i], out tmp[i]))) {
-                    using (var runtime = Assembly.GetExecutingAssembly().GetManifestResourceStream(Names[i]))
+                    // Preserve the internal resource IDs used by isolated converter builds.
+                    bool useCalibration = i == 0;
+                    string resource = useCalibration ? "batman-robin-calibrated" : "batman-robin";
+                    using (var runtime = Assembly.GetExecutingAssembly().GetManifestResourceStream(resource))
                         runtime.CopyTo(output.BaseStream);
                     palette.Write(output);
-                    new BatmanConversion(cart, bios) { calibrated = i == 1 }.Assets(output);
+                    new BatmanConversion(cart, bios) { calibrated = useCalibration }.Assets(output);
                 }
             }
             for (int i = 0; i < paths.Length; ++i) {

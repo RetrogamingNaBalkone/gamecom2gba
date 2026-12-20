@@ -161,9 +161,9 @@ AUDIO_CODE static void audio_irq(void)
         unsigned count = pcm.count, position = pcm.position, pcm_phase = pcm.phase, period = pcm.period;
         const int8_t *data = pcm.data;
         for (unsigned i = 0; i < HALF_FIFO && count; ++i) {
-            /* Keep both music voices audible. Half-level signed PCM
-             * leaves headroom: music [-60,52] + effect [-64,63]. */
-            mix_buffer.samples[i] += data[position] / 2;
+            /* Clamp peaks when half-level PCM overlaps both music voices. */
+            int mixed = mix_buffer.samples[i] + data[position] / 2;
+            mix_buffer.samples[i] = mixed > 127 ? 127 : mixed < -128 ? -128 : mixed;
             pcm_phase += GC_SAMPLE_CYCLES;
             while (pcm_phase >= period) { pcm_phase -= period; ++position; }
             if (position >= count) count = 0;
@@ -191,7 +191,12 @@ void sonic_audio_init(void)
     for (unsigned i = 0; i < 32; ++i) {
         unsigned v = rb(0x20, 0x5ed1 + (i >> 1));
         int sample = (int)(i & 1 ? v >> 4 : v & 15) - 8;
-        for (unsigned volume = 0; volume < 16; ++volume) waveform[volume][i] = (int16_t)(sample * (int)volume);
+        for (unsigned volume = 0; volume < 16; ++volume) {
+            int value = sample * (int)volume;
+            // Precompute music gain outside the FIFO interrupt. PCM stays at half level.
+            value += value / 2;
+            waveform[volume][i] = (int16_t)value;
+        }
     }
     for (unsigned i = 0; i < 70; ++i) pitch_increment[i] = (GC_SAMPLE_CYCLES << 16) / (rw(0x20, 0x5bcd + 2 * i) - 1);
     for (unsigned i = 0; i < 256; ++i) envelope[i] = rb(0x20, 0x59e4 + i);

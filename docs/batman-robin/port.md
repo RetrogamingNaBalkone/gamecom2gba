@@ -1,55 +1,139 @@
 # Batman & Robin (USA)
 
-gamecom2gba accepts the original 2 MiB cartridge as a raw file or ZIP. It writes both `batman-robin.gba` and `batman-robin-calibrated.gba` next to the converter. Supply the US external BIOS as the second argument for the original 16x16 system font on the stage card and GAME OVER, plus the 8x16 pause and Continue messages. With only the cartridge the converter substitutes 8x16 letters from the cartridge at the original spacing and uses uppercase lettering on pause. The cartridge menu alphabet leaves the question mark blank and does not include a period. The converter draws these two punctuation marks in the outlined style of the uppercase letters when running without the BIOS. Options and HUD graphics come directly from the cartridge in both cases.
+gamecom2gba accepts the original 2 MiB cartridge as a raw file or ZIP. It writes both `batman-robin.gba` and `batman-robin-arranged.gba` next to the converter. Supply the US external BIOS as the second argument for the original 16x16 system font on the stage card and GAME OVER, plus the 8x16 pause and Continue messages. With only the cartridge the converter substitutes 8x16 letters from the cartridge at the original spacing and uses uppercase lettering on pause. The cartridge menu alphabet leaves the question mark blank and does not include a period. The converter draws these two punctuation marks in the outlined style of the uppercase letters when running without the BIOS. Options and HUD graphics come directly from the cartridge in both cases.
 
 Run `py scripts/batman-robin/check_fonts.py build/batman-robin/candidate --matrix build/batman-robin/run-pose-matrix` to compare both font paths on all three acceptance palettes. The script builds temporary cartridge-only images and plays the pause and Nightmare loss tapes. It checks each non-space cell for ink, compares repeated letters, checks the two text rows on the level card and verifies that the areas outside text cells match the BIOS build. The same check covers GAME OVER, the Continue prompt and its YES and NO choices.
 
 ## Audio variants
 
 Every conversion produces both versions with the same lettering and palette.
-The standard ROM keeps the previous audio. The calibrated ROM adjusts the
-pitch of all six scores and the playback speed of selected effects.
-Neither the recording nor any audio extracted from it is needed to convert a game.
-The converter uses the cartridge samples and scores in both versions.
+Both versions share the same 20 effects, system sounds and music ducking.
+Only music playback differs. The main ROM now uses the calibrated tuning
+and signed four-bit waveform for all six scores. Arranged keeps the earlier
+port waveform, pitch and gain. The notes and arrangements are unchanged. Both versions use the cartridge and
+optional BIOS. The recording is a measurement reference.
 
 The reference is the 720p Yahweasel Longplays recording of Batman & Robin
 on Tiger game.com, including the opening text. The following peaks are in Hz.
 The mGBA columns use 16-refresh windows from controller replays.
 
-| Recording time | Sound | Recording | Standard | Calibrated |
+| Recording time | Sound | Recording | Arranged | Main (calibrated) |
 | --- | --- | --- | --- | --- |
 | 00:41.90, 00:42.20, 00:42.50 | Menu melody | 620, 781, 737 | 614, 776, 731 | 620, 781, 737 |
-| 00:47.90 | Options | 696 | 514 | 695 |
-| 00:55.95 | Start | 670 | 501 | 669 |
-| 01:50.42, 01:52.52, 01:55.91, 02:11.08, 02:15.78 | Equipment | 572 to 578 | 486 | 575 |
+| 00:47.90 | Options | 696 | 695 | 695 |
+| 00:55.95 | Start | 670 | 669 | 669 |
+| 01:50.42, 01:52.52, 01:55.91, 02:11.08, 02:15.78 | Equipment | 572 to 578 | 575 | 575 |
 
 For a score period P, the calibrated oscillator uses 5000000 / (32 * (P + 1)).
 This is an empirical fit to the menu notes. It does not establish a hardware
-clock frequency. The same note table serves all six scores. Tempo, envelopes
-and gains are unchanged. Cue 14 uses 7975 samples/s for Options, 7680 for
+clock frequency. The same note table serves all six scores. The low nibble plays first. Values 8 through 15
+represent -8 through -1. Subtracting 8 from every nibble introduced a sharp
+jump at the zero crossing. In mGBA the ratio of the third harmonic to the
+fundamental at 781, 737 and 620 Hz fell from about 1 to 0.047, 0.040 and
+0.038. The recording gave 0.016, 0.022 and 0.046. The mixer lowers the
+music by half during selected effects while the score continues. Cue 14 uses 7975 samples/s for Options, 7680 for
 Start and 6600 for the first normal hero selection and equipment screen.
 The recording mixes music with effects, so these are approximate pitch targets.
 
 For effect 8 (throw), fitting the decoded waveform at 02:47.89 and 02:55.07
 gave 7441.8 and 7442.1 samples/s. Effect 19 (damage) at 02:28.55 and 03:15.85
-gave 7441.7 and 7443.1. Both use 7442 samples/s. The calibrated mixer advances
-a separate cursor and fills the remaining time with silence. Cartridge timers
-and game logic keep the original sample counts. Other effects are unchanged.
-Speaker response, recording gain and individual notes outside these excerpts
-have not been calibrated.
+gave 7441.7 and 7443.1. These rates refer to the original 32-step model.
+The shared mixer plays 34 samples in that interval at 7442 * 34 / 32
+samples per second. A separate playback cursor preserves the earlier timing
+of the cartridge counter and game events.
 
-Run `py scripts/batman-robin/measure_recording.py "<path to MP4>"` with NumPy
-and imageio-ffmpeg to repeat the peak and waveform measurements.
-Run `py scripts/batman-robin/check_calibration.py dist` for the paired
-silent mGBA test. Options, equipment, throw, contact, fight and street-prop
-matched across 7443 frames and logical effect states with and without the BIOS.
-The test also checks the rendered wave samples and menu peaks.
+The cartridge sets levels 31 and 2 at 20:5DA2 and 20:5DA5. The handler at
+20:5E33 writes the previous DAC byte, loads two sets of 32 four-bit values,
+and writes the next DAC level before restoring 88h. The reconstruction places
+byte 32 before the wave and byte 33 after it, with both bytes centered at 128.
+It reads the low nibble first and sign-extends each nibble independently.
+Each wave sample is (31 * A + 2 * B) / 2. Gains are 0.58 for the first-person
+impact (2), 0.56 for the throw (8) and 0.73 for damage (19). This model fits
+the recording. Exact DAC timing and speaker response remain unverified.
+Four first-person impacts at 48:23.76, 48:35.92, 50:28.05 and 50:42.95
+match effect 2. Correlation with the isolated decoded sample rose from
+0.184-0.196 to 0.948-0.964. Four complete FIFO streams matched the new
+decoder on a shortened vault replay.
 
-With the US external BIOS and original palette, the calibrated ROM is
-3341348 bytes, SHA-256 `8750bdc4827635be7467994399098a2fb144f331b3a70b24295387170cd88091`.
-Physical GBA playback has not been tested.
+The cartridge sets the ADPCM starting index to 55h at 20:58B5. All 17
+streams now follow that rule, including 14 and 18. The final six samples
+are silent to avoid decoding the following record. Gains apply only to the
+output, leaving the predictor intact. Effects 1, 14 and 18 use gains of
+0.48, 0.50 and 0.60. Rates for 1 and 18 are 7100 and 7958 samples/s.
+Use in play remains unconfirmed for decimal IDs 3, 4, 5, 6, 10, 12, 13,
+15 and 16. Their decoded data was checked independently.
+
+The US external BIOS supplies 638 key samples at offset 0x3FDC6, decoded
+with index 7Fh and the table at 0x56D4. Without the BIOS the converter
+synthesizes a rising chirp. The opening ends with one beep when allowed to
+finish and two when skipped. Continue responds to individual key presses.
+
+Absolute normalized cross-correlation with the full mGBA mix after onset
+alignment, at fixed playback speed
+
+| Sound | Recording time | Correlation |
+| --- | --- | --- |
+| Opening | 00:26.30, 00:33.64 | 0.945, 0.974 |
+| System key with BIOS | 00:40.76 | 0.983 |
+| Melee | 03:11.85, 03:30.94, 03:36.41 | 0.647, 0.684, 0.694 |
+| Throw | 02:47.89, 02:55.07 | 0.854, 0.834 |
+| Damage | 02:28.55, 03:15.85 | 0.792, 0.802 |
+| First-person impact | Four excerpts above | 0.726-0.889 |
+
+Relative to menu RMS, the first key, throw and damage windows measured
+1.66, 1.45 and 1.47 in mGBA versus 1.59, 1.22 and 0.98 in the recording.
+Damage remains louder. Music overlap, the speaker and camera gain limit
+how precisely the levels can be matched.
+
+Run `py scripts/batman-robin/measure_recording.py "<path to MP4>" --image dist/batman-robin.gba`
+with NumPy and imageio-ffmpeg for the opening, menus and street measurements.
+Run `py scripts/batman-robin/check_calibration.py dist --full` for the
+cartridge and mGBA checks. Use `--fallback` with a cartridge-only directory.
+Both builds matched frame images and every FIFO A effects block over
+8695 frames with and without the BIOS, including 1252 frames of gas
+grenades and equipment switching. Two loops of each score passed voice and FIFO checks
+against the port timeline. Cartridge timing still differs, particularly
+in the ending where the fourth restart falls on frame 2157 versus 2208
+in Tigerbyte. See the [other ports audit](../audio-audit.md).
+
+Current builds with the US external BIOS and original palette
+
+| ROM | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Arranged | 3343572 | `d094c8e2e6e9dea8911cdbeab8be3483893350cf80a66bd1bc19af118d230ab5` |
+| Main (calibrated) | 3343584 | `8c66b3b5ffa0462e47f896ca08d59d47eec3605c49f8fcb51baa15ddf01b93a9` |
+
+The name change preserves both ROMs byte for byte. Both passed
+48 controller routes on original, grayscale and diagnostic palettes.
+Street-prop still shows 1610 changes in 3018 refreshes. The new builds
+have not been tested on physical GBA hardware.
+
+### Balcony camera on the first street
+
+After the first two Down+A drops at world X 214 the original driver
+reaches camera Y 81 and 155. Releasing Down and crouching again for the
+third drop reaches 239 in Tigerbyte. Holding Down across the second
+landing could strand the port at 149, then 229 on the street. Only
+some idle and damage poses applied the remaining one-pixel corrections.
+The release timing matters for starting another crouch on the cartridge.
+
+The port now sets the camera to floor Y minus 150 on a Down+A landing
+and scrolls the display into position within two more refreshes. This
+keeps the feet on the platform while crouching or taking a hit. It does
+not change jump or collision timing. Run
+`py scripts/batman-robin/check_balcony_camera.py dist` for both audio
+versions, three palettes and held or released Down. Starting with the
+`balcony-drop` route, the landings are on refreshes 1971, 2061 and
+2197 or 2212. Both versions agree on all frames of the held route.
+The legacy guard test counts each distinct image on the original LCD.
+It fails on the previous smoothed ROM as well (153 vs 76 on platform-drop
+and 814 vs 368 on balcony-drop). Compared with that ROM the new camera
+changes only four refreshes on each of the two single-drop tapes, starting
+at 992 and 1971 respectively. The final images match.
 
 ## Verified build
+
+See [Audio variants](#audio-variants) for current hashes. The following measurements cover earlier builds.
 
 The street 1-1 pose fix (`dist/batman-robin.gba`, US external BIOS) is 3340564 bytes. Its SHA-256 is `047540ae161f4e15949e95271d67b390f20b19e121d968a6645f96ba42d972c9`. Jump kicks and recovery poses now start at the cartridge sprite anchor. When a running step changes the horizontal anchor, the new pose goes directly to its target. The last buffered stride before a kick uses the same camera as the hero.
 
@@ -509,7 +593,7 @@ With no skip input, 24:7DA8 starts the signal sound again after the first sample
 
 The note handlers at 20:5BD5 and 5C65 set the initial level to zero. On the following four ticks, 20:5A06 and 5A74 advance the envelope. The fifth tick holds the level or loads a new note. At 20:5ABB and 5AD8 the player divides the product by 255 and halves the capped result. The previous port advanced on key-on and divided by 512. The updated test reads 0171 and 0172 on the cartridge and compares the GBA levels at the same note and envelope index. Each voice matches 5933 samples over all six songs. The first and second passes can have different note lengths because timer 0176 continues through a song change. The test checks the common prefix and uses the longer trace for the last samples. The mGBA stream uses 1097.25 stereo pairs per refresh after its short boot buffer.
 
-Run `py scripts/batman-robin/check_audio.py build/batman-robin/candidate/batman-robin.gba` for opening, pause and hit checks plus a silent Tigerbyte and mGBA comparison. The first 140 frames sampled in each Sound Test song gave normalized magnitude spectrum similarities of 0.943 or better over 41 sounding windows. Both players rest during the other window in song six. The following attack starts about one frame later on GBA. A second run plays two complete loops of each song. 20:446D checks bit 0 of 0169 and restarts both parts when the lead ends. The test compares the final 016A and 016C pointers on each refresh with the two GBA voice pointers, accounting for three bytes per source entry and eight per converted entry. Through the second restart, note indices agree in both voices within one refresh. From the A press the second restarts occur after 1326, 957, 1673, 717, 789 and 478 cartridge refreshes.
+Run `py scripts/batman-robin/check_audio.py build/batman-robin/candidate/batman-robin-arranged.gba` for opening, pause and hit checks plus a silent Tigerbyte and mGBA comparison. The first 140 frames sampled in each Sound Test song gave normalized magnitude spectrum similarities of 0.943 or better over 41 sounding windows. Both players rest during the other window in song six. The following attack starts about one frame later on GBA. A second run plays two complete loops of each song. 20:446D checks bit 0 of 0169 and restarts both parts when the lead ends. The test compares the final 016A and 016C pointers on each refresh with the two GBA voice pointers, accounting for three bytes per source entry and eight per converted entry. Through the second restart, note indices agree in both voices within one refresh. From the A press the second restarts occur after 1326, 957, 1673, 717, 789 and 478 cartridge refreshes.
 
 At 20:4488 and 4499 the loop reloads the two score pointers. The note handlers at 5BB6 and 5C46 restart the envelopes. In the Sound Test replay the only writes to 0060 through 007F are the 32 bytes loaded on BIOS refresh 61. Both tables match the packed wave at ROM 041F70. Tigerbyte advances the oscillators while the channels run, preserving their positions across score loops. The previous mGBA build reset both oscillators and the fractional clock at each loop. In track 1 the first reset was at Tigerbyte time 2811, after 297 samples of the GBA block.
 

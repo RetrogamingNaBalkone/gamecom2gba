@@ -22,26 +22,72 @@ internal sealed partial class BatmanConversion
         }
     }
 
-    // 20:5E3F writes the previous record's R8. 5ECA and 5ED2 write
-    // the new DAC byte and 88h only 626 cycles apart. Tigerbyte
-    // interpolates between writes. Sample each 631-cycle wave step
-    // at its midpoint, using the median 21503-cycle refill interval.
-    static double WaveDac(double cycle, int first, int middle, int next)
+    static int SignedWave(int value)
     {
-        if (cycle < 680) return first + (middle-first)*cycle/680;
-        if (cycle < 1306) return middle + (136-middle)*(cycle-680)/626;
-        return 136 + (next-136)*(cycle-1306)/(21503-1306);
+        return ((value & 15) ^ 8) - 8;
+    }
+
+    // Recording fit for all three wave effects. Each refill spans the
+    // leading DAC value, 32 signed wave pairs (levels 31:2), then the
+    // trailing DAC value carried in R8. Match the street effects in level.
+    void CalibratedWave(BinaryWriter output, int p, int blocks, int id)
+    {
+        double gain = id == 2 ? 0.58 : id == 8 ? 0.56 : 0.73;
+        // The header counts logical timer steps. The audible cursor
+        // consumes all 34 samples during the same 32-step interval.
+        output.Write(blocks*32);
+        for (int block = 0; block < blocks; ++block, p += 34) {
+            output.Write((sbyte)Math.Round((cart[p+32]-128)*gain));
+            for (int n = 0; n < 32; ++n) {
+                int index = p+n/2, shift = (n&1)*4;
+                int a = SignedWave(cart[index] >> shift);
+                int b = SignedWave(cart[index+16] >> shift);
+                output.Write((sbyte)Math.Round((15.5*a+b)*gain));
+            }
+            output.Write((sbyte)Math.Round((cart[p+33]-128)*gain));
+        }
+        output.Write(0); // interpolation guard and word alignment
+    }
+
+    // BIOS service 81 and the sweep both use 05:56A3 -> 357F.
+    // 56B3 leaves 7F in R1. The first lookups extend past the step table.
+    // Only the verified external BIOS is allowed to supply those bytes.
+    static void KeySound(BinaryWriter output, byte[] external)
+    {
+        const int length = 638;
+        if (external != null) {
+            using (var stream = new MemoryStream())
+            using (var data = new BinaryWriter(stream)) {
+                GameComAudio.WriteSample(external, 0x3fdc6, data, 0x7f, 3,
+                    i => external[0x56d4+2*i]*256 + external[0x56d5+2*i], gain:0.40);
+                if (BitConverter.ToInt32(stream.GetBuffer(), 0) != length)
+                    throw new InvalidDataException("Unexpected system cue length.");
+                output.Write(stream.GetBuffer(), 4, length);
+            }
+        } else {
+            // Cartridge-only conversion. Synthesize a short rising chirp
+            // with a decaying tail, without embedding a BIOS sample.
+            double phase = 0;
+            for (int i = 0; i < length; ++i) {
+                double pitch = Math.Min(0.096, 0.018 + Math.Max(0, i-64)*0.00042);
+                phase += 2*Math.PI*pitch;
+                double level = Math.Min(1, i/100.0)*Math.Exp(-Math.Max(0, i-290)/68.0);
+                output.Write((sbyte)Math.Round(50*level*Math.Sin(phase)));
+            }
+        }
+        output.Write((short)0);
     }
 
     // 20:5E33 loads two packed 32-step waves and two DAC levels per refill.
     // Mix the 34-byte records here to keep combat within the frame budget.
-    void Audio(BinaryWriter output, bool calibrated = false)
+    void Audio(BinaryWriter output, bool calibrated = false, byte[] external = null)
     {
         long start = output.BaseStream.Position;
         output.Write(new byte[32*4]);
         for (int i = 0; i < 32; ++i) {
             int packed = cart[0x41f70+i/2];
-            output.Write((sbyte)(((packed >> (4*(i&1))) & 15)-8));
+            int nibble = (packed >> (4*(i&1))) & 15;
+            output.Write((sbyte)(calibrated ? SignedWave(nibble) : nibble-8));
         }
         // 20:5A06 and 5A74 advance each envelope by three per update.
         int envelope = 0x3c000 + Word(0x41af7);
@@ -49,6 +95,7 @@ internal sealed partial class BatmanConversion
             int v = cart[envelope+3*i];
             output.Write((byte)(v <= 128 ? 0 : (v-128)*2));
         }
+        KeySound(output, external);
         for (int id = 1; id <= 32; ++id) {
             long pos = output.BaseStream.Position;
             output.BaseStream.Position = start+4*(id-1);
@@ -59,29 +106,13 @@ internal sealed partial class BatmanConversion
                 int p = 256*Word(ptr)+cart[ptr+2];
                 int blocks = id == 2 ? 54 : id == 8 ? 156 : id == 19 ? 128 : 0;
                 if (blocks != 0) {
-                    // Leave room for the street score under throws and damage cries.
-                    double divisor = id == 8 || id == 19 ? 10.5 : 5.25;
-                    output.Write(blocks*32);
-                    for (int n = 0; n < blocks*32; ++n) {
-                        int record = p+34*(n/32), shift = (n&1)*4;
-                        int index = record+(n&31)/2;
-                        int a = (cart[index] >> shift) & 15;
-                        int b = (cart[index+16] >> shift) & 15;
-                        double dc = WaveDac(((n&31)+0.5)*631, n >= 32 ? cart[record-1] : 128,
-                                            cart[record+32], cart[record+33]);
-                        // 20:5DA2/5DA5 set levels 31 and 2. Tigerbyte scales
-                        // DAC four times as strongly. Keep signed 8-bit headroom.
-                        int v = (int)Math.Round(((a-8)*31+(b-8)*2+4*(dc-128))/divisor);
-                        output.Write((sbyte)Math.Max(-128,Math.Min(127,v)));
-                    }
-                    output.Write(0);
-                } else if (id == 14 || id == 18) {
-                    // 20:58B5 leaves 55h in R1. Start at the neutral ADPCM
-                    // range instead of indexing beyond the BIOS step table.
-                    // Preserve six timer ticks without decoding the next asset.
-                    GameComAudio.WriteSample(cart,p,output, silentTail:6);
+                    CalibratedWave(output, p, blocks, id);
                 } else {
-                    GameComAudio.WriteSample(cart,p,output,0x55,3,InitialStep);
+                    // The recorded attacks match the 55h start, including
+                    // the opening. Keep header time without reading across
+                    // the next sample boundary.
+                    double gain = id == 1 ? 0.48 : id == 14 ? 0.50 : id == 18 ? 0.60 : 1.0;
+                    GameComAudio.WriteSample(cart,p,output,0x55,0,InitialStep,6,gain);
                 }
                 continue;
             }

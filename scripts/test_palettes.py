@@ -9,7 +9,7 @@ from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
 GAMES = {
-    "batman-robin": ["batman-robin", "batman-robin-calibrated"],
+    "batman-robin": ["batman-robin", "batman-robin-arranged"],
     "duke3d": ["duke3d-12-maps", "duke3d-15-maps"],
     "resident-evil-2": ["resident-evil-2"],
     "indy-500": ["indy-500"],
@@ -40,6 +40,7 @@ def presets(exe):
         assert name not in result
         result[name] = colors
     assert set("original gb pocket light grayscale amber sepia blue highcontrast".split()) <= result.keys()
+    assert result["olive"] == "B9C48A,84915A,4C5931,192310"
     return result
 
 
@@ -74,13 +75,28 @@ def test(exe, work, keep, baseline, only=None):
         assert not any(p.exists() for p in paths)
         log = subprocess.check_output([exe, *files], text=True)
         assert "Palette: original " + stock in log
+        if indy:
+            assert list(work.glob("indy-500*.gba")) == paths
+        if game in ("duke3d", "sonic-jam"):
+            assert set(work.glob(game+"*.gba")) == set(paths)
         originals = {p: p.read_bytes() for p in paths}
         if baseline and (game != "batman-robin" or (baseline/"batman-robin.gba").is_file()):
             for p, data in originals.items():
-                if p.stem == "batman-robin-calibrated" and not (baseline / p.name).exists():
+                if game == "batman-robin" and (baseline/"batman-robin-calibrated.gba").exists() and not (baseline/"batman-robin-arranged.gba").exists():
+                    old_name = "batman-robin.gba" if p.stem.endswith("-arranged") else "batman-robin-calibrated.gba"
+                    assert data == (baseline/old_name).read_bytes(), p
+                    continue
+                if p.stem.endswith(("-calibrated", "-arranged")) and not (baseline / p.name).exists():
+                    continue
+                if indy and (baseline / "indy-500-calibrated.gba").exists():
+                    assert data == (baseline / "indy-500-calibrated.gba").read_bytes()
+                    continue
+                selected = baseline / (p.stem + "-calibrated.gba")
+                if game in ("duke3d", "sonic-jam") and selected.exists():
+                    assert selected.read_bytes() == data, p
                     continue
                 previous = (baseline / p.name).read_bytes()
-                if indy:
+                if indy and previous != data:
                     old = block("DFFF8F,8FCF8F,6F8F4F,0F4F2F", True)
                     assert previous.count(old) == 1
                     previous = previous.replace(old, block(stock, True))

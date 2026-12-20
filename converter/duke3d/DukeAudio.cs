@@ -13,7 +13,7 @@ internal static class DukeAudio
         int[] trackBounds=(int[])tracksAt.Clone();
         Array.Sort(trackBounds);
         const int samples=27;
-        for (int i=0;i<samples+tracksAt.Length;i++) output.Write(0);
+        for (int i=0;i<samples+tracksAt.Length+1;i++) output.Write(0);
         for (int id=0;id<samples;id++) {
             Duke.WriteDirectoryEntry(output,start,id);
             int p=Triple(cart,0x26*8192+0xc71+3*id);
@@ -27,12 +27,28 @@ internal static class DukeAudio
             int p=0x2b*8192+(tracksAt[i]&8191);
             while (p+2<end && cart[p]!=0) {
                 int pitch=cart[p],period=pitch==128 ? 0 : Word(cart,0x20*8192+0xdaa+2*(pitch-16));
-                int frequency=period==0 ? 0 : 2048-(int)Math.Round(131072.0*(period-1)*32/4915200);
-                output.Write((ushort)Math.Max(0,frequency));
+                // One 16-bit phase turn per wave, clocked with the PCM timer.
+                int frequency=period==0 ? 0 :
+                    (int)Math.Round(65536.0*4915200*2130/(16777216.0*32*(period-1)));
+                output.Write(checked((ushort)Math.Max(0,frequency)));
                 output.Write(cart[p+1]); output.Write(cart[p+2]);
                 p+=3;
             }
             output.Write(0);
+        }
+        Duke.WriteDirectoryEntry(output,start,samples+tracksAt.Length);
+        GameComAudio.WriteWave(output,cart,0x41038,true);
+        // 20:4C75 and 4D07 both select envelope 1. 4ADA/4B45
+        // advance three bytes per envelope tick. 4A99 reserves every
+        // fifth tick for the score, retaining the previous level.
+        int envelope=Word(cart,0x40bb6)-0x4000+0x40000;
+        int index=0, level=0;
+        for (int i=0;i<32;i++) {
+            if (i%5!=0) {
+                level=Math.Max(0,2*(cart[envelope+index]-128));
+                index+=3;
+            }
+            output.Write((byte)level);
         }
     }
 }

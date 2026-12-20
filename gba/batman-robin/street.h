@@ -1901,7 +1901,12 @@ static void ledge_fall(StreetState *st) {
     if (!floor && feet+dy-st->view_y >= 150 && st->view_y+dy <= 239) camera_y(st,dy);
     else st->y += dy;
     if (floor) {
-        if (floor-st->view_y > 150 && st->view_y < 239) camera_y(st,1);
+        if (floor-st->view_y > 150 && st->view_y < 239) {
+            // Down+A can land directly into another crouch. Finish the
+            // street pan here, before the next pose can block idle ticks.
+            int target = floor < 389 ? floor-150 : 239;
+            camera_y(st,!st->section && st->falling == 2 ? target-st->view_y : 1);
+        }
         st->falling = 0;
         st->floor_y = floor;
         ground_pose(st,1,0);

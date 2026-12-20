@@ -1931,7 +1931,13 @@ void play(void) {
             // 24:7DB4 ends the repeated cue at step 40. The final
             // picture stays up while the menu loads for 36 refreshes.
             if (!step && ticks == 2 && snd.effect != 18) effect(18);
-            if (step == 39 && ticks == 27) effect(0);
+            if (step == 39 && ticks == 27) {
+                effect(0);
+                // The natural end has a single BIOS cue at frame 1414.
+                // Keep the existing timer model for the automatic wipe.
+                snd.keys_left = 1;
+                snd.key_pos = 0;
+            }
             // 24:7D77 samples the timer at a different phase on cold boot.
             unsigned span = intervals[step];
             if (intro == COLD_BOOT) {

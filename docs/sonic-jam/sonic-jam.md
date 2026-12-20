@@ -2,6 +2,8 @@
 
 **Port status: Complete.** The user confirmed testing on real GBA hardware.
 
+The converter writes one ROM, `sonic-jam.gba`. It matches the final calibrated build byte for byte, including the 3.5 dB music boost and unchanged effect levels. This mix passed [mGBA checks](../audio-audit.md). Physical GBA verification of the new audio is pending.
+
 Native GBA port of the supported US game.com cartridge. All twelve acts were completed by ordinary controller input in Tigerbyte and mGBA. The checked images and emulator results are identified below.
 
 The converter needs your own 2 MiB cartridge dump or ZIP. It checks the [supported SHA-256](cartridge.md) before extracting resources. No BIOS is required. Original graphics, sound, tables and generated ROMs stay outside Git.

@@ -13,6 +13,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "analysis/sonic-jam"))
 from cartridge import DEFAULT_CART, read_cartridge
+from audio_tables import music_tables
 
 spec = importlib.util.spec_from_file_location("music_check", Path(__file__).with_name("check-music.py"))
 music = importlib.util.module_from_spec(spec)
@@ -102,6 +103,8 @@ int main(int argc,char **argv) {
                     while(phase>=period){phase-=period;++position;}
                     if(position>=count){count=0;gap=17;}
                 }
+                if(expected>127) expected=127;
+                if(expected< -128) expected=-128;
                 REQUIRE(expected>=-128 && expected<=127);
                 REQUIRE(output[s]==expected);
             }
@@ -128,7 +131,8 @@ def main():
     args = parser.parse_args()
     image = read_cartridge(DEFAULT_CART)
     rom = args.rom.read_bytes()
-    at = rom.find(image[0x40000:0x60000])
+    tables_data = music_tables(image)
+    at = rom.find(tables_data)
     assert at >= 0
     with music.cap.staging_directory(ROOT / "build/sonic-jam") as stage:
         host, exe = stage / "mixer.c", stage / "mixer.exe"
@@ -137,7 +141,7 @@ def main():
                         "-I" + str(ROOT / "gba/sonic-jam"), host, "-o", exe], check=True,
                        env=dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(ROOT / "build/zig-cache")))
         tables, audio = stage / "tables.bin", stage / "audio.bin"
-        tables.write_bytes(image[0x40000:0x60000])
+        tables.write_bytes(tables_data)
         audio.write_bytes(rom[at + 0x20000:])
         subprocess.run([exe, tables, audio], check=True)
 

@@ -381,7 +381,7 @@ internal static class NativeRaceAssets
 
     private static void WriteEngine(BinaryWriter output, byte[] cart, byte[] bios)
     {
-        output.Write(bios, 0x5aa9, 16);
+        GameComAudio.WriteWave(output, bios, 0x5aa9, true);
         // 80:4E6E classifies road speed. The AT table at 82:90D8 maps
         // that class to a gear.
         for (int speed = 0; speed < 256; ++speed)

@@ -16,9 +16,7 @@ typedef struct {
     unsigned stamp, fraction, pcm_frames;
     unsigned bios_writes, bios_clocks, redraw_irqs;
     int last_music;
-#ifdef BATMAN_CALIBRATED
-    unsigned cue_pos, cue_rate;
-#endif
+    unsigned cue_pos, cue_rate, cue_end, key_pos, keys_left, duck_music;
 } Sound;
 static Sound snd __attribute__((section(".ewram")));
 
@@ -70,19 +68,24 @@ static void effect_at(unsigned id, unsigned frequency) {
         0,5804,7240,5650,5650,5650,5650,6212,7240,6197,5650,
         5806,5650,5650,5869,5650,5650,5930,6511,7257,5820
     };
-#ifdef BATMAN_CALIBRATED
     // Separate audible cursor for faster cues. The original pos/rate still
     // drive BIOS sample counts, input timing and street simulation.
+    // 34 audible values per 32 logical steps for the paired waves.
+    snd.cue_end = (period == CART_WAVE ? snd.length/32*34 : snd.length) << 16;
     snd.cue_rate = 0;
     snd.cue_pos = 0;
-    if (id == 8 || id == 19) {
-        snd.cue_rate = 7442u*924/256;
+    if (period == CART_WAVE) {
+        // Both DAC samples flank the 32 wave steps in each refill.
+        snd.cue_rate = 7442u*34*924/(32*256);
+    } else if (id == 1 || id == 18) {
+        // Recorded melee impacts and both opening sweeps. The logical
+        // sample cursor still controls the title animation and repeats.
+        snd.cue_rate = (id == 1 ? 7100u : 7958u)*924/256;
     } else if (id == 14) {
         unsigned hz14 = frequency == 5895 ? 7975 : frequency == 5741 ? 7680 :
                         (frequency == 5572 || frequency == 5567 || frequency == 5593) ? 6600 : 0;
         snd.cue_rate = hz14*924u/256;
     }
-#endif
     snd.rate = (frequency ? frequency : hz[id])*924u/256;
 }
 
@@ -140,6 +143,8 @@ static void timer_start(void) {
 }
 
 static void bios_key_sound(unsigned count) {
+    snd.keys_left = count;
+    snd.key_pos = 0;
     cart_timer_bios_pcm(&snd.timer);
     snd.bios_writes = count*638;
     snd.bios_clocks = 0;
@@ -193,6 +198,22 @@ static void timer_update(int paused, int redraw) {
 static void render_effects(int8_t *dst) {
     unsigned j = 0;
     while (j < BLOCK && !snd.hold) {
+        if (snd.keys_left && !snd.effect) {
+            // After 32 offsets, the 32-step wave and 32-byte envelope.
+            const int8_t *key = (const int8_t *)(sound_data()+48);
+            unsigned pos = snd.key_pos;
+            do {
+                const int8_t *p = key + (pos >> 16);
+                dst[j++] = p[0] + (((p[1]-p[0])*(int)(pos & 65535)) >> 16);
+                pos += 7930u*924/256;
+            } while (j < BLOCK && pos < (638u << 16));
+            if (pos >= (638u << 16)) {
+                --snd.keys_left;
+                pos = 0;
+            }
+            snd.key_pos = pos;
+            continue;
+        }
         if (snd.gap) {
             if (--snd.gap) {
                 dst[j++] = 0;
@@ -208,12 +229,12 @@ static void render_effects(int8_t *dst) {
         unsigned first = j;
         unsigned pos = snd.pos, rate = snd.rate, end = snd.length << 16;
         const int8_t *sample = (const int8_t *)snd.sample;
-#ifdef BATMAN_CALIBRATED
         if (snd.cue_rate) {
             unsigned cursor = snd.cue_pos;
+            unsigned audible_end = snd.cue_end;
             do {
                 int value = 0;
-                if (cursor < end) {
+                if (cursor < audible_end) {
                     const int8_t *p = sample + (cursor >> 16);
                     value = p[0] + (((p[1]-p[0])*(int)(cursor & 65535)) >> 16);
                     cursor += snd.cue_rate;
@@ -223,7 +244,6 @@ static void render_effects(int8_t *dst) {
             } while (j < BLOCK && pos < end);
             snd.cue_pos = cursor;
         } else
-#endif
         do {
             const int8_t *p = sample + (pos >> 16);
             dst[j++] = p[0] + (((p[1]-p[0])*(int)(pos & 65535)) >> 16);
@@ -245,6 +265,11 @@ static void render_effects(int8_t *dst) {
 }
 
 static void audio_render(void) {
+    // Keep the score running under the paired waves, melee hits and
+    // confirmation sound. Restore full gain as soon as the cue ends.
+    snd.duck_music = snd.effect && !snd.gap &&
+                     (snd.timer.period == CART_WAVE || snd.effect == 1 || snd.effect == 14) &&
+                     (snd.cue_rate ? snd.cue_pos : snd.pos) < snd.cue_end;
     render_effects(snd.buffer[snd.bank]);
     int8_t *bgm = snd.music[snd.bank];
     unsigned j = 0;
@@ -275,7 +300,14 @@ static void audio_render(void) {
             // near 5.5 kHz. Round symmetrically before the 8-bit store.
             int mix = wave[a>>27]*la + wave[b>>27]*lb;
             int filtered = 3*mix + previous;
+#ifdef BATMAN_CALIBRATED
+            // Give the signed wave 25% more gain. Even with both voices
+            // at level 15 the filtered sample fits the signed FIFO.
+            filtered *= 5;
+            bgm[j++] = (filtered + 32 + (filtered >> 31)) >> 6;
+#else
             bgm[j++] = (filtered + 8 + (filtered >> 31)) >> 4;
+#endif
             previous = mix;
             a += da;
             b += db;
@@ -301,6 +333,8 @@ static void audio_swap(void) {
             *(volatile uint32_t *)0x040000a4 = 0;
         }
     }
+    // SOUNDCNT_H bit 3 controls FIFO B. Never reset either FIFO here.
+    REG(0x82) = snd.duck_music ? 0x3304 : 0x330c;
     dma[0] = (uintptr_t)snd.buffer[snd.bank];
     dma[1] = 0x040000a0;
     dma[2] = 0xb6400004;

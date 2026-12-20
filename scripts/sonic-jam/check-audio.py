@@ -18,10 +18,11 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "analysis/sonic-jam"))
 from cartridge import DEFAULT_CART, read_cartridge
+from audio_tables import music_tables
 
 
 def check_resources(rom, cart):
-    tables = rom.find(cart[0x40000:0x60000])
+    tables = rom.find(music_tables(cart))
     assert tables >= 0, "cartridge table section not found"
     base = tables + 0x20000
     # This user-supplied BIOS is a verification oracle, never an output asset.

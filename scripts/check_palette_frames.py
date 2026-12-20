@@ -107,7 +107,7 @@ def check_batman_bezel(frame, raw):
 
 
 def compare(game, title, args, palettes, matrix):
-    sources = [(matrix / key, palettes[key]) for key in ("original", "grayscale", "diagnostic")]
+    sources = [(matrix / key, palettes[key]) for key in ("original", "olive", "grayscale", "diagnostic")]
     if args.baseline and game == "indy-500":
         sources.append((args.baseline, "DFFF8F,8FCF8F,6F8F4F,0F4F2F"))
     for number, steps in enumerate(routes(game)):

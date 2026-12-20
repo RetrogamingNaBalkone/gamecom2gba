@@ -57,7 +57,9 @@ internal static class IndyConversion
         output.Write(game);
         offsets[1] = (uint)cart.Length;
         offsets[2] = (uint)(file.Position - header);
-        output.Write(bios);
+        output.Write(bios, 0, 0x5aa9);
+        GameComAudio.WriteWave(output, bios, 0x5aa9, true);
+        output.Write(bios, 0x5ab9, bios.Length-0x5ab9);
         offsets[3] = (uint)(file.Position - header);
         // 0 backdrop, 1-4 current LCD mapping, 5-6 bezel, 8-12 the LCD shades (MAME gamecom palette).
         palette.WriteCompatibility(output);

@@ -21,7 +21,9 @@ Omit `--keep` for a disposable CLI test. Pass `--gallery` to the frame test to r
 
 The common default follows the existing Duke, Resident Evil, Sonic and Mortal Kombat images. The [MAME LCD driver](https://github.com/mamedev/mame/blob/master/src/mame/tiger/gamecom_v.cpp) maps four pixel codes according to LCDC. The Indy debugging build retains its reverse lookup layout with two slots sharing one color. No intermediate shade is calculated.
 
-The [Gambatte handheld palettes](https://github.com/libretro/gambatte-libretro/blob/master/libgambatte/libretro/gbcpalettes.h) guided the device presets. Pocket uses its reference colors. DMG and Light use wider brightness ranges for legibility on GBA. These are visual approximations. The converter discards the low three bits of each RGB channel. All nine presets retain four distinct hardware values.
+The [Gambatte handheld palettes](https://github.com/libretro/gambatte-libretro/blob/master/libgambatte/libretro/gbcpalettes.h) guided the Game Boy presets. Pocket uses its reference colors. DMG and Light use wider brightness ranges for legibility on GBA. These are visual approximations.
+
+`olive` uses the four RGB values from [Cub Spiele.Com’s Original Olive Green preset](https://github.com/ONLYUSEmeFEET/Cub-Spiele.Com/blob/HEAD/src/emulator/types.ts) without contrast or ghosting effects. The converter discards the low three bits of each RGB channel. All ten presets retain four distinct hardware values.
 
 ## Local acceptance, 2026-12-12
 

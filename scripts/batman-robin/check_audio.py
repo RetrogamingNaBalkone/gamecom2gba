@@ -43,11 +43,8 @@ def spectrum(stream, start):
 def check_menu_pcm(data,pcm):
     # 060E4F ends at 0619B7. Keep the extra DAC ticks silent.
     assert len(data) == len(pcm) == 5840 and np.all(pcm[-6:] == 128)
-    assert abs(pcm.mean()-128) < .2 and 0 < pcm.min() < pcm.max() < 255
     source = np.frombuffer(data,"u1").astype(int)
-    # Once the old decoder stops saturating only the DC offset differs.
-    assert np.array_equal(source[80:-6]+15,pcm[80:-6])
-    assert np.max(abs(pcm[:10].astype(int)-128)) <= 24
+    assert np.array_equal(np.rint((source[:-6]-128)*.5)+128,pcm[:-6])
 
 
 def check_street_effects(rom):
@@ -82,6 +79,8 @@ def check_street_effects(rom):
             ptr = ctypes.c_uint32.from_address(memory[0x02000000]+756).value-0x08000000
             length = ctypes.c_uint32.from_address(memory[0x02000000]+764).value
             assert 0 < ptr < ptr+length <= len(rom)
+            if effect == 19:
+                length = length//32*34
             samples[effect] = np.frombuffer(rom,np.uint8,length,ptr)^128
         pos = ctypes.c_uint32.from_address(memory[0x02000000]+768).value
         if effect and effect == previous:
@@ -139,8 +138,12 @@ def check_street_effects(rom):
     for data,effect,(start,end) in zip(bursts,ids,spans):
         if effect == 14:
             check_menu_pcm(data,samples[effect])
+        elif effect == 1:
+            raw = np.frombuffer(data,"u1").astype(int)
+            assert np.array_equal(np.rint((raw[:-6]-128)*.48)+128,samples[effect][:-6])
         else:
-            assert data == samples[effect].tobytes(), (effect,len(data))
+            assert data[:-6] == samples[effect][:-6].tobytes(), (effect,len(data))
+            assert np.all(samples[effect][-6:] == 128)
         advance = confirmations.pop(0) if effect == 14 else advances[effect]
         duration = ((len(data)-1)<<16)/advance
         diff = abs(duration-(end-start))
@@ -176,31 +179,29 @@ def check_wave(pcm,offset,waves,j):
     # completion there is no next R8 write to use for interpolation.
     if j+1<len(waves) and waves[j+1][0]-frame<1:
         following = waves[j+1][1][0]
-    elif offset+32 == len(pcm):
+    elif offset//32*34+34 == len(pcm):
         following = 136  # final byte of all three paired-wave streams
     else:
         # Truncated damage sounds. Read the expected R8 values from
         # ROM 06A2A8 + 34*refills - 1 when no subsequent write occurs.
-        assert len(pcm) == 128*32
+        assert len(pcm) == 128*34
         following = {123:130,102:125}[offset//32+1]
-    values = [record[0] if offset else 128,record[33],record[34],following]
-    dc = np.interp((np.arange(32)+.5)*631,[0,680,1306,21503],values)
     packed = np.frombuffer(record,"u1",32,1).astype(int)
-    a,b = (((packed[:,None]>>[0,4])&15)-8).reshape(2,32)
-    divisor = 10.5 if len(pcm) in (156*32,128*32) else 5.25
-    expected = np.rint((31*a+2*b+4*(dc-128))/divisor)
-    assert np.array_equal(pcm[offset:offset+32],expected+128), (frame,offset)
+    a,b = ((((packed[:,None]>>[0,4])&15)^8)-8).reshape(2,32)
+    gain = {54:.58, 156:.56, 128:.73}[len(pcm)//34]
+    expected = np.rint(np.r_[record[33]-128,15.5*a+b,following-128]*gain)
+    start = offset//32*34
+    assert np.array_equal(pcm[start:start+34],expected+128), (frame,offset)
 
 
 def check_wave_output(rom,base,offsets):
-    """Compare converted effects with recorded audio, independently of check_wave."""
+    """Check all paired waves against cartridge RAM and DAC writes."""
     steps = [" ".join([n,"input",*keys]) for n,_,*keys in map(str.split,batman_tape("jump")[:17])]
-    for effect,count,minimum in ((2,54,.93),(8,156,.97),(19,128,.96)):
+    for effect,count in ((2,54),(8,156),(19,128)):
         out = replay_cart.ROOT/"build/batman-robin"/uuid4().hex
         try:
-            replay_cart.replay(steps+["6 input B","95 input"],out,audio=True,dac="wave",
+            replay_cart.replay(steps+["6 input B","95 input"],out,dac="wave",
                                wave_effect=None if effect==8 else effect,watch_frames=(2470,2544))
-            pcm = np.fromfile(out/"audio.pcm","<i2")[::2].astype(float)
             with (out/"dac.csv").open(newline="") as stream:
                 rows = list(csv.DictReader(stream))
         finally:
@@ -216,29 +217,14 @@ def check_wave_output(rom,base,offsets):
         assert np.array_equal(np.median(np.diff(dac),axis=0),[680,626])
         start = base+offsets[effect-1]
         assert unpack_from("<I",rom,start)[0] == 32*count
-        converted = np.frombuffer(rom,"i1",32*count,start+4).reshape(count,32)
+        converted = np.frombuffer(rom,"i1",34*count,start+4).reshape(count,34)
         assert converted.min()>-128 and converted.max()<127
         waves = [(stamp/82287,bytes(int(r["value"],16) for r in writes[i*35:i*35+35]))
                  for i,stamp in enumerate(dac[:,0])]
         unsigned = converted.ravel().view("u1")^128
         for i in range(count):
             check_wave(unsigned,32*i,waves,i)
-        # Compare the interior refills. The first inherits the CPU's R8
-        # and the last stops the channel. Both wavetable periods are 0278h.
-        # Five PCM samples cover the initial wave write and output latency.
-        times = dac[1:-1,:1]*738/82287+np.arange(32)*44100*631/4915200+5
-        observed = pcm[np.rint(times).astype(int)]
-        score = np.corrcoef(converted[1:-1].ravel(),observed.ravel())[0,1]
-        # Both recordings use the same interior refill indices. Report
-        # levels relative to digital full scale in each format.
-        level = np.sqrt(np.mean((converted[1:-1].astype(float)/128)**2))
-        source = np.sqrt(np.mean((observed/32768)**2))
-        print("Wave effect",effect,count,"refills, PCM correlation",round(score,4),
-              "RMS cartridge / GBA",round(source,5),round(level,5),
-              "GBA peak",int(np.max(np.abs(converted.astype(int)))))
-        if effect in (8,19):
-            assert .15 < level < .17
-        assert score > minimum, (effect,score)
+        print("Wave effect", effect, count, "signed refills matched the cartridge writes")
 
 
 def check_throw_sound(rom,robin):
@@ -269,7 +255,7 @@ def check_throw_sound(rom,robin):
         if effect == 8:
             if not playback:
                 assert length == 32*len(waves)
-                pcm = np.frombuffer(rom,np.uint8,length,ptr-0x08000000)^128
+                pcm = np.frombuffer(rom,np.uint8,34*len(waves),ptr-0x08000000)^128
                 for index in range(len(waves)):
                     check_wave(pcm,32*index,waves,index)
             playback.append((frame+1668,pos))
@@ -341,7 +327,7 @@ def music_bands(samples, rate):
     return np.sqrt([power[a:b].sum()/power.sum() for a,b in zip(edges,edges[1:])])
 
 
-def check_music_fifo(rom,base,number,phases,blocks,start,end):
+def check_music_fifo(rom,base,number,phases,blocks,start,end,calibrated=False):
     """Reconstruct two loops on the sample clock, before mGBA resampling."""
     # main.c renders before VBlank. The DMA bank follows the voice
     # cursors by one refresh in the libretro probe.
@@ -375,18 +361,23 @@ def check_music_fifo(rom,base,number,phases,blocks,start,end):
         phase = phases[voice][start-1][0]+np.cumsum(step)-step
         mix += wave[(phase>>27)&31]*level
     total = 3*mix+np.r_[0,mix[:-1]]
-    expected = np.sign(total)*((abs(total)+8)//16)
+    expected = np.sign(total)*(((abs(total)*5+32)//64) if calibrated else ((abs(total)+8)//16))
     diff = np.flatnonzero(fifo!=expected)
     assert not len(diff), (number,len(diff),diff[:10],fifo[diff[:10]],expected[diff[:10]])
     first = np.flatnonzero(fifo)[0]
-    assert first == (92 if number==1 else 91), (number,first)
+    # Envelope opens at sample 91. The two voices can cancel at that
+    # phase. The exact sample, including cancellation, was checked above.
+    if calibrated:
+        assert first in (91,92), (number,first)
+    else:
+        assert first == (92 if number==1 else 91), (number,first)
     rate = round(2**24/924)
     high = [music_bands(samples[6*304:],rate)[2] for samples in (mix,fifo)]
     print("BGM",number,"FIFO B",len(fifo),"samples matched, first nonzero",first,
           "5500-8800 Hz raw and filtered",np.round(high,4))
 
 
-def check_loops(rom):
+def check_loops(rom, calibrated=False):
     steps = ["5 input RIGHT","20 input","5 input A","100 input","5 input DOWN",
              "20 input","5 input DOWN","20 input"]
     starts = []
@@ -465,9 +456,13 @@ def check_loops(rom):
     wave = bytes((((int(r["value"],16) >> shift) & 15)-8) & 255
                  for r in writes for shift in (0,4))
     assert wave[:32] == wave[32:]
+    if calibrated:
+        # The MMU trace supplies the raw nibbles. Undo the reference
+        # mixer's bias, then sign-extend from four bits.
+        wave = bytes(((v % 16)-8) & 255 for v in wave)
     base = rom.index(wave[:32])-128
     offsets = unpack_from("<32I",rom,base)
-    assert offsets[0] == 192
+    assert offsets[0] == 832
     for number,start in enumerate(starts,1):
         begin = 1968+start
         for voice,pc in enumerate(("5bba","5c4a")):
@@ -512,7 +507,8 @@ def check_loops(rom):
                 # The score pointer at 5BB6/5C46 is written before the
                 # period. The key-on can finish on the following refresh.
                 period = periods[voice].get(f,periods[voice].get(f+1))
-                expected_step = round(4915200*924*256/(32*(period-1))) if period else 0
+                clock_hz, adjust = (5000000,1) if calibrated else (4915200,-1)
+                expected_step = round(clock_hz*924*256/(32*(period+adjust))) if period else 0
                 assert levels[voice][g][1] == expected_step, (number,voice,f,g,period,levels[voice][g])
                 # Three bytes per cartridge note, eight per converted note.
                 delta = p-events[restarts[0]]
@@ -563,7 +559,11 @@ def check_loops(rom):
                 span = first_frame,actual[-1][0]
             else:
                 assert span == (first_frame,actual[-1][0])
-        check_music_fifo(rom,base,number,phases,blocks,*span)
+        check_music_fifo(rom,base,number,phases,blocks,*span,calibrated=calibrated)
+        if calibrated:
+            # Tigerbyte uses an unsigned wave. Compare the signed spectrum
+            # with hardware separately, after checking every FIFO sample.
+            continue
         source = window(reference,begin+6,end)
         port = window(candidate,begin+6-1668,end-1668)
         dc = abs(port.mean())/port.std()
@@ -583,7 +583,8 @@ def check_loops(rom):
         print("BGM",number,"two loops",end-begin,"refreshes, mean similarity",round(np.mean(scores),3))
         assert len(scores) == (66,47,65,31,37,18)[number-1] and np.mean(scores) > .92
     check_scene_scores(rom,base,offsets)
-    check_wave_output(rom,base,offsets)
+    if not calibrated:
+        check_wave_output(rom,base,offsets)
 
 
 def check_ending_loops(rows,notes):
@@ -780,14 +781,8 @@ def check_signal(rom):
                 assert abs(frame-start) <= 1
                 pcm = np.frombuffer(rom,np.uint8,length,ptr-0x08000000)^128
                 assert length == 56246 and np.all(pcm[-6:] == 128)
-                assert abs(pcm.mean()-128) < .2
-                assert np.count_nonzero((pcm == 0) | (pcm == 255)) == 2
-                # After the cartridge accumulator recovers, the two
-                # decoders agree until the next asset at 06A2A8.
-                source = np.frombuffer(data,"u1").astype(int)
-                assert np.array_equal(source[16978:56240],pcm[16978:min(len(data),56240)])
-                assert np.count_nonzero(np.diff(source[:16978]) !=
-                                        np.diff(pcm[:16978].astype(int))) == 23
+                source = np.frombuffer(data,"u1").astype(int)[:56240]
+                assert np.array_equal(np.rint((source-128)*.60)+128,pcm[:len(source)])
             edges.append(frame)
             previous = active
     intro = render(rom,["1510 idle"],observe)

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Use `--palette olive` for Classic Olive Green LCD in any game. The default remains `original`.
+
 ## 0.5.1
 
 ### Batman & Robin
@@ -82,7 +86,7 @@ Choose from nine presets or supply four custom `RRGGBB` colors, from lightest to
 .\gamecom2gba.exe "Sonic Jam (USA).zip" --palette "FFFFFF,AAAAAA,555555,000000"
 ```
 
-The converter saves the palette in the ROM. Rename the first file before converting again to keep both versions. [Compare all nine palettes](README.md#same-frame-in-all-nine-palettes)
+The converter saves the palette in the ROM. Rename the first file before converting again to keep both versions. [Compare all palettes](README.md#same-frame-in-all-palettes)
 
 ### Indy 500
 
