@@ -463,8 +463,10 @@ def pickup_stock_diagnostic(code,stock):
     """)
 
 
-def replay(lines, output, dma=None, audio=False, *, watch_frames=None, stair_jump=False, stair_offset=0, tunnel_art=False, pickup_xy=None, effects=False, scores=False, dac=False, wave_effect=None, opening=False, license_card=False, target_xy=None, pickup_stock=None,
+def replay(lines, output, dma=None, audio=False, *, ram=True, watch_frames=None, stair_jump=False, stair_offset=0, tunnel_art=False, pickup_xy=None, effects=False, scores=False, dac=False, wave_effect=None, opening=False, license_card=False, target_xy=None, pickup_stock=None,
            fixture_id=None, fixture_xy=None, first_quota=None, first_limit=None, roof_camera=False, left_camera=False, vault=False, lift=False, falling_guard=False, upper=False, reward=None, token=None, grille=None, vines=False, boss=False, aim=False, yard=False, ledge=False, cover=False, cliff=False, finale=False, ray=False, shards=False, loss_section=None, loss_ammo=3, aim_loss=False, vine_return=False, vine_mouth=False, guard_clock=False, double_hit=False):
+    if dma and not 1 <= dma[0] <= dma[1]:
+        raise ValueError("Choose an ordered DMA frame range")
     prefix = BOOT[:3] if opening else BOOT
     if license_card:
         # Keep the BIOS selection, then stop before the first column transfer.
@@ -544,13 +546,18 @@ def replay(lines, output, dma=None, audio=False, *, watch_frames=None, stair_jum
         if len(data) != len(frames) * SNAPSHOT:
             raise RuntimeError("Incomplete Tigerbyte replay")
         output.mkdir(parents=True)
-        for i, (n, label) in enumerate(frames):
-            block = data[i * SNAPSHOT:(i+1) * SNAPSHOT]
-            png(block[:32000], output / f"{n:06}-{label}.png")
-            (output / f"{n:06}-{label}.ram").write_bytes(block[32000:])
-        for name in ("guard.log", "dma.csv", "audio.pcm", "effects.csv", "scores.csv", "dac.csv"):
-            if (stage / name).exists():
-                shutil.move(stage / name, output / name)
+        try:
+            for i, (n, label) in enumerate(frames):
+                block = data[i * SNAPSHOT:(i+1) * SNAPSHOT]
+                png(block[:32000], output / f"{n:06}-{label}.png")
+                if ram:
+                    (output / f"{n:06}-{label}.ram").write_bytes(block[32000:])
+            for name in ("guard.log", "dma.csv", "audio.pcm", "effects.csv", "scores.csv", "dac.csv"):
+                if (stage / name).exists():
+                    shutil.move(stage / name, output / name)
+        except BaseException:
+            shutil.rmtree(output)
+            raise
     finally:
         # Windows can briefly retain the compiler input after process exit.
         for attempt in range(6):
@@ -568,8 +575,9 @@ if __name__ == "__main__":
     parser.add_argument("tape", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--dma", type=int, nargs=2, metavar=("FIRST", "LAST"))
+    parser.add_argument("--ram", action="store_true", help="save RAM alongside each checkpoint image")
     parser.add_argument("--audio", action="store_true")
     parser.add_argument("--left-camera",action="store_true",
                         help="Diagnostic only. Clear overflow at 21:643A in Level 1 Stage 2")
     args = parser.parse_args()
-    replay(args.tape.read_text().splitlines(), args.output, args.dma, args.audio, left_camera=args.left_camera)
+    replay(args.tape.read_text().splitlines(), args.output, args.dma, args.audio, ram=args.ram, left_camera=args.left_camera)

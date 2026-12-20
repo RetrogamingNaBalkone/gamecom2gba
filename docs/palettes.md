@@ -4,6 +4,10 @@
 
 Use the full converter, local cartridge ZIPs under `originals/<game>/`, the US external BIOS ZIP in `originals/`, Python with NumPy and the mGBA libretro core. The harness discards audio without opening a playback device. Set `MGBA_LIBRETRO` to override the local default. Build before running the native race tests so that the ELF symbols match.
 
+For routine CLI and frame checks, run `py -3 scripts/check_palette_frames.py build/palette/gamecom2gba.exe` after building the converter. Add `--game batman-robin` to test one game. The script removes its temporary ROMs on success or failure.
+
+The full suite below shares a matrix across several programs. The explicit `--keep` retains it for reuse. Remove the matrix directory when finished.
+
 ```powershell
 .\scripts\build.ps1 -OutputDirectory build/palette
 .\scripts\build.ps1 -IndyCompatibility -OutputDirectory build/palette-compat

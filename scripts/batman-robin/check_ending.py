@@ -56,7 +56,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     root = replay_cart.ROOT / "build/batman-robin" / uuid4().hex
     try:
-        replay_cart.replay(keys("B", "D") + ["1 ending"]*1820, root, audio=True)
+        replay_cart.replay(keys("B", "D") + ["1 ending"]*1820, root, audio=True, ram=False)
         colors = presets(args.candidate / "gamecom2gba.exe")
         compare(root, args.candidate / "batman-robin.gba", colors["original"], True)
         if args.matrix:

@@ -1,4 +1,4 @@
-"""Replay cold boots in silent mGBA libretro. Requires NumPy and test_palettes.py --keep."""
+"""Replay cold boots in silent mGBA libretro. Omit the matrix path to generate and discard test ROMs."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -251,7 +251,7 @@ def gallery(matrix, palettes):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("exe", type=Path)
-    parser.add_argument("matrix", type=Path)
+    parser.add_argument("matrix", type=Path, nargs="?", help="reuse a matrix from test_palettes.py --keep")
     parser.add_argument("--compat", type=Path, help="also check the Indy compatibility converter")
     parser.add_argument("--baseline", type=Path)
     parser.add_argument("--gallery", action="store_true", help="also save README screenshots")
@@ -261,9 +261,22 @@ if __name__ == "__main__":
     palettes = dict(presets(args.exe), diagnostic=DIAGNOSTIC)
     if args.compat:
         check_compatibility(args, palettes)
-    if args.gallery:
-        gallery(args.matrix, palettes)
-    for game, titles in GAMES.items():
-        if not args.game or game == args.game:
-            for title in titles:
-                compare(game, title, args, palettes, args.matrix)
+    temporary = args.matrix is None
+    if temporary:
+        args.matrix = ROOT / "build" / ("frames-" + uuid4().hex)
+        args.matrix.mkdir(parents=True)
+    try:
+        if temporary:
+            command = [sys.executable, SCRIPTS / "test_palettes.py", args.exe, "--keep", args.matrix]
+            if args.game and not args.gallery:
+                command.extend(["--game", args.game])
+            subprocess.run(command, check=True)
+        if args.gallery:
+            gallery(args.matrix, palettes)
+        for game, titles in GAMES.items():
+            if not args.game or game == args.game:
+                for title in titles:
+                    compare(game, title, args, palettes, args.matrix)
+    finally:
+        if temporary:
+            shutil.rmtree(args.matrix)
