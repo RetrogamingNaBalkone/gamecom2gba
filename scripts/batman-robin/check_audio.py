@@ -18,6 +18,19 @@ MGBA_SAMPLES_PER_FRAME = 280896/256
 SKIP = skip_intro()
 
 
+def boot_mix(steps, arranged):
+    if not arranged:
+        return steps
+    ticks, label = steps[0].split()
+    return ["8 input R", f"{int(ticks)-8} {label}", *steps[1:]]
+
+
+def sound_test(steps):
+    # Insert Music navigation during the 100-frame Options wait on GBA.
+    assert steps[3] == "100 input"
+    return steps[:3]+["60 input","5 input DOWN","35 input"]+steps[4:]
+
+
 def render(rom, steps, probe=None):
     data = bytearray()
     mgba.run(rom, steps, audio_probe=data.extend, probe=probe)
@@ -450,7 +463,7 @@ def check_loops(rom, calibrated=False):
                 voices[voice].append((frame+1668,song,ptr))
                 previous[voice] = ptr
 
-    candidate = render(rom, SKIP+steps, observe)
+    candidate = render(rom, boot_mix(SKIP+sound_test(steps), not calibrated), observe)
     # 20:5EDC and 5F28 load the same shape into both voices. The GBA
     # stores one signed table just before the envelope and effect data.
     wave = bytes((((int(r["value"],16) >> shift) & 15)-8) & 255
@@ -462,7 +475,7 @@ def check_loops(rom, calibrated=False):
         wave = bytes(((v % 16)-8) & 255 for v in wave)
     base = rom.index(wave[:32])-128
     offsets = unpack_from("<32I",rom,base)
-    assert offsets[0] == 832
+    assert offsets[0] == (832 if calibrated else 0)
     for number,start in enumerate(starts,1):
         begin = 1968+start
         for voice,pc in enumerate(("5bba","5c4a")):
@@ -582,8 +595,8 @@ def check_loops(rom, calibrated=False):
                 assert window(candidate,g+10,g+20).std() < 100, (number,f)
         print("BGM",number,"two loops",end-begin,"refreshes, mean similarity",round(np.mean(scores),3))
         assert len(scores) == (66,47,65,31,37,18)[number-1] and np.mean(scores) > .92
-    check_scene_scores(rom,base,offsets)
-    if not calibrated:
+    check_scene_scores(rom,base,offsets,calibrated)
+    if calibrated:
         check_wave_output(rom,base,offsets)
 
 
@@ -618,7 +631,7 @@ def check_ending_loops(rows,notes):
         print("Ending part",voice,"repeat intervals",np.diff(first),np.diff(actual))
 
 
-def check_scene_scores(rom,base,offsets):
+def check_scene_scores(rom,base,offsets,calibrated):
     """Compare both score starts outside Sound Test, including delayed starts."""
     code = ["5 input B","25 input","5 input D","25 input"]*3+["1820 input"]
     ending = ["5 input R","25 input","5 input B","25 input"]*3+["1820 input"]
@@ -668,7 +681,7 @@ def check_scene_scores(rom,base,offsets):
                 if ptr == first:
                     actual.append((frame,song))
             previous = ptr
-        mgba.run(rom,gba,probe=observe)
+        mgba.run(rom,boot_mix(gba, not calibrated),probe=observe)
         if name == "ending":
             check_ending_loops(rows,notes)
         def changes(seq):
@@ -822,7 +835,7 @@ def check(rom):
     finally:
         if out.exists():
             shutil.rmtree(out)
-    candidate = render(rom, SKIP+steps)
+    candidate = render(rom, boot_mix(SKIP+sound_test(steps), True))
     for number,start in enumerate(starts,1):
         scores = []
         for i in range(5,145,20):

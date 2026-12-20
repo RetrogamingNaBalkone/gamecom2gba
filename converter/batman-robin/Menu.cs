@@ -36,18 +36,22 @@ internal sealed partial class BatmanConversion
             Pattern(dest, 0xe4);
             Label(dest, 0x516ce, 72, 0);
             Label(dest, 0x516c9, 160, 128);
-            Label(dest, 0x516d6, 8, 32, 0);
-            Label(dest, 0x516e8, 8, 64, 0);
-            Label(dest, 0x516f2, 8, 96, 0);
-            Stamp(dest, 0x7ee6, 120, 98);
-            Label(dest, 0x5171a, 112, 64, 0);
+            Label(dest, 0x516d6, 8, 24, 0);
+            Label(dest, 0x516e8, 8, 74, 0);
+            Label(dest, 0x516f2, 8, 99, 0);
+            for (int j=0; j<5; ++j) Label(dest,0,8+8*j,49,0,"MUSIC"[j]);
+            Stamp(dest, 0x7ee6, 120, 101);
+            Label(dest, 0x5171a, 112, 74, 0);
         } else if (id < 23) {
             int[] names = {0x516ff, 0x51704, 0x5170b, 0x51710};
-            Label(dest, names[id-19], 112, 32, 0);
+            Label(dest, names[id-19], 112, 24, 0);
         } else if (id < 29) {
-            Label(dest, 0, 152, 64, 0, id-23+49);
-        } else if (id < 32) {
-            int top = 30 + 32*(id-29);
+            Label(dest, 0, 152, 74, 0, id-23+49);
+        } else if (id >= 142) {
+            string mix = id == 142 ? "ORIGINAL" : "ARRANGED";
+            for (int j=0; j<mix.Length; ++j) Label(dest,0,112+8*j,49,0,mix[j]);
+        } else if (id != 32) {
+            int top = 22 + 25*(id == 141 ? 1 : id == 29 ? 0 : id-28);
             for (int x = 124; x < 204; x++) dest[top,x] = dest[top+20,x] = 1;
             for (int y = top; y < top+20; y++) dest[y,124] = dest[y,204] = 1;
         } else Stamp(dest, 0x7f81, 158, 127, 0x24, false, false);

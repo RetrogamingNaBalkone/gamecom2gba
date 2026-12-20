@@ -8,7 +8,7 @@ See the [Batman measurements](batman-robin/port.md#audio-variants).
 
 | Port | Source and playback path | Finding |
 | --- | --- | --- |
-| Batman & Robin | Cartridge 0x41F70, six scores | The main ROM uses calibrated music. Arranged preserves the earlier timbre. All effects, including signed records 2, 8 and 19, are shared. |
+| Batman & Robin | Cartridge 0x41F70, six scores | Original uses calibrated music. Arranged preserves the earlier timbre. All effects, including signed records 2, 8 and 19, are shared. |
 | Sonic Jam | Cartridge 0x41ED1, `gba/sonic-jam/audio.c` | The sole build expands the signed wave at 16 volume levels. The separate ADPCM and eight-bit PCM samples bypass this code. |
 | Indy 500 | External BIOS 0x5AA9, `gba/indy-500/sound_fifo.h` | The only build uses the signed wave for the engine and tonal component of impacts. The noise generator is independent. |
 | Duke Nukem 3D | Cartridge 0x41038, pointers at 0x40FA5 and 0x40FF1 | The cartridge loads the wave into registers 60h-6Fh and 70h-7Fh. Both campaigns synthesize the two voices in software using the final calibrated mix. |
@@ -71,7 +71,7 @@ Timer 3 feeds the two voices and monster effects to FIFO B in blocks of
 16 samples. FIFO A retains the player and speech path. The 27 original
 PCM samples are byte-identical. Both campaigns use the same audio path. The mixer passed the overlap, speech,
 note decay, repeat and episode tests in `scripts/duke3d/test_preview.py`.
-The two ROMs completed their respective 12 and 15 stage exits
+The combined ROM completed both routes with 12 and 15 stage exits
 in combat and returned to Hollywood Holocaust in mGBA. Physical GBA
 playback of the new builds remains untested.
 
@@ -110,7 +110,7 @@ at 279 and the eleventh at 345. Timer 2 carries overdue ticks forward.
 The regression checks the observed 18-refresh interval in that specific
 sequence and also bounds the total time through the magazine and reload.
 
-## Calibrated images with the original palette
+## Earlier calibrated images with the original palette
 
 | Image | Bytes | SHA-256 |
 | --- | ---: | --- |

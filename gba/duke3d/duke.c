@@ -1185,12 +1185,19 @@ static unsigned next_tick(unsigned *previous) {
     return dt;
 }
 
-/* Byte-wide, commit-last SRAM record. Each build keeps its own latest
+#include "campaign.h"
+#define DUKE_SAVE ((volatile uint8_t *)0x0e000000u)
+
+/* Byte-wide, commit-last SRAM record. Each campaign keeps its own latest
    level-entry checkpoint, just as the cartridge checks its system record. */
 static volatile uint8_t *save_slot __attribute__((section(".ewram")));
 static const uint8_t *password_tiles __attribute__((section(".ewram")));
 static uint8_t passcode[4] __attribute__((section(".ewram")));
 
+
+static void choose_campaign(unsigned extended) {
+    save_slot=DUKE_SAVE+(extended ? 224 : 0);
+}
 
 static unsigned saved_crc(const uint8_t *data) {
     unsigned crc=0xa7;
@@ -1244,13 +1251,13 @@ enum MenuPage { INTRO, MAIN, EPISODE, SKILL, NUMBER, SPLASH, ENTERING,
                 OPTIONS, SOUNDS, PASSWORD };
 
 static unsigned opening(const struct Atlas *atlas,const uint32_t *opening_data,
-                        const uint32_t *cards,unsigned *skill,unsigned *frags,int *resumed) {
+                        const uint32_t *cards,unsigned *skill,unsigned *frags,int *resumed,unsigned *extended) {
     unsigned count=*opening_data++;
     const uint32_t *menu=opening_data+3*count;
     unsigned page=INTRO,cursor=0,episode=0,frame=0,level=0,length=0;
     uint8_t code[4]={0};
     int invalid=0;
-    password_tiles=(const uint8_t *)(menu+45);
+    password_tiles=(const uint8_t *)(menu+48);
     unsigned elapsed=0, old_keys=0, previous=REG16(0x04000108);
     unsigned previous_page=INTRO;
     int redraw=1;
@@ -1281,7 +1288,12 @@ static unsigned opening(const struct Atlas *atlas,const uint32_t *opening_data,
             }
         } else if (page<=3) {
             unsigned options=page==SKILL ? 4 : 3;
-            if (pressed&(UP|DOWN)) {
+            if (page==EPISODE && (pressed&(LEFT|RIGHT))) {
+                *extended ^= 1;
+                choose_campaign(*extended);
+                DUKE_SAVE[256]=*extended ? 0xe7 : 0xd0;
+                redraw=1;
+            } else if (pressed&(UP|DOWN)) {
                 cursor=(pressed&UP) ? (cursor ? cursor-1 : options-1) :
                     (cursor+1==options ? 0 : cursor+1);
                 redraw=1;
@@ -1323,7 +1335,7 @@ static unsigned opening(const struct Atlas *atlas,const uint32_t *opening_data,
             else if (pressed&(UP|DOWN)) cursor^=1;
             else if (!cursor && (pressed&(RIGHT|LEFT|A|START))) {
                 muted=(pressed&RIGHT) ? 1 : (pressed&LEFT) ? 0 : !muted;
-                save_slot[18]=muted ? 0xad : 0;
+                DUKE_SAVE[18]=DUKE_SAVE[224+18]=muted ? 0xad : 0;
                 REG16(0x04000080)=muted ? 0 : 0x3377;
                 stop_sample(PLAYER_FX); stop_sample(MONSTER_FX);
             }
@@ -1364,7 +1376,7 @@ static unsigned opening(const struct Atlas *atlas,const uint32_t *opening_data,
                 unsigned layout;
                 switch (page) {
                     case MAIN: layout=menu[cursor]; break;
-                    case EPISODE: layout=menu[3+cursor]; break;
+                    case EPISODE: layout=menu[(*extended ? 45 : 3)+cursor]; break;
                     case SKILL: layout=menu[6+cursor]; break;
                     case NUMBER: layout=menu[10+episode]; break;
                     case SPLASH: layout=menu[13+episode]; break;
@@ -1411,7 +1423,12 @@ void play(void) {
     REG16(0x04000100)=(uint16_t)-PCM_DIVISOR;
     REG16(0x04000102)=0x80;
     REG16(0x0400010a)=0x83;
-    save_slot=(volatile uint8_t *)(0x0e000000u+32*(levels[5+levels[0]]&7));
+    unsigned extended=levels[5+levels[0]]==7;
+    if (DUKE_SAVE[256]==0xe7 || DUKE_SAVE[256]==0xd0)
+        extended=DUKE_SAVE[256]==0xe7;
+    else if (DUKE_SAVE[0]==0xd3 && DUKE_SAVE[224]!=0xd3)
+        extended=0; // imported 12-map save
+    choose_campaign(extended);
     muted=save_slot[18]==0xad;
     REG16(0x04000080)=muted ? 0 : 0x3377;
     inventory=(struct Inventory){0,0,100,0,0,1};
@@ -1419,7 +1436,7 @@ void play(void) {
     int resumed=0;
     const uint32_t *opening_data=(const uint32_t *)(campaign+levels[7+levels[0]]);
     const uint32_t *menu=opening_data+1+3*opening_data[0];
-    position.level=opening(&atlas,opening_data,cards,&skill,&total_frags,&resumed);
+    position.level=opening(&atlas,opening_data,cards,&skill,&total_frags,&resumed,&extended);
     if (!resumed) save_entry(position.level,skill,0);
     full_scene(assets+32);
     unsigned frags=0;
@@ -1670,17 +1687,7 @@ void play(void) {
                                 encounter.view=show_view(&atlas,room,position.lane,position.depth,open_doors,taken[position.room_id]);
                                 changed=1;
                                 if (room[5+4*i]==254 && (open_doors&bit)) {
-                                    next_level=position.level+1;
-                                    /* The full campaign visits Launching Facility from
-                                       Toxic Dump, then rejoins the route at Abyss. */
-                                    if (levels[5+levels[0]]==7) {
-                                        if (position.level==2) next_level=4;
-                                        if (position.level==4) next_level=3;
-                                        if (position.level==3) next_level=5;
-                                    }
-                                    unsigned bonus=next_level==4 ? 4 : next_level==9 ? 2 : next_level==14 ? 1 : 0;
-                                    if (bonus && !(levels[5+levels[0]]&bonus)) next_level++;
-                                    if (next_level==levels[0]) next_level=0;
+                                    next_level=campaign_next(position.level,extended);
                                     exit_active=1;
                                     exit_view=(const uint32_t *)(room+((const uint32_t *)(room+20))[i]);
                                     exit_time=0;

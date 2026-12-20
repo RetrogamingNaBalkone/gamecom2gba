@@ -4,10 +4,10 @@ import ctypes
 from pathlib import Path
 import struct
 
-from check_audio import SKIP, batman_tape, mgba
+from check_audio import boot_mix, SKIP, batman_tape, mgba
 
 
-def check(rom, held):
+def check(rom, held, arranged):
     tape = batman_tape("balcony-drop") + ["15 input DOWN", "7 input DOWN A"]
     tape += (["140 input DOWN", "15 input DOWN A"] if held else
              ["110 input", "12 input DOWN", "7 input DOWN A"])
@@ -39,7 +39,7 @@ def check(rom, held):
             if frame >= at+2:
                 assert state[616] == target, (frame, state[616], target)
 
-    mgba.run(rom, SKIP+tape, probe=observe)
+    mgba.run(rom, boot_mix(SKIP+tape, arranged), probe=observe)
     assert [(level,y) for _,level,y in drops] == [(231,81),(305,155),(389,239)], drops
     print("held" if held else "released", drops)
 
@@ -49,7 +49,7 @@ if __name__ == "__main__":
     parser.add_argument("matrix", type=Path)
     args = parser.parse_args()
     for palette in ("original", "grayscale", "diagnostic"):
-        for suffix in ("", "-arranged"):
-            image = args.matrix / palette / ("batman-robin"+suffix+".gba")
+        for arranged in (False, True):
+            image = args.matrix / palette / "batman-robin.gba"
             for held in (False, True):
-                check(image.read_bytes(), held)
+                check(image.read_bytes(), held, arranged)

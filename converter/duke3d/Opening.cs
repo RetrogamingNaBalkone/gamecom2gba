@@ -175,6 +175,7 @@ internal static class Opening
             writer.Write(layers[Timeline[i,1],1]);
         }
 
+        var extended = new int[3];
         string[][] menus={new[]{"NEW GAME","OPTIONS","QUIT"},
             new[]{"L.A. MELTDOWN","LUNAR APOCALYPSE","SHRAPNEL CITY"},
             new[]{"PIECE OF CAKE","LET'S ROCK","COME GET SOME","DAMN I'M GOOD"}};
@@ -198,6 +199,12 @@ internal static class Opening
                 for (int row=y-3;row<=y+9;row++) for (int x=left;x<=right;x++)
                     bg[row,x]=(byte)(option==j ? 1 : 4);
                 Intermission.Text(bg,label,y,1,(byte)(option==j ? 4 : 1));
+            }
+            if (m==1) {
+                var full=(byte[,])bg.Clone();
+                Intermission.Text(full,"< EXTENDED 15 MAPS >",80,1,1);
+                extended[option]=atlas.AddLayer(full,160);
+                Intermission.Text(bg,"< ORIGINAL 12 MAPS >",80,1,1);
             }
             writer.Write(atlas.AddLayer(bg,160));
         }
@@ -244,6 +251,7 @@ internal static class Opening
             if (pos==21) Intermission.Text(bg,"INVALID PASSWORD",140,1,1);
             writer.Write(atlas.AddLayer(bg,160));
         }
+        foreach (int layout in extended) writer.Write(layout);
         // Reuse the twenty keyboard glyphs for entered and saved passwords.
         var keyboard=MenuBackground(cart);
         Blit(cart,keyboard,0x2f,0,136,144,72,29,67,0xe4,false);

@@ -45,7 +45,7 @@ static unsigned patch_map(unsigned bg, unsigned id, unsigned base, unsigned scre
     const uint32_t *data = table + (table[id] >> 2);
     volatile uint16_t *map = (volatile uint16_t *)(0x06000000u + 2048u*screen);
     unsigned count = data[0], tiles = data[1];
-    unsigned block = (id >= 127 && id <= 136) || id == 139 ? chars[bg] : id == 106 ? 1 : id == 103 || id == 104 ? 0 :
+    unsigned block = (id >= 127 && id <= 136) || id >= 139 ? chars[bg] : id == 106 ? 1 : id == 103 || id == 104 ? 0 :
                      (bg == 0 && id >= 64) || id >= 79 ? 2 : chars[bg];
     copy(data + 2 + count, 0x06000000 + block*16384 + base*32, tiles*8);
     for (unsigned i = 0; i < count; ++i) {
@@ -67,13 +67,6 @@ static void layer(unsigned bg, unsigned id) {
 static void vblank(void) {
     while (REG(6) >= 160) {}
     while (REG(6) < 160) {}
-}
-
-static void draw_options(unsigned row, unsigned difficulty, unsigned music) {
-    layer(0, 29 + row);
-    clear_map(1);
-    patch(1, 23 + music, patch(1, 19 + difficulty, 0));
-    REG(0) = 0x700;
 }
 
 static void draw_equipment(unsigned row, unsigned slots) {
@@ -102,6 +95,15 @@ static unsigned toggle_item(unsigned slots, unsigned item) {
 #include "cart_timer.h"
 #include "decisions.h"
 #include "audio.h"
+
+#define MUSIC_SAVE ((volatile uint8_t *)0x0e000000)
+static void draw_options(unsigned row, unsigned difficulty, unsigned music) {
+    static const uint8_t highlight[] = {29,141,30,31,32};
+    layer(0, highlight[row]);
+    clear_map(1);
+    patch(1, 142 + arranged, patch(1, 23 + music, patch(1, 19 + difficulty, 0)));
+    REG(0) = 0x700;
+}
 // Track shade indices even when a custom palette repeats a color.
 static struct { unsigned dark, odd, flash, dim; } tint __attribute__((section(".ewram")));
 
@@ -181,11 +183,12 @@ void play(void) {
     extern const uint32_t draw_source[];
     copy(draw_source,0x03000000,((uintptr_t)assets-(uintptr_t)draw_source)/4);
     palette_start();
+    arranged = (MUSIC_SAVE[0] == 0xa1 && MUSIC_SAVE[1] == 0x5e) ^ !(REG(0x130) & R);
     palette_copy();
     tint.odd = tint.flash = tint.dim = 0;
     StreetState street;
     uint16_t stage_suffix[28];
-    const uint8_t *sweep = (const uint8_t *)(assets + 8 + 140);
+    const uint8_t *sweep = (const uint8_t *)(assets + 8 + 144);
     for (unsigned bg = 0; bg < 4; bg++)
         REG(8 + 2 * bg) = (maps[bg] << 8) | (chars[bg] << 2) | bg | (bg == 2 ? 0x4000 : 0);
     layer(0, 0);
@@ -333,13 +336,19 @@ void play(void) {
             }
             if (!pressed) continue;
             if ((pressed & UP) && row) row--;
-            if ((pressed & DOWN) && row < 3) row++;
+            if ((pressed & DOWN) && row < 4) row++;
             if (pressed & (LEFT | RIGHT)) {
                 if (row == 0) difficulty = (difficulty + ((pressed & LEFT) ? 3 : 1)) & 3;
-                if (row == 1) music = (pressed & LEFT) ? (music ? music-1 : 5) : (music == 5 ? 0 : music+1);
+                if (row == 1) {
+                    arranged ^= 1;
+                    MUSIC_SAVE[1] = arranged ? 0x5e : 0x5f;
+                    MUSIC_SAVE[0] = arranged ? 0xa1 : 0xa0;
+                    music_start(snd.song,0);
+                }
+                if (row == 2) music = (pressed & LEFT) ? (music ? music-1 : 5) : (music == 5 ? 0 : music+1);
             }
-            if ((pressed & A) && row == 2) music_start(music+1,0);
-            if ((pressed & A) && (row == 0 || row == 3)) {
+            if ((pressed & A) && row == 3) music_start(music+1,0);
+            if ((pressed & A) && (row == 0 || row == 4)) {
                 state = MENU;
                 if (snd.song != 1) music_start(1,0);
                 selection = 1;

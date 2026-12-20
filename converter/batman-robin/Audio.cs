@@ -80,7 +80,7 @@ internal sealed partial class BatmanConversion
 
     // 20:5E33 loads two packed 32-step waves and two DAC levels per refill.
     // Mix the 34-byte records here to keep combat within the frame budget.
-    void Audio(BinaryWriter output, bool calibrated = false, byte[] external = null)
+    void Audio(BinaryWriter output, bool calibrated, byte[] external)
     {
         long start = output.BaseStream.Position;
         output.Write(new byte[32*4]);
@@ -95,8 +95,9 @@ internal sealed partial class BatmanConversion
             int v = cart[envelope+3*i];
             output.Write((byte)(v <= 128 ? 0 : (v-128)*2));
         }
-        KeySound(output, external);
-        for (int id = 1; id <= 32; ++id) {
+        // Both mixes use the same effects and key chirp in bank 78.
+        if (calibrated) KeySound(output, external);
+        for (int id = calibrated ? 1 : 21; id <= 32; ++id) {
             long pos = output.BaseStream.Position;
             output.BaseStream.Position = start+4*(id-1);
             output.Write((int)(pos-start));

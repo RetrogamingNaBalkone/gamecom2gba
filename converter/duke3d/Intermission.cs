@@ -18,6 +18,11 @@ internal static class Intermission
         if (letter=='.') return row==6 ? 4 : 0;
         if (letter=='\'') return row<2 ? 4 : 0;
         if (letter=='-') return row==3 ? 14 : 0;
+        if (letter=='1') return row==6 ? 14 : row==1 ? 12 : 4;
+        if (letter=='2') return new int[]{14,17,1,2,4,8,31}[row];
+        if (letter=='5') return new int[]{31,16,30,1,1,17,14}[row];
+        if (letter=='<') return 16 >> System.Math.Abs(row-3);
+        if (letter=='>') return 1 << System.Math.Abs(row-3);
         if (letter=='0') return row==0 || row==6 ? 14 : 17;
         return System.Convert.ToInt32(Font[letter-'A'].Substring(2*row,2),16);
     }

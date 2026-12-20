@@ -1,4 +1,4 @@
-"""Compare both audio builds in silent mGBA, including the audible FIFO."""
+"""Compare both music modes in silent mGBA, including the audible FIFO."""
 import argparse
 import ctypes
 import csv
@@ -13,7 +13,7 @@ from struct import unpack_from
 import numpy as np
 
 from sound_gallery import ROOT, cartridge
-from check_audio import SKIP, batman_tape, check_loops, check_mix, mgba, render, replay_cart, window
+from check_audio import boot_mix, SKIP, batman_tape, check_loops, check_mix, mgba, render, replay_cart, window
 
 
 @lru_cache(maxsize=2)
@@ -31,7 +31,7 @@ def expected_wave(effect):
     return np.rint(raw.ravel()*{2: .58, 8: .56, 19: .73}[effect]).astype(int)
 
 
-def trace(rom, name):
+def trace(rom, name, arranged):
     frames, events = [], []
     waves = set()
 
@@ -61,7 +61,10 @@ def trace(rom, name):
         assert np.array_equal(data, expected), (name, frame, effect, rate)
 
     def capture(frame, video):
-        frames.append(hashlib.sha256(video[2]).digest())
+        raw = np.frombuffer(video[2], "<u2").reshape(160,240).copy()
+        if name == "options":
+            raw[49:65,132:196] = 0  # mix name differs
+        frames.append(hashlib.sha256(raw.tobytes()).digest())
 
     if name == "grenade":
         from check_equipment import pair_menu
@@ -69,7 +72,7 @@ def trace(rom, name):
                                         "5 input L","22 input","5 input R","110 input"]
     else:
         tape = batman_tape(name)
-    mgba.run(rom, SKIP+tape, probe=observe, video_probe=capture)
+    mgba.run(rom, boot_mix(SKIP+tape, arranged), probe=observe, video_probe=capture)
     if name == "grenade":
         assert any(effect == 11 and any(data) for effect, _, _, data in events)
     if name in ("throw", "contact"):
@@ -77,8 +80,8 @@ def trace(rom, name):
     return frames, events
 
 
-def peaks(rom, steps, times):
-    audio = render(rom, SKIP+steps)
+def peaks(rom, steps, times, arranged):
+    audio = render(rom, boot_mix(SKIP+steps, arranged))
     result = []
     for frame in times:
         a = window(audio, frame, frame+16)
@@ -114,6 +117,9 @@ def check_assets(rom, fallback, calibrated=True):
     assert rom.count(wave.tobytes()) == 1
     base = rom.index(wave.tobytes())-128
     offsets = unpack_from("<32I", rom, base)
+    if not calibrated:
+        assert offsets[:20] == (0,)*20 and offsets[20] == 192
+        return
     assert offsets[0] == 832
     key = np.frombuffer(rom, "i1", 638, base+192).astype(int)
     reference = decode_dac(bios, bios[0x3fdc9:0x3ff08], 0x7f)
@@ -143,7 +149,7 @@ def check_assets(rom, fallback, calibrated=True):
     return key, reference
 
 
-def check_keys(rom, key, reference, original):
+def check_keys(rom, key, reference, original, arranged=False):
     pos = np.arange(0, 638 << 16, 7930*924//256)
     i = pos >> 16
     samples = np.r_[key, 0]
@@ -160,7 +166,7 @@ def check_keys(rom, key, reference, original):
             bank = ctypes.c_uint32.from_address(base+672).value
             blocks[frame] = ctypes.string_at(base+336*bank, 304)
 
-        mgba.run(rom, tape, probe=observe)
+        mgba.run(rom, boot_mix(tape, arranged), probe=observe)
         assert [f for f, data in blocks.items() if data == rendered[:304]] == frames
         assert b"".join(blocks.values()).count(rendered) == count
         if original:
@@ -191,28 +197,26 @@ def check_harmonics(rom):
 
 
 def check(directory, fallback=False, full=False):
-    pair = [(directory / ("batman-robin"+suffix+".gba")).read_bytes()
-            for suffix in ("-arranged", "")]
-    key, reference = check_assets(pair[1], fallback)
-    arranged, _ = check_assets(pair[0], fallback, False)
-    assert np.array_equal(key, arranged)
-    check_keys(pair[0], arranged, reference, False)
-    check_keys(pair[1], key, reference, full)
-    check_harmonics(pair[1])
+    rom = (directory/"batman-robin.gba").read_bytes()
+    key, reference = check_assets(rom, fallback)
+    check_assets(rom, fallback, False)
+    check_keys(rom, key, reference, False, arranged=True)
+    check_keys(rom, key, reference, full)
+    check_harmonics(rom)
     if full:
-        check_mix(pair[1])
-        check_loops(pair[1], calibrated=True)
+        check_mix(rom)
+        check_loops(rom, calibrated=True)
     for name in ("options", "equipment", "throw", "contact", "fight", "street-prop", "grenade"):
-        (a, x), (b, y) = [trace(rom, name) for rom in pair]
+        (a, x), (b, y) = [trace(rom, name, mode) for mode in (True, False)]
         assert x == y, (name, "logical audio cursor")
         assert a == b, (name, "video", next(i for i, p in enumerate(zip(a, b)) if p[0]!=p[1]))
-        print(name, len(a), "identical frames and FIFO A blocks")
+        print(name, len(a), "matching frames outside mix label and identical FIFO A blocks")
     for steps, times, expected in [
         (["200 input"], [300, 320, 340], [[776, 731, 614], [781, 737, 620]]),
         (batman_tape("options")[:3]+["100 input"], [343], [[695], [695]]),
         (batman_tape("equipment")[:5]+["100 input"], [305, 410, 450],
          [[669, 575, 575], [669, 575, 575]])]:
-        measured = [peaks(rom, steps, times) for rom in pair]
+        measured = [peaks(rom, steps, times, mode) for mode in (True, False)]
         print(times, measured, "Hz")
         assert np.max(np.abs(np.subtract(measured, expected))) <= 2
 

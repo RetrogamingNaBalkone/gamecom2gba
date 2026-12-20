@@ -103,11 +103,6 @@ try {
     Run $zig @('objcopy','-O','binary',"$stage/batman.elf","$stage/batman.bin")
     Run $fix @("$stage/batman.bin",'-tBATMAN-ROBIN','-cGBAR','-m00')
     $resources += "/resource:$stage/batman.bin,batman-robin"
-    Run $zig @('cc','-target','thumb-freestanding-eabi','-mcpu=arm7tdmi','-DBATMAN_CALIBRATED','-O2','-ffreestanding','-Wall','-Werror','-c',"$root/gba/batman-robin/main.c",'-o',"$stage/batman-calibrated.o")
-    Run $zig @('ld.lld','-T',"$root/gba/batman-robin/rom.ld","$stage/start.o","$stage/mkt-div.o","$stage/batman-calibrated.o",'-o',"$stage/batman-calibrated.elf")
-    Run $zig @('objcopy','-O','binary',"$stage/batman-calibrated.elf","$stage/batman-calibrated.bin")
-    Run $fix @("$stage/batman-calibrated.bin",'-tBATMAN-ROBIN','-cGBAR','-m00')
-    $resources += "/resource:$stage/batman-calibrated.bin,batman-robin-calibrated"
     $sources += @(Get-ChildItem "$root/converter/batman-robin/*.cs" | ForEach-Object FullName)
     $defines = @()
     if (!$SkipSonicJam) {

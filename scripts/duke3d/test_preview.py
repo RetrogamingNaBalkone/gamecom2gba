@@ -168,7 +168,7 @@ def fight_campaign(ram,plan,rom):
 
 def render(core_path, rom, start=False, firing=False, walk=(), final_frame=0, stage_cards=None,
            campaign=None,tail=(),observed=None,episode=0,audio_samples=None,save=None,audio_start=120,audio_end=320,
-           intro_frames=1000,video_probe=None,controller=None,pixel_probe=None,media=None):
+           intro_frames=1000,toggle_route=False,video_probe=None,controller=None,pixel_probe=None,media=None):
     core = c.CDLL(str(core_path))
     frames = []
     capture=False
@@ -259,7 +259,7 @@ def render(core_path, rom, start=False, firing=False, walk=(), final_frame=0, st
             if start:
                 # Navigate the real opening before the existing timed gameplay tape.
                 for _ in range(intro_frames): core.retro_run()
-                for button in [3,8]+[5]*episode+[8,8,8,8]:
+                for button in [3,8]+([6] if toggle_route else [])+[5]*episode+[8,8,8,8]:
                     keys.add(button)
                     for _ in range(4): core.retro_run()
                     keys.clear()
@@ -475,7 +475,7 @@ def check_main_menu(core,rom):
     assert lcd_hash(render(core,rom,walk=quit_tape+[(2040,2044,3)]))==hashes[0]
 
     save=bytearray()
-    render(core,rom,start=True,episode=1,save=save)
+    render(core,rom,start=True,episode=1,save=save,toggle_route=True)
     assert save[0]==0xd3 and save[1]==5
     checkpoint=bytes(save[:18])
     navigate([3,5,8,5,8,8],save=save)
@@ -596,7 +596,7 @@ def check_combat_speech(core,rom,route):
     for delay in range(1000,1320,17):
         save=bytearray()
         baseline=replay(None,delay,save)
-        kills+=struct.unpack_from("<H",save,11)[0]
+        kills+=struct.unpack_from("<H",save,224+11)[0]
         starts=[]
         for sample in (18,24,20,4):
             probe=replay(sample,delay)
@@ -735,7 +735,7 @@ def campaign_plans():
 
 
 def check_campaign(core,image,plan,level):
-    returned=render(core,image,start=True,campaign=plan)
+    returned=render(core,image,start=True,campaign=plan,toggle_route=len(plan)==12)
     assert returned[:20*240]==level[:20*240], "campaign wraparound spawn"
     print(f"mGBA crossed all {len(plan)} stage exits while fighting and returned to Hollywood Holocaust.")
 
@@ -762,8 +762,7 @@ def main():
         converter_dir = work / "converter"
         converter_dir.mkdir()
         exe = Path(shutil.copy2(args.converter, converter_dir))
-        outputs = [converter_dir / f"duke3d-{count}-maps.gba"
-                   for count in (12, 15)]
+        outputs = [converter_dir / "duke3d.gba"]
         raw = work / "renamed.bin"
         raw.write_bytes(data)
         result = subprocess.run([exe, args.cartridge.resolve()], cwd=work, check=True,
@@ -772,10 +771,7 @@ def main():
         assert result.stdout.splitlines()[1:] == [str(path) for path in outputs]
         originals = [path.read_bytes() for path in outputs]
         assert set(converter_dir.glob("*.gba")) == set(outputs)
-        expected, extended = originals
-        flags = campaign_offset(expected) + 4 * (15 + 5)
-        assert expected[flags:flags+4] == bytes(4)
-        assert extended == expected[:flags] + b"\x07" + expected[flags+1:]
+        expected, = originals
         subprocess.run([exe, raw.name], cwd=work, check=True)
         assert [p.read_bytes() for p in outputs] == originals
         # Compare every card with the lossless, pre-optimization graphics.
@@ -1034,8 +1030,8 @@ def main():
     assert tally(96)==tally(128)>0
     normal,extended_route=campaign_plans()
     check_combat_speech(core,expected,normal[:2])
-    for image,plan in [(expected,normal),(extended,extended_route)]:
-        check_campaign(core,image,plan,level)
+    for plan in (normal,extended_route):
+        check_campaign(core,expected,plan,level)
     wall=[]
     frame=press_steps(wall,85,"R9 F4")
     at_wall=render(core,expected,start=True,walk=wall)

@@ -56,8 +56,8 @@ internal static class Program
         writer.WriteLine("Usage: gamecom2gba INPUT.zip|INPUT.tgc|INPUT.bin [EXTERNAL-BIOS.zip|EXTERNAL-BIOS.bin] [--palette NAME|RRGGBB,RRGGBB,RRGGBB,RRGGBB]");
         writer.WriteLine("Creates the GBA image(s) next to the executable. The default palette is original.");
         writer.WriteLine("Batman & Robin and Resident Evil 2 can use the US external BIOS for the system font. Indy 500 requires it.");
-        writer.WriteLine("Batman & Robin includes calibrated music by default and a second -arranged version.");
-        writer.WriteLine("Duke Nukem 3D and Sonic Jam use calibrated music.");
+        writer.WriteLine("Batman & Robin: change Music in Options or hold R at boot for the other mix.");
+        writer.WriteLine("Duke Nukem 3D: press Left/Right on episode selection for 12 or 15 maps.");
         writer.WriteLine("Use --list-palettes to see presets. Place --palette anywhere, lightest color first.");
         writer.WriteLine("Select + Left/Right cycles through presets and your optional custom palette.");
         writer.WriteLine("Select + Up restores original. The saved choice overrides the starting palette.");

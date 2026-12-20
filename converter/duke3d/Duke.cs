@@ -27,7 +27,7 @@ internal static class Duke
         Draw(cart, screen, 20+x, y, cart[p+4], cart[p+2], cart[p+3], cart[p], cart[p+1], transparent);
     }
 
-    internal static long WriteOpening(byte[] cart, BinaryWriter output)
+    internal static void WriteOpening(byte[] cart, BinaryWriter output)
     {
         var screen = new byte[160,240];
         Bezel.Draw(screen);
@@ -54,8 +54,7 @@ internal static class Duke
         output.Write(0);
         output.Write(0);
         output.Write(0);
-        long bonusFlagsOffset=output.BaseStream.Position;
-        output.Write(0); // bonus map access mask
+        output.Write(7); // default campaign mask on clean SRAM
         output.Write(0);
         output.Write(0); // opening timeline
         output.Write(0); // sound directory
@@ -80,7 +79,6 @@ internal static class Duke
         backgrounds.Write(output);
         WriteOffset(output,campaign,levels+5);
         WriteWeapons(cart,output);
-        return bonusFlagsOffset;
     }
 
     static void WriteOffset(BinaryWriter output,long start,int index)

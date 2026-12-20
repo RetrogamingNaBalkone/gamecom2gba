@@ -9,8 +9,8 @@ from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
 GAMES = {
-    "batman-robin": ["batman-robin", "batman-robin-arranged"],
-    "duke3d": ["duke3d-12-maps", "duke3d-15-maps"],
+    "batman-robin": ["batman-robin"],
+    "duke3d": ["duke3d"],
     "resident-evil-2": ["resident-evil-2"],
     "indy-500": ["indy-500"],
     "sonic-jam": ["sonic-jam"],
@@ -88,17 +88,11 @@ def test(exe, work, keep, baseline, only=None):
         assert "Palette: original " + stock in log
         if indy:
             assert list(work.glob("indy-500*.gba")) == paths
-        if game in ("duke3d", "sonic-jam"):
+        if game in ("duke3d", "sonic-jam", "batman-robin"):
             assert set(work.glob(game+"*.gba")) == set(paths)
         originals = {p: p.read_bytes() for p in paths}
         if baseline and (game != "batman-robin" or (baseline/"batman-robin.gba").is_file()):
             for p, data in originals.items():
-                if game == "batman-robin" and (baseline/"batman-robin-calibrated.gba").exists() and not (baseline/"batman-robin-arranged.gba").exists():
-                    old_name = "batman-robin.gba" if p.stem.endswith("-arranged") else "batman-robin-calibrated.gba"
-                    assert data == (baseline/old_name).read_bytes(), p
-                    continue
-                if p.stem.endswith(("-calibrated", "-arranged")) and not (baseline / p.name).exists():
-                    continue
                 if indy and (baseline / "indy-500-calibrated.gba").exists():
                     assert data == (baseline / "indy-500-calibrated.gba").read_bytes()
                     continue

@@ -1,14 +1,14 @@
 # Batman & Robin (USA)
 
-gamecom2gba accepts the original 2 MiB cartridge as a raw file or ZIP. It writes both `batman-robin.gba` and `batman-robin-arranged.gba` next to the converter. Supply the US external BIOS as the second argument for the original 16x16 system font on the stage card and GAME OVER, plus the 8x16 pause and Continue messages. With only the cartridge the converter substitutes 8x16 letters from the cartridge at the original spacing and uses uppercase lettering on pause. The cartridge menu alphabet leaves the question mark blank and does not include a period. The converter draws these two punctuation marks in the outlined style of the uppercase letters when running without the BIOS. Options and HUD graphics come directly from the cartridge in both cases.
+gamecom2gba accepts the original 2 MiB cartridge as a raw file or ZIP. It writes `batman-robin.gba` next to the converter. Supply the US external BIOS as the second argument for the original 16x16 system font on the stage card and GAME OVER, plus the 8x16 pause and Continue messages. With only the cartridge the converter substitutes 8x16 letters from the cartridge at the original spacing and uses uppercase lettering on pause. The cartridge menu alphabet leaves the question mark blank and does not include a period. The converter draws these two punctuation marks in the outlined style of the uppercase letters when running without the BIOS. Options and HUD graphics come directly from the cartridge in both cases.
 
 Run `py scripts/batman-robin/check_fonts.py build/batman-robin/candidate --matrix build/batman-robin/run-pose-matrix` to compare both font paths on all three acceptance palettes. The script builds temporary cartridge-only images and plays the pause and Nightmare loss tapes. It checks each non-space cell for ink, compares repeated letters, checks the two text rows on the level card and verifies that the areas outside text cells match the BIOS build. The same check covers GAME OVER, the Continue prompt and its YES and NO choices.
 
 ## Audio variants
 
-Every conversion produces both versions with the same lettering and palette.
+The second row in **Options** selects **Music**. Press **Left/Right** to switch mixes and restart the current track. The choice is saved immediately in SRAM. Hold **R** at boot to invert the saved choice for this session only, starting with the opening music. **BGM Type** selects a track and **Sound Test** plays it with **A**. The four rows are 25 pixels apart. Exit remains in its original position.
 Both versions share the same 20 effects, system sounds and music ducking.
-Only music playback differs. The main ROM now uses the calibrated tuning
+Only music playback differs. Original (default) uses the calibrated tuning
 and signed four-bit waveform for all six scores. Arranged keeps the earlier
 port waveform, pitch and gain. The notes and arrangements are unchanged. Both versions use the cartridge and
 optional BIOS. The recording is a measurement reference.
@@ -89,24 +89,16 @@ Run `py scripts/batman-robin/measure_recording.py "<path to MP4>" --image dist/b
 with NumPy and imageio-ffmpeg for the opening, menus and street measurements.
 Run `py scripts/batman-robin/check_calibration.py dist --full` for the
 cartridge and mGBA checks. Use `--fallback` with a cartridge-only directory.
-Both builds matched frame images and every FIFO A effects block over
+Both modes matched frame images outside the mix label and every FIFO A effects block over
 8695 frames with and without the BIOS, including 1252 frames of gas
 grenades and equipment switching. Two loops of each score passed voice and FIFO checks
 against the port timeline. Cartridge timing still differs, particularly
 in the ending where the fourth restart falls on frame 2157 versus 2208
 in Tigerbyte. See the [other ports audit](../audio-audit.md).
 
-Current builds with the US external BIOS and original palette
+The combined ROM with the US external BIOS and original palette is 3,352,424 bytes (SHA-256 `7798f086edebb933adcb956cd901e67c3b722c6d7b228c11743f437b190dbda7`). The previous separate images were 3,344,640 and 3,344,636 bytes. The two mixes share effects and the BIOS chirp. Only the alternate music data is added.
 
-| ROM | Bytes | SHA-256 |
-| --- | ---: | --- |
-| Arranged | 3343572 | `d094c8e2e6e9dea8911cdbeab8be3483893350cf80a66bd1bc19af118d230ab5` |
-| Main (calibrated) | 3343584 | `8c66b3b5ffa0462e47f896ca08d59d47eec3605c49f8fcb51baa15ddf01b93a9` |
-
-The name change preserves both ROMs byte for byte. Both passed
-48 controller routes on original, grayscale and diagnostic palettes.
-Street-prop still shows 1610 changes in 3018 refreshes. The new builds
-have not been tested on physical GBA hardware.
+Silent mGBA checks cover the saved choice, temporary R override, both mixes on FIFO B across six tracks and the original Options input timing. The opening test compares the new Options layout against GBA snapshots. The Music row and its navigation are additions to the cartridge menu. Compared with the preceding palette-enabled ROM (`dd255068`), 23 routes per hero matched frame images, poses, state and both FIFO buffers. The street-prop replay had 1,575 visible updates in 2,332 gameplay refreshes for Batman and 1,529 for Robin in both builds. The earlier unsmoothed lift build uses a different soundtrack and fails the old byte-for-byte audio comparison. Physical GBA verification is pending.
 
 ### Balcony camera on the first street
 
@@ -593,7 +585,7 @@ With no skip input, 24:7DA8 starts the signal sound again after the first sample
 
 The note handlers at 20:5BD5 and 5C65 set the initial level to zero. On the following four ticks, 20:5A06 and 5A74 advance the envelope. The fifth tick holds the level or loads a new note. At 20:5ABB and 5AD8 the player divides the product by 255 and halves the capped result. The previous port advanced on key-on and divided by 512. The updated test reads 0171 and 0172 on the cartridge and compares the GBA levels at the same note and envelope index. Each voice matches 5933 samples over all six songs. The first and second passes can have different note lengths because timer 0176 continues through a song change. The test checks the common prefix and uses the longer trace for the last samples. The mGBA stream uses 1097.25 stereo pairs per refresh after its short boot buffer.
 
-Run `py scripts/batman-robin/check_audio.py build/batman-robin/candidate/batman-robin-arranged.gba` for opening, pause and hit checks plus a silent Tigerbyte and mGBA comparison. The first 140 frames sampled in each Sound Test song gave normalized magnitude spectrum similarities of 0.943 or better over 41 sounding windows. Both players rest during the other window in song six. The following attack starts about one frame later on GBA. A second run plays two complete loops of each song. 20:446D checks bit 0 of 0169 and restarts both parts when the lead ends. The test compares the final 016A and 016C pointers on each refresh with the two GBA voice pointers, accounting for three bytes per source entry and eight per converted entry. Through the second restart, note indices agree in both voices within one refresh. From the A press the second restarts occur after 1326, 957, 1673, 717, 789 and 478 cartridge refreshes.
+Run `py scripts/batman-robin/check_audio.py build/batman-robin/candidate/batman-robin.gba` for opening, pause and hit checks plus a silent Tigerbyte and mGBA comparison. The first 140 frames sampled in each Sound Test song gave normalized magnitude spectrum similarities of 0.943 or better over 41 sounding windows. Both players rest during the other window in song six. The following attack starts about one frame later on GBA. A second run plays two complete loops of each song. 20:446D checks bit 0 of 0169 and restarts both parts when the lead ends. The test compares the final 016A and 016C pointers on each refresh with the two GBA voice pointers, accounting for three bytes per source entry and eight per converted entry. Through the second restart, note indices agree in both voices within one refresh. From the A press the second restarts occur after 1326, 957, 1673, 717, 789 and 478 cartridge refreshes.
 
 At 20:4488 and 4499 the loop reloads the two score pointers. The note handlers at 5BB6 and 5C46 restart the envelopes. In the Sound Test replay the only writes to 0060 through 007F are the 32 bytes loaded on BIOS refresh 61. Both tables match the packed wave at ROM 041F70. Tigerbyte advances the oscillators while the channels run, preserving their positions across score loops. The previous mGBA build reset both oscillators and the fractional clock at each loop. In track 1 the first reset was at Tigerbyte time 2811, after 297 samples of the GBA block.
 
@@ -743,7 +735,7 @@ Skipping the intro is deliberately faster on GBA. After 218, 408, 851, 1312 or 1
 
 For navigation on the original, wait 670 frames after the launch touch, hold A for 5 and release for 85. Press Right, Right, Right and Left for 5 frames each with 20 released after each. The same navigation after 1460 idle frames in silent mGBA matched all five LCD images, including the right edge. The original also reached hero selection with A, and Options with Right then A. Down and Right changed BGM 1 to BGM 2.
 
-Run `scripts/batman-robin/check_opening.py` with the candidate EXE and original-palette GBA image made with the external BIOS. It compares all 200x160 shade indices against combined Tigerbyte hashes. All 1069 samples passed in silent mGBA, including 48 opening samples, 1021 samples across menu, lettering, loading and street routes. Routes overlap. A separate 226-frame comparison of title, menu, hero and equipment screens after a loss matched a fresh GBA boot including both side strips. The shared test_palettes.py and check_palette_frames.py accept --game batman-robin. Twelve converter cases and 48 emulator routes passed with original, grayscale and FF0000,00FF00,0000FF,FFFF00. Palette checks test color substitution independently of cartridge accuracy.
+Run `scripts/batman-robin/check_opening.py` with the candidate EXE and original-palette GBA image made with the external BIOS. It checks the title against Tigerbyte, the updated Options layout against the GBA menu and the smoothed street against the previous GBA release. In the earlier cartridge comparison, all 1069 samples passed in silent mGBA, including 48 opening samples, 1021 samples across menu, lettering, loading and street routes. Routes overlap. A separate 226-frame comparison of title, menu, hero and equipment screens after a loss matched a fresh GBA boot including both side strips. The shared test_palettes.py and check_palette_frames.py accept --game batman-robin. Twelve converter cases and 48 emulator routes passed with original, grayscale and FF0000,00FF00,0000FF,FFFF00. Palette checks test color substitution independently of cartridge accuracy.
 
 To repeat a cartridge route, pass its text file and a new private output directory to `scripts/batman-robin/replay_cart.py`. After the cold boot and launch above, the input tapes start at Tigerbyte frame 1968 and mGBA frame 300. For contact, choose Batman, go directly to Start in equipment, wait until frame 2443 and hold Right. The first hit at 2525 reduces health from 20 to 19. The contact tape samples every frame from 2516 through 2539. The avoidance tape turns left after 15 frames of approach and releases after 35 frames of retreat. Health stays at 20.
 

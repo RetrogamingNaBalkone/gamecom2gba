@@ -28,6 +28,10 @@ def batman_tape(name):
             gameplay = False
         if gameplay:
             keys = [buttons.get(k, k) for k in keys]
+        # Cross the extra Music row within the original settling interval.
+        if name == "options" and label == "bgm":
+            steps.extend(["5 input", "5 input DOWN"])
+            ticks = str(int(ticks)-10)
         steps.append(" ".join([ticks, label, *keys]))
     return steps
 
@@ -219,7 +223,7 @@ def gallery(matrix, palettes):
     for name, colors in palettes.items():
         if name == "diagnostic":
             continue
-        image = (matrix / name / "duke3d-12-maps.gba").read_bytes()
+        image = (matrix / name / "duke3d.gba").read_bytes()
         final = []
 
         def capture(frame, video):

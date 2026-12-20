@@ -18,14 +18,17 @@ typedef struct {
     int last_music;
     unsigned cue_pos, cue_rate, cue_end, key_pos, keys_left, duck_music;
 } Sound;
-static Sound snd __attribute__((section(".ewram")));
+// Keep Sound at EWRAM offset zero for the FIFO trace probes.
+static Sound snd __attribute__((section(".ewram.sound")));
 
-static const uint32_t *sound_data(void) {
-    return assets + 8 + (assets[8+78] >> 2);
+static unsigned arranged __attribute__((section(".ewram")));
+
+static const uint32_t *sound_data(unsigned id) {
+    return assets + 8 + (assets[8+id] >> 2);
 }
 
 static const uint32_t *sound_entry(unsigned id) {
-    const uint32_t *base = sound_data();
+    const uint32_t *base = sound_data(id > 20 && arranged ? 140 : 78);
     return base + (base[id-1] >> 2);
 }
 
@@ -200,7 +203,7 @@ static void render_effects(int8_t *dst) {
     while (j < BLOCK && !snd.hold) {
         if (snd.keys_left && !snd.effect) {
             // After 32 offsets, the 32-step wave and 32-byte envelope.
-            const int8_t *key = (const int8_t *)(sound_data()+48);
+            const int8_t *key = (const int8_t *)(sound_data(78)+48);
             unsigned pos = snd.key_pos;
             do {
                 const int8_t *p = key + (pos >> 16);
@@ -282,7 +285,7 @@ static void audio_render(void) {
         snd.delay -= lead;
         while (j < lead) bgm[j++] = 0;
     }
-    const int8_t *wave = (const int8_t *)(sound_data()+32);
+    const int8_t *wave = (const int8_t *)(sound_data(arranged ? 140 : 78)+32);
     int previous = snd.last_music;
     while (j < BLOCK) {
         if (snd.clock >= 16777216) {
@@ -300,14 +303,9 @@ static void audio_render(void) {
             // near 5.5 kHz. Round symmetrically before the 8-bit store.
             int mix = wave[a>>27]*la + wave[b>>27]*lb;
             int filtered = 3*mix + previous;
-#ifdef BATMAN_CALIBRATED
-            // Give the signed wave 25% more gain. Even with both voices
-            // at level 15 the filtered sample fits the signed FIFO.
-            filtered *= 5;
+            // The original mix has 25% more gain. Round both symmetrically.
+            filtered *= arranged ? 4 : 5;
             bgm[j++] = (filtered + 32 + (filtered >> 31)) >> 6;
-#else
-            bgm[j++] = (filtered + 8 + (filtered >> 31)) >> 4;
-#endif
             previous = mix;
             a += da;
             b += db;
