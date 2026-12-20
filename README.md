@@ -21,7 +21,7 @@ No game data is included. You supply the ROM, and the converter checks that it i
 
 ## Quick start
 
-1. Get `gamecom2gba.exe` (Windows). To build it yourself, see the [development notes](docs/duke3d/duke-nukem-3d-development.md#build-the-converter-on-windows).
+1. Download and extract the [Windows release ZIP](https://github.com/RetrogamingNaBalkone/gamecom2gba/releases/latest). It contains `gamecom2gba.exe` and the [player guide](docs/README.txt) with controls, extras and differences from the cartridges. To build it yourself, see the [development notes](docs/duke3d/duke-nukem-3d-development.md#build-the-converter-on-windows).
 2. Drag one game.com ZIP, TGC or BIN onto the EXE, or run it from PowerShell. For example:
 
    ```powershell
@@ -111,6 +111,10 @@ Duke Nukem 3D, Hollywood Holocaust, frame 1,438 in mGBA. Each screenshot comes f
 | sepia | blue | highcontrast |
 |:---:|:---:|:---:|
 | ![sepia](docs/images/duke3d/palette-sepia.png) | ![blue](docs/images/duke3d/palette-blue.png) | ![highcontrast](docs/images/duke3d/palette-highcontrast.png) |
+
+## Packaging a Windows release
+
+Build with `scripts/build.ps1 -OutputDirectory build/release`. After testing that converter, run `scripts/package-release.ps1 -OutputDirectory build/release` and upload the resulting ZIP. Update `docs/README.txt` for player-facing changes and add the converter version to `CHANGELOG.md` before packaging.
 
 ## Cartridge research and port verification
 

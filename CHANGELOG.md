@@ -1,8 +1,31 @@
 # Changelog
 
-## Unreleased
+## 0.5.2
 
-- Use `--palette olive` for Classic Olive Green LCD in any game. The default remains `original`.
+Download the Windows ZIP and extract it. The new README.txt covers controls, extras and differences from the original cartridges. Back up your `.sav` files, then use the new converter on each of your game.com dumps to get in-game color switching in all six games.
+
+### All six games
+
+Hold **Select** and tap **Left** or **Right** to cycle through ten palettes, including the new **Olive** LCD colors. **Select + Up** restores the original colors. Your choice survives a restart. Supply four colors with `--palette` to add your own as an eleventh choice.
+
+### Duke Nukem 3D
+
+- One `duke3d.gba` now contains both campaigns. Press **Left/Right** on the episode screen for **Extended** (15 maps, default) or **Original** (12 maps). Each has its own checkpoint. To carry over an old save, copy one of your previous saves as `duke3d.sav` before first launch. The two files cannot be merged.
+- Enemies finish falling before they drop items. The music now sounds closer to the cartridge. Release Select between taps when entering the pause code.
+
+### Batman & Robin
+
+- Choose **Original** for the corrected music or **Arranged** for the previous sound in **Options → Music**. Press **Left/Right** to change it. Hold **R** at startup to try the other version just for this session, including the intro.
+- Defeated street guards now land on the ground instead of floating above it. The hero's feet stay on the balcony as the camera settles.
+- Fixed a flying kick that could hit above a running guard's head on the first street, leaving Robin too far away to land a punch. Several sound effects also play more faithfully.
+
+### Sonic Jam and Indy 500
+
+Corrected the sound of the music in Sonic Jam and the engine and crashes in Indy 500.
+
+### Resident Evil 2
+
+Use **Start** to open and close the inventory. **Select** now controls colors. The unlimited ammo code still works. See the included README for the button sequence.
 
 ## 0.5.1
 
