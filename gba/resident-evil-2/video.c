@@ -1,3 +1,4 @@
+#include "../palette.h"
 #include "video.h"
 
 #define REG16(address) (*(volatile uint16_t *)(address))
@@ -15,13 +16,21 @@ static uint16_t objects[128][4] EWRAM;
 static unsigned transfer_count EWRAM, queued_tiles EWRAM;
 static unsigned active_bank EWRAM, room_pending EWRAM, objects_dirty EWRAM;
 static unsigned front_pending EWRAM, display EWRAM;
-static uint16_t lcd_colors[4];
+
 static const uint8_t *overlay_tiles,*deferred_tiles;
 static const uint16_t *overlay_map,*deferred_map;
 static const uint32_t *deferred_runs;
 static unsigned deferred_count;
 static unsigned overlay_priority;
 static unsigned palette_pending, lcd_mapping;
+
+unsigned re2_video_keys(unsigned raw)
+{
+    unsigned before=picker.index;
+    unsigned keys=palette_keys(raw,(raw & 512) ? PICK_RE2_CODE : PICK_NORMAL);
+    if (before!=picker.index) palette_pending=1;
+    return keys;
+}
 
 void re2_video_lcd_palette(unsigned mapping)
 {
@@ -41,7 +50,9 @@ void re2_video_init(const uint16_t palette[16], const uint8_t *bezel_4bpp)
     REG16(0x04000000) = 0x80;
     copy16(palette, 0x05000000, 16);
     copy16(palette, 0x05000200, 16);
-    for (unsigned i=0;i<4;++i) lcd_colors[i]=palette[1+i];
+    palette_start();
+    palette_copy();
+    lcd_mapping=0xe4;
     volatile uint16_t *map = (volatile uint16_t *)(VRAM + MAP_BEZEL * 2048);
     for (unsigned y = 0; y < 20; ++y) {
         for (unsigned side = 0; side < 2; ++side) {
@@ -200,7 +211,7 @@ void re2_video_present(void)
     while (REG16(SCANLINE) < 160) { }
     if (palette_pending) {
         for (unsigned i=0;i<4;++i) {
-            unsigned color=lcd_colors[(lcd_mapping>>(2*i))&3];
+            unsigned color=picker.color[1+((lcd_mapping>>(2*i))&3)];
             REG16(0x05000002+i*2)=REG16(0x05000202+i*2)=color;
         }
         palette_pending=0;

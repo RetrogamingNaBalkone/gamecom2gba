@@ -63,7 +63,7 @@ void play(void)
             !(mode==ENDING_FADE && fade_step==0))
             re2_progress_time(game_elapsed,RE2_GAME_TICK);
         last_clock=clock;
-        unsigned held=(~REG16(0x04000130))&1023;
+        unsigned held=re2_video_keys((~REG16(0x04000130))&1023);
         unsigned pressed=held & ~previous;
         previous=held;
         re2_audio_tick();

@@ -59,6 +59,8 @@ internal static class Program
         writer.WriteLine("Batman & Robin includes calibrated music by default and a second -arranged version.");
         writer.WriteLine("Duke Nukem 3D and Sonic Jam use calibrated music.");
         writer.WriteLine("Use --list-palettes to see presets. Place --palette anywhere, lightest color first.");
+        writer.WriteLine("Select + Left/Right cycles through presets and your optional custom palette.");
+        writer.WriteLine("Select + Up restores original. The saved choice overrides the starting palette.");
         writer.WriteLine("Example: gamecom2gba game.zip --palette FFFFFF,AAAAAA,555555,000000");
     }
 

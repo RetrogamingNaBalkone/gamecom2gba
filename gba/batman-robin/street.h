@@ -726,19 +726,26 @@ static void street_start(StreetState *st, unsigned keys, int restarting) {
 static void interior_fill(int camera, int y) {
     volatile uint16_t *palette = (volatile uint16_t *)0x05000000;
     unsigned odd = (camera ^ y) & 1;
+    tint.odd = odd;
     // Slots 5 and 6 belong to the bezel in every scene.
     palette[7] = palette[2-odd];
     palette[8] = palette[1+odd];
 }
 
-static void pause_street(unsigned paused) {
+static void street_colors(unsigned paused) {
+    tint.dim = paused;
+    tint.flash = 0;
     volatile uint16_t *palette = (volatile uint16_t *)0x05000000;
-    volatile uint16_t *map = (volatile uint16_t *)0x0600d000;
-    const uint16_t *colors = (const uint16_t *)assets;
+    const uint16_t *colors = picker.color;
     for (unsigned i = 1; i <= 4; i++) {
         palette[16+i] = colors[i];
         palette[256+i] = palette[i] = colors[paused && i < 4 ? i+1 : i];
     }
+}
+
+static void pause_street(unsigned paused) {
+    volatile uint16_t *map = (volatile uint16_t *)0x0600d000;
+    street_colors(paused);
     if (paused) patch(0,77,320);
     for (unsigned y = 5; y <= 15; y++)
         for (unsigned x = 3; x <= 25; x++) {

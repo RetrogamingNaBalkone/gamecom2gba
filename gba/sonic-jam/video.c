@@ -1,3 +1,4 @@
+#include "../palette.h"
 #include "video.h"
 #include "sonic.h"
 #include "player.h"
@@ -137,6 +138,11 @@ static void reset_sprites(void)
     sprite_used = 0;
 }
 
+unsigned video_keys(unsigned raw)
+{
+    return palette_keys(raw, PICK_NORMAL);
+}
+
 void video_init(void)
 {
     extern const uint8_t __audio_iwram_end[];
@@ -153,14 +159,16 @@ void video_init(void)
     const uint8_t *bezel = video + 32;
     copy16(video, 0x05000000, 16);
     copy16(video, 0x05000200, 16);
+    palette_start();
+    palette_copy();
     /* Shade p of a sprite pixel shows (DMPL >> 2p) & 3; index 1 + shade.
      * Transparency follows the source pixel (Tigerbyte gcbus_dma). */
     static const uint8_t remap[2][4] = {{1, 1, 2, 3}, {1, 1, 1, 2}};
     volatile uint16_t *obj = (volatile uint16_t *)0x05000200;
     for (unsigned b = 0; b < 2; ++b)
-        for (unsigned i = 0; i < 4; ++i) obj[16 * (b + 1) + 1 + i] = ((const uint16_t *)video)[1 + remap[b][i]];
+        for (unsigned i = 0; i < 4; ++i) obj[16 * (b + 1) + 1 + i] = picker.color[1 + remap[b][i]];
     /* Terrain pixel zero is transparent; the LCD shows its lightest shade there. */
-    REG16(0x05000000) = ((const uint16_t *)video)[1];
+    REG16(0x05000000) = picker.color[1];
     fill16(0, VRAM + SB_BEZEL * 0x800, 4 * 1024);
     volatile uint16_t *map = (volatile uint16_t *)(VRAM + SB_BEZEL * 0x800);
     for (unsigned y = 0; y < 20; ++y)
@@ -967,7 +975,7 @@ void video_present(void)
      * previous visible frame never sees an evicted slot being replaced. */
     sprites_present();
     unsigned obj_uploaded = video_cycles();
-    const uint16_t *colors = (const uint16_t *)section(SECTION_VIDEO);
+    const uint16_t *colors = picker.color;
     for (unsigned p = 0; p < 4; ++p) {
         unsigned shade = lcd_palette >> (p * 2) & 3;
         REG16(0x05000002 + 2 * p) = colors[1 + shade];

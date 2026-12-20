@@ -8,12 +8,13 @@ Use the full converter, local cartridge ZIPs under `originals/<game>/`, the US e
 .\scripts\build.ps1 -OutputDirectory build/palette
 .\scripts\build.ps1 -IndyCompatibility -OutputDirectory build/palette-compat
 py -3 scripts/test_palettes.py build/palette/gamecom2gba.exe --keep build/palette/matrix
+py -3 scripts/test_palette_switch.py build/palette/matrix
 py -3 scripts/check_palette_frames.py build/palette/gamecom2gba.exe build/palette/matrix --compat build/palette-compat/gamecom2gba.exe
 py -3 scripts/indy-500/test_native.py build/palette/matrix/original
 py -3 scripts/mortal-kombat-trilogy/test_port.py build/palette/matrix/original/mortal-kombat-trilogy.gba
 ```
 
-Omit `--keep` for a disposable CLI test. Pass `--gallery` to the frame test to regenerate the README images. Both tests accept `--baseline DIRECTORY` for the six pre-palette images from commit `d02af48`. The frame test also accepts `--short` to skip the full race. Register new outputs in `GAMES` and add cold-boot input to `routes()`. Each preset listed by the converter participates in the binary checks.
+Omit `--keep` for a disposable CLI test. Pass `--gallery` to the frame test to regenerate the README images. Historical `--baseline` comparisons predate the runtime picker and require the matching converter revision. The frame test also accepts `--short` to skip the full race. Register new outputs in `GAMES` and add cold-boot input to `routes()`. Each preset listed by the converter participates in the binary checks.
 
 ## Color and layout decisions
 
@@ -24,6 +25,35 @@ The common default follows the existing Duke, Resident Evil, Sonic and Mortal Ko
 The [Gambatte handheld palettes](https://github.com/libretro/gambatte-libretro/blob/master/libgambatte/libretro/gbcpalettes.h) guided the Game Boy presets. Pocket uses its reference colors. DMG and Light use wider brightness ranges for legibility on GBA. These are visual approximations.
 
 `olive` uses the four RGB values from [Cub Spiele.Com’s Original Olive Green preset](https://github.com/ONLYUSEmeFEET/Cub-Spiele.Com/blob/HEAD/src/emulator/types.ts) without contrast or ghosting effects. The converter discards the low three bits of each RGB channel. All ten presets retain four distinct hardware values.
+
+## Runtime palette selection, 2026-12-20
+
+The GBA header ends at offset `0xC0`. The next 92 bytes contain a little-endian 16-bit count and starting index followed by eleven four-color RGB555 slots. The converter reserves the last slot for custom colors. The order in `Palette.cs` defines the persisted indices. Keep that order stable when adding presets.
+
+The byte-wide SRAM record at `0x7FF8` holds the commit byte `P`, version 1, index and inverted index. A change invalidates the record before writing and commits it last. Empty, damaged or out-of-range records use the ROM default. Duke and Resident Evil store progress separately. The optional slot refers to the custom colors in the current ROM.
+
+Hold Select and tap Right, Left or Up for next, previous or original. Each new direction press counts once. The input filter consumes the entire D-pad until the held directions are released, including when Select comes up first. A standalone Select tap counts on release during Duke's pause code. Resident Evil uses Start for inventory and retains L + Select in the ammunition code.
+
+### Candidate checks
+
+Windows mGBA libretro 20261024, silent playback. The frame comparison covered 112 routes and 189,689 frames per palette with `original`, `olive`, `grayscale` and the diagnostic custom colors. The compatibility build passed its separate 5,500-frame route with all four choices. The switch test checks both ends of the cycle, holding buttons, a cold boot with a saved selection, invalid records, and the same scene with a live change versus a preset loaded from SRAM. It runs with the default bank and the diagnostic custom slot. No physical GBA test was performed.
+
+The last 181 frames of each sampled route matched the preceding local ROM byte for byte with no palette input. The counts below are visible changes over 180 intervals. Samples use the street route in Batman, the first route in Duke, Resident Evil and Sonic, the first fight in Mortal Kombat and 180 periods of acceleration after `AT_LAUNCH` in Indy. These short comparisons do not establish full campaign timing.
+
+| ROM | Previous bytes | New bytes | Changes before / after | SHA-256 |
+|---|---:|---:|---:|---|
+| `batman-robin-arranged.gba` | 3,343,572 | 3,344,636 | 105 / 105 | `5d0118bc4eb5d587d52ff621e3dd858dc87f18f82e92acaabe6c29bb6a8c993c` |
+| `batman-robin.gba` | 3,343,584 | 3,344,640 | 105 / 105 | `dd255068b20b96b77964774630201ccd7501c8fbbeb7b093406a4096894410c0` |
+| `duke3d-12-maps.gba` | 4,573,356 | 4,573,688 | 54 / 54 | `9d539c4b8f557d2d486937a57e8bbf31af51a32cc9aeccca24bde44e245c6513` |
+| `duke3d-15-maps.gba` | 4,573,356 | 4,573,688 | 54 / 54 | `10106f239a0bd9749a00e5601e1cb6610fbb6ae92979683be6186f8fe5e805a1` |
+| `indy-500.gba` | 939,548 | 940,204 | 180 / 180 | `42f8f4e7beb13efcebb74fb3408a47cf8e12cde4c71baf7c1b583e8ac7ed7207` |
+| `mortal-kombat-trilogy.gba` | 2,980,920 | 2,981,220 | 131 / 131 | `048b53374ca57481aab30145c45009686a9a10066c77766efb1fd4fb4b09ca86` |
+| `resident-evil-2.gba` | 7,179,488 | 7,179,848 | 15 / 15 | `57f9eaa4cec490272d62714a2d8d6d879cb5a5b151ac6872b287b32a39cf7934` |
+| `sonic-jam.gba` | 8,199,724 | 8,200,208 | 126 / 126 | `38ed5a8c8885e791d03d9e0d1f566bf1d6ffe35b1d183c5c9fb36cebc9d7fc42` |
+
+In Resident Evil 2 the earlier campaign tape still finished on the previous ROM after substituting Start for Select, but lost its route in the police station on this build. The adaptive first-checkpoint run reached the typewriter at frame 22,705 versus 22,975 previously. The regenerated button tape cold-loaded the save, visited all seven areas, defeated both bosses and matched THE END. The new route recorded 00:26:05 in SRAM versus 00:26:02 previously. The routes use different inputs. The Licker attack comparison with Tigerbyte stayed within one frame at all three entry delays.
+
+The Duke pause sequence accepted a palette change between code inputs. Resident Evil retained its L-held ammunition code. Live changes during Duke's damage flash and Batman's pause matched the corresponding preselected colors. Indy completed all three race difficulties and retirement. The Mortal Kombat tests selected Ermac and Noob and exercised movement, combat and specials.
 
 ## Local acceptance, 2026-12-12
 

@@ -1,3 +1,4 @@
+#include "../palette.h"
 #include <stdint.h>
 
 extern const uint8_t assets[];
@@ -97,6 +98,9 @@ static void setup_bezel(const uint8_t *picture)
 
 void play(void)
 {
+    palette_start();
+    palette_copy();
+    MMIO16(0x05000000)=picker.color[4];
     MMIO16(0x04000008)=31<<8;
     const uint8_t *pictures=assets+32;
     MMIO16(0x04000084)=0x80;
@@ -136,7 +140,13 @@ void play(void)
         phase-=ticks*4389;
         clock+=ticks;
         if(sample_end && MMIO16(0x04000104)>=sample_end) silence();
-        int keys=(~KEYS)&1023, pressed=keys&~previous;
+        unsigned before=picker.index;
+        int keys=palette_keys((~KEYS)&1023,PICK_NORMAL), pressed=keys&~previous;
+        if (before!=picker.index) {
+            palette_copy();
+            MMIO16(0x05000000)=picker.color[4];
+            MMIO16(0x05000228)=picker.color[1];
+        }
         previous=keys;
         if (scene<MENU) {
             int duration=scene==NOTICE?230:scene==TITLE?312:scene==STORY?60:STORY_FADE+STORY_HOLD;

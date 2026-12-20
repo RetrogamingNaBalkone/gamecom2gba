@@ -6,6 +6,9 @@
 _start:
     b boot
     .space 188
+#include "../palette.inc"
+.asciz "SRAM_V113"
+.balign 4
 boot:
     msr cpsr_c, #0xd2          @ IRQ stack
     ldr sp, =0x03007fa0

@@ -463,7 +463,7 @@ def reload_checkpoint(core,rom,save,previous):
 
 def campaign_replay(core,rom,save,previous,tape=None):
     """Replay the post-load button tape and observe campaign state without modifying RAM."""
-    buttons={"A":A,"B":B,"SELECT":SELECT,"UP":UP,"DOWN":DOWN,"LEFT":LEFT,"RIGHT":RIGHT,"R":R}
+    buttons={"A":A,"B":B,"START":START,"UP":UP,"DOWN":DOWN,"LEFT":LEFT,"RIGHT":RIGHT,"R":R}
     tape=tape or Path(__file__).with_name("campaign-gba.txt")
     spans=[]
     stop=0

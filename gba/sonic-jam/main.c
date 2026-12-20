@@ -53,7 +53,7 @@ unsigned sonic_input_poll(void)
 static void frame(void)
 {
     video_present();
-    unsigned keys = ~REG16(0x04000130) & 0x3ff;
+    unsigned keys = video_keys(~REG16(0x04000130) & 0x3ff);
     pressed = keys & ~held;
     held = keys;
     scan_clock += 280896;

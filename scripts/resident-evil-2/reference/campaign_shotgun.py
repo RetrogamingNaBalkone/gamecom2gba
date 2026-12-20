@@ -1,7 +1,7 @@
 """Ordinary-input shotgun pickup, combat and reload for the campaign pilot."""
 from collections import deque
 
-A,B,SELECT,UP,DOWN,LEFT,RIGHT,R=8,0,2,4,5,6,7,11
+A,B,START,UP,DOWN,LEFT,RIGHT,R=8,0,3,4,5,6,7,11
 
 
 def grid(slot):
@@ -23,7 +23,7 @@ class ShotgunExercise:
             self.menu.extend([()]*12+[(key,)]*4)
 
     def equip(self,slot):
-        self.queue((SELECT,)+grid(slot)+(A,)*(4 if slot else 3)+(SELECT,))
+        self.queue((START,)+grid(slot)+(A,)*(4 if slot else 3)+(START,))
 
     def opening(self,s,frame,walk,interact):
         """Called in the ordinary first-checkpoint controller after interruptions."""
@@ -85,13 +85,13 @@ class ShotgunReload:
         if self.menu:return self.menu.popleft()
         storage=bool(s[0x270]&128)
         if self.phase==0 and storage:
-            self.queue(grid(bag.index(11))+(A,)+(DOWN,)*3+(A,SELECT))
+            self.queue(grid(bag.index(11))+(A,)+(DOWN,)*3+(A,START))
             self.phase=1;return ()
         if self.phase==1:
             if s[0x290]&8:return pilot.approach_item(6,25,44)
             assert 16 in bag,'Shotgun shells were not collected'
             slot=bag.index(2)
-            self.queue((SELECT,)+grid(slot)+(A,)*(4 if slot else 3)+(SELECT,))
+            self.queue((START,)+grid(slot)+(A,)*(4 if slot else 3)+(START,))
             self.phase=2;return ()
         if self.phase==2:
             assert s[0x268]==2,'Shotgun equip failed'
@@ -108,9 +108,9 @@ class ShotgunReload:
             if not self.armed:self.armed=True;return (R,)
             return (A,) if pilot.frame%80<12 else ()
         if self.phase==3 and storage:
-            self.queue(grid(bag.index(2))+(A,)+(DOWN,)*4+(A,SELECT))
+            self.queue(grid(bag.index(2))+(A,)+(DOWN,)*4+(A,START))
             self.phase=4;return ()
         if self.phase==4 and storage:
-            self.queue(grid(bag.index(16))+(A,)+(DOWN,)*5+(A,SELECT))
+            self.queue(grid(bag.index(16))+(A,)+(DOWN,)*5+(A,START))
             self.phase=5;return ()
         return None

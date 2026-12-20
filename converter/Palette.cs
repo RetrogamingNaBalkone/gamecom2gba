@@ -62,19 +62,38 @@ internal sealed class Palette
         return new Palette("custom", "User colors", rgb);
     }
 
+    // gba/palette.inc reserves the same space in each runtime, before boot.
+    void WriteBank(BinaryWriter output)
+    {
+        long end = output.BaseStream.Position;
+        output.BaseStream.Position = 0xc0;
+        int choice = Array.IndexOf(Presets, this);
+        int count = Presets.Length + (choice < 0 ? 1 : 0);
+        if (count > 11) throw new InvalidOperationException("Palette bank is full.");
+        output.Write((ushort)count);
+        output.Write((ushort)(choice < 0 ? Presets.Length : choice));
+        for (int i = 0; i < count; ++i)
+            foreach (int color in (i < Presets.Length ? Presets[i] : this).colors)
+                output.Write(Tiles.Color(color));
+        output.BaseStream.Position = end;
+    }
+
     internal void Write(BinaryWriter output, bool darkBackdrop = false)
     {
+        WriteBank(output);
         Tiles.Palette(output, darkBackdrop ? colors[3] : 0, colors[0], colors[1], colors[2], colors[3], Case, Logo);
     }
 
     internal void WriteRace(BinaryWriter output)
     {
+        WriteBank(output);
         // Backdrop and road alias. OBJ index zero remains transparent.
         Tiles.Palette(output, colors[0], colors[0], colors[1], colors[2], colors[3], Case, Logo, colors[1]);
     }
 
     internal void WriteCompatibility(BinaryWriter output)
     {
+        WriteBank(output);
         // The historical LCD debugger indexes a reverse lookup table by LCDC mode.
         // Indy uses 4,2,1,0. Slot 3 aliases slot 2 so no extra shade is introduced.
         // LCD-off periods expose the dark backdrop.

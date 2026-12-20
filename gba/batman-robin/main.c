@@ -1,3 +1,4 @@
+#include "../palette.h"
 #include <stdint.h>
 
 extern const uint32_t assets[];
@@ -101,6 +102,14 @@ static unsigned toggle_item(unsigned slots, unsigned item) {
 #include "cart_timer.h"
 #include "decisions.h"
 #include "audio.h"
+// Track shade indices even when a custom palette repeats a color.
+static struct { unsigned dark, odd, flash, dim; } tint __attribute__((section(".ewram")));
+
+static void backdrop(unsigned dark) {
+    tint.dark = dark;
+    *(volatile uint16_t *)0x05000000 = picker.color[dark ? 4 : 1];
+}
+
 #include "street.h"
 #include "aim.h"
 #include "ice.h"
@@ -171,6 +180,9 @@ void play(void) {
     // converter appends its asset directory just after the load image.
     extern const uint32_t draw_source[];
     copy(draw_source,0x03000000,((uintptr_t)assets-(uintptr_t)draw_source)/4);
+    palette_start();
+    palette_copy();
+    tint.odd = tint.flash = tint.dim = 0;
     StreetState street;
     uint16_t stage_suffix[28];
     const uint8_t *sweep = (const uint8_t *)(assets + 8 + 140);
@@ -184,7 +196,7 @@ void play(void) {
     static const uint8_t license_edge[] = {8,34,60,85,111,137,163,190};
     static const uint8_t title_edge[] = {9,38,64,90,117,143,169};
     vblank();
-    *(volatile uint16_t *)0x05000000 = ((const uint16_t *)assets)[1];
+    backdrop(0);
     REG(0x40) = ((20+license_edge[0])<<8) | 220;
     REG(0x44) = 160;
     REG(0x48) = 0;
@@ -223,7 +235,15 @@ void play(void) {
         // street 34B1..34CC occupies ~31552 of every 1.98M clocks.
         timer_update(paused || pause_delay,state==HERO ? 19 : state==EQUIP ? 21 :
                      state==STREET && !paused && !pause_delay ? 4 : 0);
-        unsigned keys = ~REG(0x130) & (A|B|START|LEFT|RIGHT|UP|DOWN|L|R);
+        unsigned before = picker.index;
+        unsigned keys = palette_keys(~REG(0x130) & 1023, PICK_NORMAL);
+        if (before != picker.index) {
+            backdrop(tint.dark);
+            unsigned flash = tint.flash;
+            street_colors(tint.dim);
+            if (flash) aim_flash(1);
+            interior_fill(tint.odd, 0);
+        }
         unsigned sampled = previous;
         unsigned pressed = keys & ~previous;
         if (state == STREET) pressed |= landing_key;
@@ -605,7 +625,7 @@ void play(void) {
                 if (ticks == start) {
                     // A direct Continue can expose the backdrop before any
                     // ordinary stage transition has initialized color zero.
-                    *(volatile uint16_t *)0x05000000 = ((const uint16_t *)assets)[1];
+                    backdrop(0);
                     REG(0x48) = 8;
                     unsigned lost_area = area;
                     resume_player(&street);
@@ -655,7 +675,7 @@ void play(void) {
                 else street_frame(&street);
                 REG(0x48) = layers;
                 REG(0) = 0x3740;
-                *(volatile uint16_t *)0x05000000 = ((const uint16_t *)assets)[1];
+                backdrop(0);
                 state = STREET;
                 music_start((area&1) ? 3 : 2,0);
                 pending = delayed_item = held_exit = 0;
@@ -666,7 +686,7 @@ void play(void) {
                 REG(0x48) = 0;
                 if (!street.section && !street.camera && street.view_y == 239) balcony_wall(&street,0);
                 // Every in-game shade comes from the chosen palette.
-                *(volatile uint16_t *)0x05000000 = ((const uint16_t *)assets)[1];
+                backdrop(0);
             }
             // A scrolled loss leaves both tile caches at the old location.
             if (ticks >= 158 && (street.camera || street.view_y != 239)) {
@@ -867,11 +887,11 @@ void play(void) {
                 // Sky 2A:7F69 ends at row 112. Transparent floor
                 // pixels below it expose the dark clear color until
                 // the final mask gives way to the light page.
-                *(volatile uint16_t *)0x05000000 = ((const uint16_t *)assets)[4];
+                backdrop(1);
                 aim_scene(0);
             }
             if (!resume_card && ticks == 80)
-                *(volatile uint16_t *)0x05000000 = ((const uint16_t *)assets)[1];
+                backdrop(0);
             if (ticks == 81) {
                 // The card resets C8 but keeps D5. Hero confirmation
                 // advances D5 from 2 to 3, selecting the first yard.
@@ -1055,7 +1075,7 @@ void play(void) {
             if (ticks == 158) {
                 if (state == CLIMB) patch(3,108,320);
                 REG(0x48) = state == CLIMB ? 8 : 0;
-                *(volatile uint16_t *)0x05000000 = ((const uint16_t *)assets)[1];
+                backdrop(0);
             }
             if (ticks == 159 && state == CLIMB) REG(0x48) = 0x15;
             if (ticks == (state == SHAFT ? 159 : 161)) {

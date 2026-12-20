@@ -2,6 +2,7 @@
 #define SONIC_VIDEO_H
 #include <stdint.h>
 
+unsigned video_keys(unsigned raw);
 void video_init(void);
 /* Show a converter menu screen on BG3 and hide the level layers. */
 void video_screen(unsigned id);

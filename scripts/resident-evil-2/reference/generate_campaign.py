@@ -7,13 +7,13 @@ from collections import deque
 from itertools import groupby
 from pathlib import Path
 
-from test_gameplay import A, B, DOWN, LEFT, R, RIGHT, SELECT, UP, ROOT, Progress, first_checkpoint, campaign_replay, render
+from test_gameplay import A, B, DOWN, LEFT, R, RIGHT, START, UP, ROOT, Progress, first_checkpoint, campaign_replay, render
 from campaign_fight import find_winning_inputs,save_state
 from capture import staging_directory
 from campaign_shotgun import ShotgunReload
 
 HERE = Path(__file__).resolve().parent
-BUTTONS = {A:"A", B:"B", UP:"UP", DOWN:"DOWN", LEFT:"LEFT", RIGHT:"RIGHT", R:"R", SELECT:"SELECT"}
+BUTTONS = {A:"A", B:"B", UP:"UP", DOWN:"DOWN", LEFT:"LEFT", RIGHT:"RIGHT", R:"R", START:"START"}
 # Targets follow the first typewriter save. The keys and sockets on each side
 # of the police station connect the two wings before the laboratory opens.
 OBJECTIVES = [(1,1),(1,15),(1,20),(5,19),(5,20),(5,3),(5,4),(1,32),(5,53),(5,54),
@@ -120,7 +120,7 @@ class Pilot:
             return self.push(6,box+(29 if stage==4 else 23),box+(38 if stage==4 else 31),25)
         if stage==7 and 0x14 not in bag:
             if ram[0x268]!=13:
-                self.queue((SELECT,RIGHT,UP,A,A,A,A,SELECT),10)
+                self.queue((START,RIGHT,UP,A,A,A,A,START),10)
                 return ()
             return self.interact(6,1,15,85)
         if (stage==8 and not ram[0xd3]&32) or (stage==9 and 0x15 not in bag):
@@ -210,13 +210,13 @@ class Pilot:
                 return (R,)
             if ram[0x268]!=13:
                 if self.action<8:
-                    self.queue((SELECT,RIGHT,UP,A,A,A,A,SELECT),10)
+                    self.queue((START,RIGHT,UP,A,A,A,A,START),10)
                 return ()
             self.crocodile_done=True
             print(f"Crocodile defeated at {self.frame}, HP {ram[0x238]}",flush=True)
             return ()
         if ram[0x268]!=1:
-            self.queue((SELECT,A,A,A,SELECT),8)
+            self.queue((START,A,A,A,START),8)
             return ()
         if not ram[0xd6]&16:
             if self.x<30 or self.x>=36:
@@ -270,16 +270,16 @@ class Pilot:
             if self.objective==1 and self.room==(1,15):
                 # The shotgun exercise already stored the ribbons. Exchange
                 # only the knife, use the spray, then equip the handgun again.
-                self.queue((RIGHT,A,A,SELECT,SELECT,RIGHT,A,A,A,A,SELECT,
-                            SELECT,A,A,A,SELECT),8)
+                self.queue((RIGHT,A,A,START,START,RIGHT,A,A,A,A,START,
+                            START,A,A,A,START),8)
                 self.advance()
             if self.objective==14 and self.room==(3,27):
                 # Exchange the used key for the second original box spray.
                 # Use it through the inventory before crossing the sewers.
                 if ram[0x238]<=85:
-                    self.queue((DOWN,A,DOWN,A,SELECT,SELECT,DOWN,A,A,A,A,SELECT),9)
+                    self.queue((DOWN,A,DOWN,A,START,START,DOWN,A,A,A,A,START),9)
                 else:
-                    self.queue((DOWN,A)+(DOWN,)*6+(A,SELECT),9)
+                    self.queue((DOWN,A)+(DOWN,)*6+(A,START),9)
                 self.advance()
             return ()
         if ram[0x270]:

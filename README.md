@@ -58,7 +58,11 @@ For a bug report, include the latest `gamecom2gba-error.log` beside the EXE. If 
 
 ## Choose a palette
 
-Omit `--palette` or drag a cartridge onto the converter to use `original`. All games use the same four colors. The side panels and logos keep their own colors. The converter embeds your choice in the ROM. Rename or move the output before converting again if you want to keep both versions.
+Every ROM includes all ten presets. Hold **Select** and tap **Right** or **Left** to cycle through them, or **Up** to return to `original`. You can change colors during play and in menus. Release the D-pad before using it again for movement. The side panels and logos keep their own colors.
+
+The first launch uses `original` unless you specify `--palette`. A preset name sets the starting palette. Four custom colors add an eleventh palette and select it on first launch. Changing colors saves your choice in the game's SRAM. A saved choice takes priority on later boots. If the saved custom slot is missing, the ROM uses its starting palette.
+
+In Resident Evil 2, **Start** opens and closes the inventory. The **L + Select** input for the ammunition code still works. In Duke Nukem 3D, release **Select** between taps when entering the pause code.
 
 Preset names ignore case. Put `--palette` anywhere, keeping the cartridge before the BIOS. Use `--list-palettes` without any game files.
 

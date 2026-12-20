@@ -29,6 +29,7 @@ void re2_video_ui_sprite(unsigned slot, int x, int y, unsigned first,
                          unsigned shape, unsigned size, unsigned flags);
 void re2_video_hide(unsigned slot);
 void re2_video_present(void);
+unsigned re2_video_keys(unsigned raw);
 void re2_video_lcd_palette(unsigned mapping);
 
 #endif

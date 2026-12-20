@@ -31,6 +31,17 @@ def block(colors, indy, dark=False):
     return struct.pack("<8H16x", *entries)
 
 
+def bank(palettes, name="original", colors=None):
+    rows = list(palettes.values())
+    if name not in palettes:
+        rows.append(colors)
+        index = len(rows)-1
+    else:
+        index = list(palettes).index(name)
+    return (struct.pack("<HH", len(rows), index) +
+            b"".join(block(row, False)[2:10] for row in rows)).ljust(92, b"\0")
+
+
 def presets(exe):
     rows = subprocess.check_output([exe, "--list-palettes"], text=True).splitlines()
     result = {}
@@ -122,7 +133,9 @@ def test(exe, work, keep, baseline, only=None):
             for path, data in originals.items():
                 before = block(stock, indy)
                 assert data.count(before) == 1, path
-                assert path.read_bytes() == data.replace(before, block(colors, indy, game == "mortal-kombat-trilogy")), (name, path)
+                assert data[192:284] == bank(palettes)
+                expected = data.replace(before, block(colors, indy, game == "mortal-kombat-trilogy"))
+                assert path.read_bytes() == expected[:192] + bank(palettes, name, colors) + expected[284:], (name, path)
                 if keep and name:
                     (keep / name).mkdir(parents=True, exist_ok=True)
                     shutil.copy2(path, keep / name)
@@ -131,7 +144,7 @@ def test(exe, work, keep, baseline, only=None):
             font = paths[0].read_bytes()
             subprocess.run([exe, cart, "--palette", "gB", bios], check=True)
             assert font.count(block(stock, False)) == 1
-            assert paths[0].read_bytes() == font.replace(block(stock, False), block(palettes["gb"], False))
+            assert paths[0].read_bytes() == font.replace(block(stock, False), block(palettes["gb"], False)).replace(bank(palettes), bank(palettes, "gb"))
         for path, data in originals.items():
             print(path.name, len(data), hashlib.sha256(data).hexdigest(), len(cases), "passed", flush=True)
 

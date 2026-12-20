@@ -7,6 +7,7 @@
  * An item disappears once later opaque blits have covered its whole area. */
 #include "gamecom.h"
 #include "video.h"
+#include "palette.h"
 
 #define REG16(a) (*(volatile uint16_t *)(a))
 #define EWRAM __attribute__((section(".ewram")))
@@ -51,9 +52,25 @@ static void copy16(const void *source, uintptr_t destination, unsigned halfwords
     *(volatile uint32_t *)0x040000dc = 0x80000000u | halfwords;
 }
 
+static void update_shades(void) {
+    // Match Palette.WriteCompatibility, including the duplicate middle slot.
+    static const uint8_t slots[] = {4, 3, 2, 2, 1};
+    for (unsigned i = 0; i < 5; ++i) shades[i] = picker.color[slots[i]];
+    REG16(0x05000000) = picker.color[4];
+    lcd_mode = 0xff;
+    presented_lcdc = -1;
+}
+
+unsigned video_keys(unsigned raw) {
+    unsigned before = picker.index;
+    unsigned keys = palette_keys(raw, PICK_TAP);
+    if (before != picker.index) update_shades();
+    return keys;
+}
+
 void video_init(const uint16_t palette[16], const uint8_t *bezel_4bpp) {
     REG16(0x04000000) = 0x80;
-    for (int i = 0; i < 5; ++i) shades[i] = palette[8 + i];
+    palette_start();
     for (unsigned byte = 0; byte < 256; ++byte) {
         for (unsigned pixel = 0; pixel < 4; ++pixel) {
             unsigned color = (byte >> (6 - 2 * pixel)) & 3;
@@ -63,6 +80,7 @@ void video_init(const uint16_t palette[16], const uint8_t *bezel_4bpp) {
     }
     copy16(palette, 0x05000000, 16);
     copy16(palette, 0x05000200, 16);
+    update_shades();
     volatile uint16_t *game = (volatile uint16_t *)(VRAM + MAP_GAME * 2048);
     volatile uint16_t *bezel = (volatile uint16_t *)(VRAM + MAP_BEZEL * 2048);
     for (int i = 0; i < 1024; ++i) game[i] = bezel[i] = 0;

@@ -1,3 +1,4 @@
+#include "../palette.h"
 #include "native_race.h"
 #include "sound_fifo.h"
 
@@ -10,6 +11,14 @@ enum {
     IMPACT_WAVE_PERIOD = 0x2ff - 1, IMPACT_NOISE_PERIOD = 0x4aa - 1,
     IMPACT_NOISE_LEVEL = 0x2f & 31
 };
+
+static void race_palette(void) {
+    volatile uint16_t *bg = (volatile uint16_t *)0x05000000;
+    palette_copy();
+    bg[0] = picker.color[1];
+    bg[7] = bg[256+7] = bg[272+7] = picker.color[2];
+    for (unsigned i = 1; i <= 4; ++i) bg[272+i] = picker.color[i];
+}
 
 static int16_t engine_wave[2][32] __attribute__((section(".iwram.audio")));
 static int8_t impact_wave[32] __attribute__((section(".iwram.audio")));
@@ -200,6 +209,9 @@ __attribute__((target("arm"), section(".iwram.code"))) static void engine_irq(vo
     if (pending & VBLANK_IRQ) {
         uint32_t frame = indy_vblank_frame + 1;
         unsigned keys = (unsigned)~SND16(0x04000130) & INDY_KEY_MASK;
+        unsigned before = picker.index;
+        keys = palette_keys(keys, PICK_NORMAL);
+        if (before != picker.index) race_palette();
         unsigned pcm_active = native_audio_effect ? INDY_FRAME_PCM_ACTIVE : 0;
         /* Publish the sound state after any FIFO refill on this same edge. */
         indy_vblank_samples[frame % INDY_FRAME_HISTORY] = (native_traffic_clock << 16) | pcm_active | keys;
@@ -209,6 +221,8 @@ __attribute__((target("arm"), section(".iwram.code"))) static void engine_irq(vo
 }
 
 void indy_engine_init(const uint8_t *assets) {
+    palette_start();
+    race_palette();
     const uint8_t *wave = assets + INDY_ENGINE_WAVE;
     for (unsigned i = 0; i < 32; ++i) {
         unsigned phase = i << 16;

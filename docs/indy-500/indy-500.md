@@ -469,7 +469,7 @@ The user approved this mapping.
 | L | C (shift up) |
 | R | D (shift down) |
 | Start | PAUSE |
-| Select | MENU |
+| Select | MENU on release in the compatibility build. Hold Select and tap Left or Right to cycle palettes, or Up for the original colors. |
 
 ### Touch controls on the original
 

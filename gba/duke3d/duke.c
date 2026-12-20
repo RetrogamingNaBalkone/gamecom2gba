@@ -1,3 +1,4 @@
+#include "../palette.h"
 #include <stdint.h>
 
 #define REG16(a) (*(volatile uint16_t *)(a))
@@ -461,7 +462,7 @@ enum { CLOSE_ATTACK_PERIOD=27600, HIT_PAUSE=7950 };
 /* Two full-screen DMA passes with DMPL=0x90 each brighten by one shade.
    Keep transparent index 0 and the bezel at indices 5+ untouched. */
 static void damage_palette(int active) {
-    const uint16_t *palette=(const uint16_t *)assets;
+    const uint16_t *palette=picker.color;
     for (unsigned i=1;i<=4;i++) {
         uint16_t color=palette[active ? (i==4 ? 2 : 1) : i];
         REG16(0x05000000+2*i)=color;
@@ -1256,7 +1257,9 @@ static unsigned opening(const struct Atlas *atlas,const uint32_t *opening_data,
     reset_backgrounds();
     for (;;) {
         unsigned dt=next_tick(&previous);
-        unsigned keys=~REG16(0x04000130)&1023, pressed=keys&~old_keys;
+        unsigned before=picker.index;
+        unsigned keys=palette_keys(~REG16(0x04000130)&1023,PICK_NORMAL), pressed=keys&~old_keys;
+        if (before!=picker.index) palette_copy();
         old_keys=keys;
         elapsed+=dt;
         if (!page) {
@@ -1385,6 +1388,8 @@ static unsigned opening(const struct Atlas *atlas,const uint32_t *opening_data,
 
 
 void play(void) {
+    palette_start();
+    palette_copy();
     for (unsigned i=0;i<128;i++) shadow_oam[i][0]=0x200;
     pending_actor_pieces=scenery_pending=0;
     w=(struct Weapon){48, 6, 0, FLASH*2, 0, 1};
@@ -1479,7 +1484,9 @@ void play(void) {
             if (!flash_ticks) damage_palette(0);
         }
         sound_tick(dt);
-        unsigned keys = ~REG16(0x04000130) & 1023;
+        unsigned before=picker.index;
+        unsigned keys=palette_keys(~REG16(0x04000130)&1023,paused ? PICK_TAP : PICK_NORMAL);
+        if (before!=picker.index) damage_palette(flash_ticks!=0);
         if (entering) {
             entering = (keys & (A|START)) != 0;
             keys &= ~(A|START);

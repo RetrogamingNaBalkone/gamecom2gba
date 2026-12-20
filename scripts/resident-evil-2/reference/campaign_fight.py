@@ -1,6 +1,6 @@
 """Find a reproducible sequence of normal GBA button presses for the final fight."""
 import ctypes
-from test_gameplay import A, B, DOWN, LEFT, R, RIGHT, SELECT, UP, render
+from test_gameplay import A, B, DOWN, LEFT, R, RIGHT, START, UP, render
 
 
 def save_state(engine):
@@ -70,7 +70,7 @@ def find_winning_inputs(core,rom,snapshot,progress_offset):
             return ctypes.string_at(address,0x29c)
         engine.retro_set_input_state(read_pad)
         commands=[]
-        for key in (SELECT,A,A,A,SELECT):
+        for key in (START,A,A,A,START):
             for held in [()]*8+[(key,)]*4:
                 engine.retro_run()
                 commands.append(held)

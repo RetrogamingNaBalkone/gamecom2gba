@@ -7,7 +7,7 @@ import shutil
 import subprocess
 from uuid import uuid4
 import numpy as np
-from test_palettes import ROOT, GAMES, DIAGNOSTIC, hardware, presets, block
+from test_palettes import ROOT, GAMES, DIAGNOSTIC, hardware, presets, block, bank
 
 SCRIPTS = ROOT / "scripts"
 sys.path.insert(0, str(SCRIPTS / "indy-500"))
@@ -195,12 +195,14 @@ def check_compatibility(args, palettes):
             a, b, c, d = map(hardware, colors.split(","))
             return block(colors, False, True)[:16] + struct.pack("<5H6x", d, c, b, b, a)
 
+        builtins = presets(exe)
         old = table(palettes["original"])
         assert original.count(old) == 1
         for name, colors in palettes.items():
             value = colors if name == "diagnostic" else name
             subprocess.check_output([exe, cart, bios, "--palette", value])
-            assert path.read_bytes() == original.replace(old, table(colors))
+            assert path.read_bytes() == original.replace(old, table(colors)).replace(
+                bank(builtins), bank(builtins, name, colors))
             (directory / name).mkdir()
             path.rename(directory / name / path.name)
         compare(title, title, args, palettes, directory)

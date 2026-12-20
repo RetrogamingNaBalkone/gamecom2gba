@@ -35,7 +35,7 @@ def png(path, width, height, rgb):
                      + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
 
 
-def run(rom, tape, output=None, core_path=None, probe=None, video_probe=None, audio_probe=None, media=None):
+def run(rom, tape, output=None, core_path=None, probe=None, video_probe=None, audio_probe=None, media=None, initial_sram=None):
     core_path = core_path or os.environ.get("MGBA_LIBRETRO") or next(
         (Path(os.environ["LOCALAPPDATA"]) / "Programs/mGBA").glob("libretro-*/mgba_libretro.dll"))
     core = c.CDLL(str(core_path))
@@ -92,6 +92,12 @@ def run(rom, tape, output=None, core_path=None, probe=None, video_probe=None, au
     shots = []
     frame = 0
     try:
+        if initial_sram is not None:
+            assert len(initial_sram) == 32768
+            core.retro_get_memory_data.restype = c.c_void_p
+            ptr = core.retro_get_memory_data(0)
+            assert ptr and core.retro_get_memory_size(0) >= len(initial_sram)
+            c.memmove(ptr, initial_sram, len(initial_sram))
         if media:
             class Geometry(c.Structure):
                 _fields_ = [("width", c.c_uint), ("height", c.c_uint), ("max_width", c.c_uint),

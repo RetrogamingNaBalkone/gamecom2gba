@@ -231,7 +231,8 @@ static void aim_draw(StreetState *st) {
 
 static void aim_flash(int on) {
     volatile uint16_t *palette = (volatile uint16_t *)0x05000000;
-    const uint16_t *colors = (const uint16_t *)assets;
+    tint.flash = on;
+    const uint16_t *colors = picker.color;
     for (int i = 1; i <= 4; ++i)
         palette[i] = palette[256+i] = colors[on && i > 1 ? i-1 : i];
 }

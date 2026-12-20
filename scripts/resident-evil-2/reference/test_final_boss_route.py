@@ -15,13 +15,13 @@ import subprocess
 import sys
 from capture import ROOT,HERE,staging_directory
 from test_gameplay import Progress,render,patch_record,A,B,R,DOWN,UP
-from test_gameplay import first_checkpoint,SELECT,LEFT,RIGHT
+from test_gameplay import first_checkpoint,START,LEFT,RIGHT
 
 
 def recorded_fight(core,rom):
     save,previous=first_checkpoint(core,rom)
     progress=Progress(previous[0x262:0x269])
-    buttons={'A':A,'B':B,'R':R,'UP':UP,'DOWN':DOWN,'LEFT':LEFT,'RIGHT':RIGHT,'SELECT':SELECT}
+    buttons={'A':A,'B':B,'R':R,'UP':UP,'DOWN':DOWN,'LEFT':LEFT,'RIGHT':RIGHT,'START':START}
     spans=[];stop=0
     for line in (HERE/'boss-stationary-gba.txt').read_text().splitlines():
         fields=line.partition('#')[0].split()

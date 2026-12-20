@@ -35,7 +35,7 @@ At a locked door, the first press of **A** uses the key and the second opens the
 
 Press **Start** when the pause screen reads “Press PAUSE to continue.” The death screen shows your four-character checkpoint password. Keep the corresponding GBA save file. To resume after restarting, open **Options → Password**, select each character with the D-pad, and press **A** to enter it. **B** deletes the last character. **Start** or **R** submits the four characters. The game resumes at the start of the saved map with the stored skill level and loadout. At the death screen, **A** immediately retries the same map with the starting pistol and full health.
 
-While paused, **A, L, B, L, Select, Select** gives you a key and 100 armor. Release **Select** between presses. **R, A, B, A, B, B** grants the weapons and replenishes ammunition.
+While paused, **A, L, B, L, Select, Select** gives you a key and 100 armor. Each **Select** tap counts on release. Holding **Select** to change colors leaves the code sequence intact. **R, A, B, A, B, B** grants the weapons and replenishes ammunition.
 
 ## Differences from the game.com cartridge
 

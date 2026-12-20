@@ -2,7 +2,7 @@
 #define RE2_INVENTORY_H
 #include <stdint.h>
 
-enum { RE2_INVENTORY_BUTTONS=4|8 };
+enum { RE2_INVENTORY_BUTTONS=8 };
 
 struct Re2InventoryState {
     unsigned magazine, reserve, weapon; /* 0 handgun, 1 knife */

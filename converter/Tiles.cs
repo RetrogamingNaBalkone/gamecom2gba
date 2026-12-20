@@ -19,12 +19,17 @@ internal static class Tiles
                         output.Write((byte)(screen[y, x] | screen[y, x + 1] << 4));
     }
 
+    internal static ushort Color(int c)
+    {
+        return (ushort)(((c >> 19) & 31) | (((c >> 11) & 31) << 5) | (((c >> 3) & 31) << 10));
+    }
+
     internal static void Palette(BinaryWriter output, params int[] rgb)
     {
         for (int i = 0; i < 16; i++)
         {
             int c = i < rgb.Length ? rgb[i] : 0;
-            output.Write((ushort)(((c >> 19) & 31) | (((c >> 11) & 31) << 5) | (((c >> 3) & 31) << 10)));
+            output.Write(Color(c));
         }
     }
 }

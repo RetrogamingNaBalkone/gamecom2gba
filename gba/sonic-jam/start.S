@@ -6,6 +6,9 @@
 _start:
     b boot
     .space 188
+#include "../palette.inc"
+.asciz "SRAM_V113"
+.balign 4
 boot:
     ldr sp, =0x03007e00
     mov r0, #0x04000000

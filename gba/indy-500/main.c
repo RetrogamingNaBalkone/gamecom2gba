@@ -16,7 +16,7 @@ typedef struct {
 extern const assets_t assets;
 
 static void read_keys(void) {
-    uint16_t k = (uint16_t)~REG16(0x04000130) & 0x3ff;
+    uint16_t k = video_keys((uint16_t)~REG16(0x04000130) & 0x3ff);
     uint8_t in0 = 0xff, in1 = 0xff, in2 = 0xff;
     if (k & 0x0040) in0 &= (uint8_t)~0x01;   /* Up */
     if (k & 0x0080) in0 &= (uint8_t)~0x02;   /* Down */
